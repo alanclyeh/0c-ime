@@ -18,3 +18,4 @@ nhi-hospitals	健保署特約醫事機構：醫學中心、區域醫院、地區
 moi-villages	內政部村里戶數、單一年齡人口（村里名稱）	https://data.gov.tw/dataset/77132	2026-10-17 下載（114 年 3 月），sha256 2a4b02ebafe8a128…	政府資料開放授權條款第1版	yes	內政部
 gov-agencies	筆硯公文製作通訊錄（機關名稱）	https://data.gov.tw/dataset/38403	2026-10-17 下載，sha256 78e2f069582c2eed…	政府資料開放授權條款第1版	yes	國家發展委員會檔案管理局
 opencc	OpenCC 簡繁轉換字典（tw2s 用的 TSCharacters、TSPhrases、TWVariants、TWVariantsRevPhrases、CJK_Compatibility_Ideographs；「輸出簡體字」送出時轉換，原文放在 internal/simplified/opencc、編在 0c-server 裡，不進詞庫與資料包）	https://github.com/BYVoid/OpenCC	ver.1.4.2，commit 025f371dc76b598d77384fbdab90c937471844d8	Apache-2.0	yes	Copyright 2010-2026 Carbo Kuo and contributors
+cangjie3-plus	倉頡三代補完計劃碼表 cj3-30000.txt（鍵盤排列「倉頡三代」查字用，同碼的字依 0c 詞頻重排；放在 core/cangjie、編在 0c-server 裡，不進資料包）	https://github.com/Arthurmcarthur/Cangjie3-Plus	commit 26a3e71f6328ab3aa0505304803bb8d8092ee785，cj3-30000.txt sha256 0473363b09e1e58d…	MIT	yes	Copyright (c) 2025 朱邦復（發明）/倉頡之友·馬來西亞（修訂）/倉頡三代補完計劃（修訂）
