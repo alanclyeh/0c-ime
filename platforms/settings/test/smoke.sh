@@ -696,6 +696,23 @@ PY_XIAOHE
 shoot xiaohe keyboard
 shoot xiaohe mode
 
+# ---- 倉頡三代：字母是倉頡碼，中英混打、不打聲調與打錯注音提示反灰並附原因，值保留；選項提示寫 hqi ----
+new_home cangjie
+printf '{"schema":1,"keyboard_layout":"cangjie","mixed_input":true,"toneless":true}\n' > "$(base_of cangjie)/settings.json"
+run_update cangjie settings -json > "$OUT/cangjie-settings.json"
+check "倉頡三代時契約標示混打、不打聲調與注音提示停用並附原因，值保留" python3 - "$OUT/cangjie-settings.json" <<'PY_CANGJIE'
+import json,sys
+items={x['key']:x for x in json.load(open(sys.argv[1]))['items']}
+disabled=sorted(k for k,x in items.items() if x.get('disabled') and k!='start-mode')
+ok=disabled==['mixed-input','toneless','zhuyin-error-hint'] and all(items[k].get('disabled_reason')=='倉頡時關閉' for k in disabled)
+ok=ok and items['mixed-input']['value']=='on' and items['toneless']['value']=='on'
+kl=items['keyboard-layout']
+ok=ok and kl['value']=='cangjie' and kl.get('value_labels',{}).get('cangjie')=='倉頡三代' and 'hqi' in kl.get('value_hints',{}).get('cangjie','')
+sys.exit(0 if ok else 1)
+PY_CANGJIE
+shoot cangjie keyboard
+shoot cangjie mode
+
 # ---- 不打聲調（#150）：中英混打反灰並附原因，設定檔的 mixed_input 保留 ----
 new_home toneless
 printf '{"schema":1,"toneless":true,"mixed_input":true}\n' > "$(base_of toneless)/settings.json"

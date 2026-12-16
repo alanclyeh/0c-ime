@@ -37,6 +37,7 @@ const (
 	LayoutHsu      = "hsu"      // 許氏（#183）
 	LayoutPinyin   = "pinyin"   // 漢語拼音（#324）
 	LayoutXiaohe   = "xiaohe"   // 小鶴雙拼
+	LayoutCangjie  = "cangjie"  // 倉頡三代：字母是倉頡碼，直接打字
 )
 
 // 讀取結果的檔案狀態。
@@ -91,7 +92,7 @@ type Settings struct {
 	CandidateSize string `json:"candidate_size"`
 	EmojiShortcut      string `json:"emoji_shortcut"`
 	EmojiEqualsFirst   bool   `json:"emoji_equals_first"`
-	KeyboardLayout     string `json:"keyboard_layout"` // standard（預設）、eten（倚天 41 鍵，#83）、hsu（許氏，#183）、pinyin（漢語拼音，#324）或 xiaohe（小鶴雙拼）
+	KeyboardLayout     string `json:"keyboard_layout"` // standard（預設）、eten（倚天 41 鍵，#83）、hsu（許氏，#183）、pinyin（漢語拼音，#324）、xiaohe（小鶴雙拼）或 cangjie（倉頡三代）
 	// OutputSimplified：送出時把繁體轉成簡體（#118）；組字、候選與學習仍是繁體。預設 false。
 	OutputSimplified bool `json:"output_simplified"`
 	// SimplifiedHotkey：按 SimplifiedHotkeyLabel 的快捷鍵切換「輸出簡體字」（#192）。預設 false：外殼不攔這個鍵，
@@ -442,7 +443,7 @@ func (s *Settings) UnmarshalJSON(b []byte) error {
 		{"candidate_layout", &s.CandidateLayout, []string{"vertical", "grid", "horizontal"}},
 		{"candidate_size", &s.CandidateSize, CandidateSizes},
 		{"emoji_shortcut", &s.EmojiShortcut, []string{"off", "equals"}},
-		{"keyboard_layout", &s.KeyboardLayout, []string{LayoutStandard, LayoutETen, LayoutHsu, LayoutPinyin, LayoutXiaohe}},
+		{"keyboard_layout", &s.KeyboardLayout, []string{LayoutStandard, LayoutETen, LayoutHsu, LayoutPinyin, LayoutXiaohe, LayoutCangjie}},
 		{"selection_keys", &s.SelectionKeys, []string{SelectDigits, SelectQwer, SelectHome}},
 		{"toggle_key", &s.ToggleKey, []string{ToggleRight, ToggleBoth, ToggleLeft, ToggleNone}},
 		{"mode_memory", &s.ModeMemory, []string{ModeNative, ModeShared}},
@@ -792,7 +793,7 @@ func (s Settings) valueLabels(key string) map[string]string {
 	case "mode-memory":
 		return map[string]string{ModeNative: modeNativeLabel(runtime.GOOS, s.StartsEnglish()), ModeShared: "全部共用同一個模式"}
 	case "keyboard-layout":
-		return map[string]string{LayoutStandard: "標準", LayoutETen: "倚天 41 鍵", LayoutHsu: "許氏", LayoutPinyin: "漢語拼音", LayoutXiaohe: "小鶴雙拼"}
+		return map[string]string{LayoutStandard: "標準", LayoutETen: "倚天 41 鍵", LayoutHsu: "許氏", LayoutPinyin: "漢語拼音", LayoutXiaohe: "小鶴雙拼", LayoutCangjie: "倉頡三代"}
 	case "shift-tap-ms": // #319
 		out := map[string]string{}
 		for _, ms := range ShiftTapChoices {
@@ -871,6 +872,9 @@ func (s Settings) disabledReasonOn(goos, key string) string {
 		if s.KeyboardLayout == LayoutXiaohe && key == "mixed-input" {
 			return shuangpinMixedReason // 字母都是雙拼鍵
 		}
+		if s.KeyboardLayout == LayoutCangjie && key == "mixed-input" {
+			return cangjieReason // 字母都是倉頡碼
+		}
 		if key == "mixed-input" && s.EffectiveToneless() {
 			return "不打聲調時關閉" // 聲調選填與混打二選一（#150）
 		}
@@ -888,6 +892,8 @@ func (s Settings) disabledReasonOn(goos, key string) string {
 			return "倚天 41 鍵時關閉"
 		case LayoutHsu:
 			return "許氏排列時關閉"
+		case LayoutCangjie:
+			return cangjieReason // 倉頡直接打字，沒有聲調
 		}
 	case "space-selects":
 		// 混打實際開著時，注音打完的空白一律是空白、↓ 選字（#78），這一項開或關都沒作用（#288）。
@@ -904,6 +910,9 @@ func (s Settings) disabledReasonOn(goos, key string) string {
 			return shiftTapUnusedReason
 		}
 	case "zhuyin-error-hint":
+		if s.KeyboardLayout == LayoutCangjie {
+			return cangjieReason // 倉頡沒有注音；打不出字的碼一律提示
+		}
 		// 聲調選填（#150）與中英混打（#78）有自己處理沒有字的注音的方式，這一項不作用（#300）。
 		// 兩者本身停用（倚天、許氏、所有符號鍵打半形、輸入習慣衝突）時照常；聲調選填開著時混打也停用，原因寫聲調選填。
 		if s.Toneless && s.disabledReasonOn(goos, "toneless") == "" && s.KeyboardLayout != LayoutPinyin && s.KeyboardLayout != LayoutXiaohe {
@@ -915,6 +924,9 @@ func (s Settings) disabledReasonOn(goos, key string) string {
 	}
 	return ""
 }
+
+// cangjieReason：倉頡三代的字母都是倉頡碼、直接打字，中英混打、不打聲調與打錯注音提示都不作用；英文用 Shift 切換。
+const cangjieReason = "倉頡時關閉"
 
 // pinyinMixedReason：漢語拼音鍵盤（#324）的字母都是拼音，中英混打不作用；英文用 Shift 切換。
 const pinyinMixedReason = "漢語拼音時關閉"
@@ -997,7 +1009,7 @@ func specsOn(goos string) []spec {
 			func(s Settings) string { return onOff(s.SimplifiedHotkey) }},
 		{"emoji-shortcut", "Emoji 選單", "注音模式按 = 開 Emoji 選單，按 Tab 切換顏文字。", "equals", []string{"off", "equals"}, func(s Settings) string { return s.EmojiShortcut }},
 		{"emoji-equals-first", "將 = 放在第一項", "關閉時第一項直接是表情；開或關都能連按兩下 = 打出等號。", "on", []string{"on", "off"}, func(s Settings) string { return onOff(s.EmojiEqualsFirst) }},
-		{"keyboard-layout", "鍵盤排列", "注音鍵盤的排列方式。", LayoutStandard, []string{LayoutStandard, LayoutETen, LayoutHsu, LayoutPinyin, LayoutXiaohe},
+		{"keyboard-layout", "鍵盤排列", "注音鍵盤的排列方式。", LayoutStandard, []string{LayoutStandard, LayoutETen, LayoutHsu, LayoutPinyin, LayoutXiaohe, LayoutCangjie},
 			func(s Settings) string { return s.KeyboardLayout }},
 		{"selection-keys", "選字鍵", "候選窗用哪一排鍵選第 1 到第 10 個字。", SelectDigits, []string{SelectDigits, SelectQwer, SelectHome},
 			func(s Settings) string { return s.SelectionKeys }},
@@ -1193,6 +1205,7 @@ func valueHints(goos, key string) map[string]string {
 			LayoutHsu:      "只用字母鍵，聲調是 d f j s，一聲按空白；這時沒有中英混打。",
 			LayoutPinyin:   "ni3hao3 是「你好」，1–4 是四聲、5 是輕聲，ü 打 v；這時沒有中英混打。",
 			LayoutXiaohe:   "每兩鍵一個音節，nihc 是「你好」；這時沒有中英混打。",
+			LayoutCangjie:  "直接打倉頡碼，hqi 是「我」，空白送出第一個字；這時沒有中英混打與不打聲調。",
 		}
 	case "shift-symbol-halfwidth":
 		return map[string]string{
