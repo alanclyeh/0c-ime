@@ -67,6 +67,12 @@ func Lookup(code string) []string {
 	return chars[code]
 }
 
+// Codes 依位元組順序回傳所有的碼（測試與 C 引擎對照用）。回傳的切片不可修改。
+func Codes() []string {
+	once.Do(load)
+	return codes
+}
+
 // HasPrefix 回報是否有字的碼以 prefix 開頭（prefix 本身是完整的碼也算）。
 func HasPrefix(prefix string) bool {
 	if !Valid(prefix) {

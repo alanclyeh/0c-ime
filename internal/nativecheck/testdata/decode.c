@@ -715,6 +715,10 @@ int run_driver(int argc, char **argv) {
             printf("%d\n",ranker.scored_variant);
         } else if (!strcmp(line,"calls")) {
             printf("%d\n",calls);
+        } else if (!strcmp(line,"cangjie")) {
+            // 倉頡三代碼表：碼的字與是否有碼以它開頭，同 Go 的 cangjie.Lookup、HasPrefix。
+            const char *chars=zc_cangjie_lookup(first);
+            printf("%s\t%d\n",chars ? chars : "",zc_cangjie_prefix(first));
         } else if (!strcmp(line,"nine_rank")) {
             printf("%d,%d\n",nine_ranker.preferred_mi,nine_ranker.reading_ok);
         } else if (*line == 's') {

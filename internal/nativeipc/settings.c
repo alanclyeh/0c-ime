@@ -259,7 +259,7 @@ static bool decode(zc_settings *cfg, json *obj) {
             (yyjson_equals_str(key,"input_profile") && val!=yyjson_obj_get(obj,"input_profile")))
             cfg->read_only=true;
     }
-    static const char *const layouts[]={"standard","eten","hsu","pinyin","xiaohe"};
+    static const char *const layouts[]={"standard","eten","hsu","pinyin","xiaohe","cangjie"};
     for (size_t i=0; i<COUNT(layouts); ++i)
         if (yyjson_equals_str(yyjson_obj_get(obj,"keyboard_layout"),layouts[i])) o->layout=(zc_layout)i;
     cfg->neural=!yyjson_equals_str(yyjson_obj_get(obj,"selection"),"statistical");

@@ -5,7 +5,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-typedef enum { ZC_STANDARD, ZC_ETEN, ZC_HSU, ZC_PINYIN, ZC_XIAOHE } zc_layout;
+// ZC_CANGJIE（倉頡三代）的字母是倉頡碼，不組注音；查 cangjie.h 的碼表直接送出字。
+typedef enum { ZC_STANDARD, ZC_ETEN, ZC_HSU, ZC_PINYIN, ZC_XIAOHE, ZC_CANGJIE } zc_layout;
+// 漢語拼音與小鶴雙拼：字母是拼音，候選與提示顯示拼音。
+static inline bool zc_pinyin_layout(zc_layout layout) { return layout==ZC_PINYIN || layout==ZC_XIAOHE; }
 typedef enum { ZC_NONE, ZC_INITIAL, ZC_MEDIAL, ZC_FINAL, ZC_TONE } zc_class;
 
 // 三個注音符號（各 3 bytes）、聲調（2 bytes）與結尾 NUL。
