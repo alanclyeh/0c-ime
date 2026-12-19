@@ -35,9 +35,11 @@ jobs:
           cache: false
       - name: Build the native engine and test drivers
         run: make native-drivers NATIVE_OUT="$RUNNER_TEMP/native" -j"$(sysctl -n hw.ncpu)"
-      - name: Test the Cangjie layout (Go engine)
-        run: go test -count=1 ./core/cangjie ./core/layout ./core/session -run 'Cangjie'
+      - name: Test the Cangjie table and the Go engine's Cangjie layout
+        run: go test -count=1 ./core/cangjie && go test -count=1 -run 'Cangjie' ./core/session
       - name: Compare the Cangjie layout between the Go and C engines
         run: ZC_NATIVE_BIN="$RUNNER_TEMP/native" go test -tags nativecheck,nativegolden -count=1 -v -run 'TestCangjie' ./internal/nativecheck
+      - name: Type Cangjie through 0c-server over IPC
+        run: ZC_NATIVE_BIN="$RUNNER_TEMP/native" go test -tags nativecheck -count=1 -v -run 'TestCangjieLayoutInServer' ./internal/servercheck
       - name: Test the C engine (Zhuyin, Pinyin and the rest of nativecheck)
         run: ZC_NATIVE_BIN="$RUNNER_TEMP/native" go test -tags nativecheck,nativegolden -count=1 ./internal/nativecheck
