@@ -650,16 +650,57 @@ const char *zc_english_left(zc_session *s, size_t start) {
     return word;
 }
 
+// 混打中的末尾數字在送出前仍留在 latin。只在「數字＋單字」右側
+// 進出這個狀態時重算，避免每次輸入英文都重排前面的中文。
+static bool pending_number_tail(const zc_session *s) {
+    if (*s->latin<'0' || *s->latin>'9' || s->cursor!=s->n) return false;
+    size_t i=s->cursor;
+    if (i && !strcmp(s->cells[i-1].literal," ")) --i;
+    if (!i || *s->cells[i-1].literal) return false;
+    --i;
+    if (i && !strcmp(s->cells[i-1].literal," ")) --i;
+    return i && digit_cell(&s->cells[i-1]);
+}
+
 static bool digit_before(const zc_session *s) {
     return s->digit_left && s->document_enabled && !s->opt.document_context_off &&
            !s->privacy && !s->paused && !s->english;
 }
 
-static bool after_number(const zc_session *s, size_t at) {
+// 阿拉伯數字不進中文詞庫。以位數及數字前的末字查專用詞對，
+// 有空格、無空格走同一列。候選重算時 path 也有右側的詞，按格子位置找左字。
+static bool after_number(zc_session *s, size_t at, bool single_end) {
     if (at && !strcmp(s->cells[at-1].literal," ")) --at;
     if (!at || !digit_cell(&s->cells[at-1])) return false;
+    size_t end=at;
     while (at && digit_cell(&s->cells[at-1])) --at;
-    return !at || !latin_cell(&s->cells[at-1]);
+    if (at && latin_cell(&s->cells[at-1])) return false;
+    zc_decoder *d=s->d;
+    d->number_width=d->number_left=d->number_end=ZC_UNSEEN_ID;
+    if (at>=2 && (*s->cells[at-1].literal=='.' || *s->cells[at-1].literal==',') &&
+        digit_cell(&s->cells[at-2])) return true; // 小數、千分位沿用數詞平均
+    char key[8]="<#1>";
+    key[2]=(char)('0'+(end-at<4 ? end-at : 4));
+    d->number_width=zc_lm_find(d->lm,key,4);
+    if (single_end) {
+        key[2]=(char)('A'+(key[2]-'1'));
+        d->number_end=zc_lm_find(d->lm,key,4);
+    }
+    if (at && !strcmp(s->cells[at-1].literal," ")) --at;
+    for (size_t i=s->count; at && i; --i) {
+        const segment *g=s->path+i-1;
+        if (g->end>at) continue;
+        if (g->end==at && g->e.length) {
+            zc_entry last=zc_slice(g->e,g->e.length-1,g->e.length);
+            if (last.bytes>=3 && last.bytes<=4) {
+                memcpy(key+2,last.surface,last.bytes);
+                key[last.bytes+2]='>';
+                d->number_left=zc_lm_find(d->lm,key,last.bytes+3);
+            }
+        }
+        break;
+    }
+    return true;
 }
 
 // 重選範圍只碰到手選詞的一部分時，整個詞的字與讀音都要暫時放開。
@@ -776,7 +817,13 @@ static bool begin_scoring(zc_session *s, size_t a, size_t b) {
     s->d->local_input=s->input+a;
     s->d->local_length=b-a;
     zc_document_scoring(s,a);
-    s->d->after_number=after_number(s,a);
+    // 單獨一個音節後接數字時也看左字次數，不拆多音節詞。
+    size_t next=b;
+    if (next<s->n && !strcmp(s->cells[next].literal," ")) ++next;
+    bool followed_by_digit=next<s->n && digit_cell(&s->cells[next]);
+    bool single_end=b-a==1 && !followed_by_digit && !(next==s->n && pending_number_tail(s));
+    s->d->after_number=after_number(s,a,single_end);
+    s->d->before_number=!s->d->after_number && b-a==1 && followed_by_digit;
     if (!s->d->document_weight && !s->d->after_number && (a || !digit_before(s)) && b-a==1 && s->cells[a].untoned && !zc_seg_active(s)) {
         cell *c=s->cells+a;
         s->d->lone=c->reading;
@@ -809,7 +856,7 @@ static void end_scoring(zc_session *s) {
     s->d->lone.text[0]=0;
     s->d->lone_count=0;
     s->d->lone_bases=NULL;
-    s->d->after_number=false;
+    s->d->after_number=s->d->before_number=false;
     s->d->document_weight=0;
 }
 
@@ -1257,8 +1304,12 @@ static bool menu_title(zc_session *s, zc_snapshot *out) {
     if (palette(s)) return zc_palette_title(s,out);
     if (s->menu_kind==ENGLISH_MENU) out->title="按 Tab 補全或修正拼字 · Esc 關閉";
     if (!word_menu(s)) return true;
-    const char prefix[]="修改「", suffix[]="」 · Tab 切換詞長";
-    char *title=realloc(s->title,sizeof(prefix)+strlen(s->preedit)+sizeof(suffix));
+    const char prefix[]="修改「";
+    const char *suffix="」 · Tab 切換詞長";
+    if (s->opt.style.candidate_tab==ZC_CAND_GRID)
+        suffix=s->style_grid ? "」" : "」 · Tab 展開多排";
+    size_t suffix_bytes=strlen(suffix)+1;
+    char *title=realloc(s->title,sizeof(prefix)-1+strlen(s->preedit)+suffix_bytes);
     if (!title) return false;
     s->title=title;
     memcpy(title,prefix,sizeof(prefix)-1);
@@ -1273,7 +1324,7 @@ static bool menu_title(zc_session *s, zc_snapshot *out) {
         if (piece.bytes) memcpy(title+used,piece.surface,piece.bytes);
         used+=piece.bytes;
     }
-    memcpy(title+used,suffix,sizeof(suffix));
+    memcpy(title+used,suffix,suffix_bytes);
     out->title=title;
     return true;
 }
@@ -1338,7 +1389,7 @@ static bool render(zc_session *s, zc_snapshot *out) {
             (strpbrk(temp,"0123456789") || !strcmp(temp,".") || !strcmp(temp,","))) {
             size_t cut;
             bool raw;
-            if (mixed_tone(mixed_before(s),temp,' ',AUTO,&cut,&s->hint,&raw) && !raw)
+            if (mixed_tone(mixed_before(s),temp,' ',AUTO,&cut,&s->hint,&raw)==MIXED_RESOLVED && !raw)
                 out->reading_hint=(zc_hint){out->cursor-len+cut,len-cut,s->hint.text};
         }
     }
@@ -2183,25 +2234,39 @@ static bool offer_mixed(zc_session *s, const char *w) {
     return zc_offer(s,text(w),s->cursor,0,true);
 }
 
+static bool offer_mixed_reading(zc_session *s, const zc_syllable *reading, size_t at, size_t limit) {
+    zc_candidates list;
+    if (zc_candidates_in_context(s->d,reading,1,NULL,s->d->tuning.beam,0,1,&list)!=ZC_DECODE_OK) return false;
+    zc_pin_candidates(s->d,list.count,get(s->model,PICKED,reading->text),reading->text);
+    char word[sizeof(s->latin)+4];
+    memcpy(word,s->latin,at);
+    for (size_t i=0; i<list.count && i<limit; ++i) {
+        zc_entry e=list.items[i].entry;
+        if (e.bytes>4) continue;
+        memcpy(word+at,e.surface,e.bytes);
+        word[at+e.bytes]=0;
+        if (!offer_mixed(s,word)) return false;
+    }
+    return true;
+}
+
 static bool mixed_menu(zc_session *s) {
     s->menu_kind=MIXED_MENU;
     if (!offer_mixed(s,s->latin)) return false;
     s->tone_count=0;
-    if (!*s->accepted && mixed_tone_candidate(mixed_before(s),s->latin,&s->tone_at,&s->tone_candidate)) {
-        zc_candidates list;
-        if (zc_candidates_in_context(s->d,&s->tone_candidate,1,NULL,s->d->tuning.beam,0,1,&list)!=ZC_DECODE_OK) return false;
-        const char *key=s->tone_candidate.text;
-        zc_pin_candidates(s->d,list.count,get(s->model,PICKED,key),key);
-        char word[69];
-        memcpy(word,s->latin,s->tone_at);
-        for (size_t i=0; i<list.count && i<5; ++i) {
-            zc_entry e=list.items[i].entry;
-            if (e.bytes>4) continue;
-            memcpy(word+s->tone_at,e.surface,e.bytes);
-            word[s->tone_at+e.bytes]=0;
-            if (!offer_mixed(s,word)) return false;
+    s->retyped_count=0;
+    if (!*s->accepted) {
+        mixed_context context=mixed_before(s);
+        if (mixed_tone_candidate(context,s->latin,&s->tone_at,&s->tone_candidate)) {
+            if (!offer_mixed_reading(s,&s->tone_candidate,s->tone_at,5)) return false;
+            s->tone_count=s->options-1;
         }
-        s->tone_count=s->options-1;
+        // 保留原文與既有斷詞候選的位置。改錯的同音字另列四個，預設一頁可見。
+        if (s->choice==AUTO && mixed_retyped_reading(context,s->latin,RETYPE_MANUAL,&s->retyped)) {
+            size_t before=s->options;
+            if (!offer_mixed_reading(s,&s->retyped,0,4)) return false;
+            s->retyped_count=s->options-before;
+        }
     }
     zc_syllable y=mixed_spelling(s->latin,0);
     if (!offer_mixed(s,y.text)) return false;
@@ -2608,12 +2673,14 @@ static bool choose_item(zc_session *s, size_t id) {
     if (palette(s)) return choose_palette(s,o);
     if (s->menu_kind==ENGLISH_MENU) {
         strcpy(s->accepted,o.word);
-    } else if (s->menu_kind==MIXED_MENU && id && id<=s->tone_count) {
-        insert_ascii(s,s->latin,s->tone_at,0,false);
-        cell c={.reading=s->tone_candidate};
-        strcpy(c.keys,s->latin+s->tone_at);
+    } else if (s->menu_kind==MIXED_MENU && id && id<=s->tone_count+s->retyped_count) {
+        bool retry=id>s->tone_count;
+        size_t at=retry ? 0 : s->tone_at;
+        insert_ascii(s,s->latin,at,0,false);
+        cell c={.reading=retry ? s->retyped : s->tone_candidate};
+        strcpy(c.keys,s->latin+at);
         zc_insert_cell(s,c);
-        if (!zc_lock_word(s,s->cursor-1,1,o.word+s->tone_at,ZC_MANUAL)) return false;
+        if (!zc_lock_word(s,s->cursor-1,1,o.word+at,ZC_MANUAL)) return false;
         clear_latin(s);
     } else if (s->menu_kind==MIXED_MENU) {
         s->accepted[0]=0;
@@ -2792,7 +2859,7 @@ static void revise_digits(zc_session *s, char k) {
             zc_syllable y;
             size_t cut;
             bool raw;
-            if (mixed_tone(mixed_before(s),s->latin,k,AUTO,&cut,&y,&raw)) return;
+            if (mixed_tone(mixed_before(s),s->latin,k,AUTO,&cut,&y,&raw)==MIXED_RESOLVED) return;
         }
     }
     size_t end=s->cursor-colon, at=end;
@@ -2934,7 +3001,21 @@ static bool half_bracket(const zc_session *s, char key, bool fallback, bool *pai
     return fallback;
 }
 
+// dfu3 可能暫時解成「起」。句點後再接英數時，將未鎖定的自動改錯接回原文。
+static void restore_retyped_token(zc_session *s, char k) {
+    if (!s->cursor || s->choice!=AUTO || *s->accepted || s->latin[1]) return;
+    if (!strchr("0123456789abcdefghijklmnopqrstuvwxyz",k|32)) return;
+    const cell *c=&s->cells[s->cursor-1];
+    if (!c->retyped || *c->fixed || *c->literal) return;
+    size_t n=strlen(c->keys);
+    if (!n || !strchr("3467",c->keys[n-1]) || strspn(c->keys,"abcdefghijklmnopqrstuvwxyz0123456789")!=n) return;
+    memcpy(s->latin,c->keys,n);
+    strcpy(s->latin+n,".");
+    zc_erase_cell(s,s->cursor-1);
+}
+
 static void type_mixed(zc_session *s, char k) {
+    if (*s->latin=='.') restore_retyped_token(s,k);
     size_t n=strlen(s->latin);
     if (*s->accepted || n==64) {
         flush_latin(s,false);
@@ -2978,9 +3059,27 @@ static void type_mixed(zc_session *s, char k) {
             clear_latin(s);
             return;
         }
-        if (n && !literal_word && mixed_tone(mixed_before(s),s->latin,k,s->choice,&split,&y,&raw)) {
+        bool resolved=false, retyped=false;
+        if (n && !literal_word) {
+            mixed_context context=mixed_before(s);
+            mixed_tone_result result=mixed_tone(context,s->latin,k,s->choice,&split,&y,&raw);
+            resolved=result==MIXED_RESOLVED;
+            // 中文後的四鍵可能是兩鍵英文接注音，也可能是一個完整音節多按一鍵。
+            bool retry_split=context.n && resolved && !raw && split==2 && n==4;
+            mixed_retype mode=retry_split ? RETYPE_SPLIT : RETYPE_AUTO;
+            zc_syllable corrected;
+            // 已判斷為原文的聲調數字不在下一鍵重試。
+            if ((result==MIXED_NO_MATCH || retry_split) && s->choice==AUTO && !strpbrk(s->latin,"6347") &&
+                mixed_retyped_reading(context,joined,mode,&corrected)) {
+                y=corrected;
+                retyped=true;
+                split=0;
+                resolved=true;
+            }
+        }
+        if (resolved) {
             if (split) insert_ascii(s,s->latin,split,0,false);
-            cell c={.reading=y};
+            cell c={.reading=y,.retyped=retyped};
             memcpy(c.keys,s->latin+split,n-split);
             c.keys[n-split]=k;
             if (raw && n==1 && k==' ' && s->choice==PHONETIC) c.zhuyin_key=KEY_PICKED;
@@ -3156,7 +3255,7 @@ static int width_key(zc_session *s, char key, const char *punct, zc_snapshot *ou
         }
         if (!all && (strchr("_^",key) || (as_typed && !strchr("<>",key)))) return false;
     }
-    char half=all ? key : key=='<' ? ',' : key=='>' ? '.' : key=='"' ? ';' : key;
+    char half=(all || s->opt.layout>=ZC_PINYIN) ? key : key=='<' ? ',' : key=='>' ? '.' : key=='"' ? ';' : key;
     if (!composing(s)) {
         out->handled=half!=key;
         if (out->handled) {
@@ -3218,10 +3317,10 @@ static bool close_pinyin(zc_session *s, int tone, bool strict, zc_snapshot *out)
     zc_syllable *parts=calloc(s->py_n,sizeof(*parts));
     if (!parts) return false;
     zc_document_scoring(s,a);
-    s->d->after_number=after_number(s,a);
+    s->d->after_number=after_number(s,a,false);
     zc_decode_status status=zc_py_split(s->d,s->rows+a,s->locks+a,s->cursor-a,
         s->opt.layout==ZC_XIAOHE,s->py,s->py_n,tone,parts,&count);
-    s->d->after_number=false;
+    s->d->after_number=s->d->before_number=false;
     s->d->document_weight=0;
     if (status==ZC_NO_PATH && !strict) {
         free(parts);
@@ -3423,10 +3522,6 @@ static bool style_key(zc_session *s, const char *k, zc_snapshot *out, bool *used
         if (r.horizontal && !palette(s)) {
             if (!strcmp(k,"Left") || !strcmp(k,"Right")) return move_one(s,*k=='R');
             if (!strcmp(k,"Up") || !strcmp(k,"Down")) { change_page(s,*k=='D'); return true; }
-        }
-        if (r.candidate_tab==ZC_CAND_GRID && !strcmp(k,"Right") && !s->style_grid) {
-            s->style_grid=true;
-            return true;
         }
         *used=false;
         return true;
@@ -4161,6 +4256,16 @@ bool zc_rescore(zc_session *s) {
     return ok;
 }
 
+// 句尾的 → 只接受按鍵前已顯示的改字建議。待定的注音、拼音或九宮格按鍵
+// 可能在處理方向鍵時才收成音節，這次不能順便接受剛出現的建議。
+static bool right_accepts_rewrite(const zc_session *s) {
+    if (!s->opt.right_accepts_rewrite || s->opt.style.tab!=ZC_TAB_DEFAULT || s->english ||
+        s->options || s->symbol_prefix || s->cursor!=s->n || s->dirty ||
+        *zc_pending(&s->comp).text || s->py_n || zc_nine_pending(s->nine)) return false;
+    if (*s->latin) return *s->suffix && strncmp(s->replacement,s->latin,strlen(s->latin));
+    return s->suggestion && s->rewrite_offset;
+}
+
 bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
     if (!s || !out || (unsigned)r.action > ZC_UNHANDLED ||
         (r.action==ZC_KEY && (!r.key || !*r.key))) return false;
@@ -4231,7 +4336,10 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
     }
     // Tab、右鍵和直接接受沿用畫面上的補全，不能因其他輸入框更新而改選未顯示的詞。
     bool accepting=r.action==ZC_ACCEPT || (r.action==ZC_KEY && (!strcmp(r.key,"Tab") || !strcmp(r.key,"Right")));
-    if (!accepting || !s->suggestion || s->dirty || s->neural_suggestion || (s->repair_length && s->privacy)) {
+    bool rewrite=r.action==ZC_KEY && !strcmp(r.key,"Right") && right_accepts_rewrite(s);
+    bool keep=rewrite || (accepting && s->suggestion && !s->dirty && !s->neural_suggestion &&
+                          !(s->repair_length && s->privacy));
+    if (!keep) {
         if (!refresh(s)) return false;
         if (accepting && !suggest(s)) return false;
     }
@@ -4241,6 +4349,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         if (!close_pinyin(s,0,false,out) || !refresh(s)) return false;
     }
     size_t old_cursor=s->cursor;
+    bool pending_number=pending_number_tail(s);
     switch (r.action) {
     case ZC_SYMBOL:
         flush_latin(s,false);
@@ -4271,7 +4380,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
                 finish_untoned(s) && !refresh(s)) return false;
             s->symbol_pending=false;
         }
-        if (!key(s,r.key,out)) return false;
+        if (!key(s,rewrite ? "Tab" : r.key,out)) return false;
         if (edit && !*zc_pending(&s->comp).text) s->symbol_pending=false;
         break;
     }
@@ -4418,6 +4527,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
     if (!composing(s)) zc_clear_verbatim(s);
     if (s->segment_dirty && !s->options && !zc_resegment(s)) return false;
     out->personal_changed |= s->palette_changed;
+    if (pending_number!=pending_number_tail(s)) s->dirty=true;
     if (!s->dirty && !s->opt.rerank && old_cursor!=s->cursor && !s->options && !zc_seg_active(s)) {
         for (size_t i=0; i<s->n; ++i)
             if (s->cells[i].source==ZC_MANUAL && s->cells[i].span) { s->dirty=true; break; }

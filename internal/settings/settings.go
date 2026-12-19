@@ -84,15 +84,18 @@ type Settings struct {
 	EscClear           bool   `json:"esc_clear"`            // 按 Esc 清除整段組字（多數注音輸入法的預設）；false 時只清未打完的注音
 	SpaceSelects       bool   `json:"space_selects"`        // 注音打完後空白開候選（預設）；false 時空白輸入空格、↓ 選字（#107、#110）
 	AdvanceAfterSelect bool   `json:"advance_after_select"` // 從候選窗選字後游標移到所選詞後面；預設 false 游標留在原處（#133）
-	CandidateCursor    string `json:"candidate_cursor"`
-	CandidateLayout    string `json:"candidate_layout"`
+	// RightAcceptsRewrite：游標在組字最後時，→ 也接受會改已打文字的建議（同音替換、次佳提示、拼字修正），同 Tab；
+	// 預設 false，這些建議只有 Tab 能接受，→ 只接受往後補的補全。
+	RightAcceptsRewrite bool   `json:"right_accepts_rewrite"`
+	CandidateCursor     string `json:"candidate_cursor"`
+	CandidateLayout     string `json:"candidate_layout"`
 	// CandidateSize 是候選字大小（#396，只有 macOS、Windows）：standard（預設，缺欄位時也是）、large 或 extra-large。
 	// 外殼畫的候選窗整個跟著放大（候選字、選字鍵、附註、頁碼、提示與 macOS 的浮動組字）；引擎不看，health／open 的
 	// candidate_font_size 告訴外殼候選字幾點（CandidateFontSize）。Linux 的候選窗由 Fcitx5／IBus 畫，字型在它們自己的設定。
-	CandidateSize string `json:"candidate_size"`
-	EmojiShortcut      string `json:"emoji_shortcut"`
-	EmojiEqualsFirst   bool   `json:"emoji_equals_first"`
-	KeyboardLayout     string `json:"keyboard_layout"` // standard（預設）、eten（倚天 41 鍵，#83）、hsu（許氏，#183）、pinyin（漢語拼音，#324）、xiaohe（小鶴雙拼）或 cangjie（倉頡三代）
+	CandidateSize    string `json:"candidate_size"`
+	EmojiShortcut    string `json:"emoji_shortcut"`
+	EmojiEqualsFirst bool   `json:"emoji_equals_first"`
+	KeyboardLayout   string `json:"keyboard_layout"` // standard（預設）、eten（倚天 41 鍵，#83）、hsu（許氏，#183）、pinyin（漢語拼音，#324）、xiaohe（小鶴雙拼）或 cangjie（倉頡三代）
 	// OutputSimplified：送出時把繁體轉成簡體（#118）；組字、候選與學習仍是繁體。預設 false。
 	OutputSimplified bool `json:"output_simplified"`
 	// SimplifiedHotkey：按 SimplifiedHotkeyLabel 的快捷鍵切換「輸出簡體字」（#192）。預設 false：外殼不攔這個鍵，
@@ -414,7 +417,7 @@ func (s *Settings) UnmarshalJSON(b []byte) error {
 	for _, field := range []struct {
 		key string
 		dst *bool
-	}{{"punctuation", &s.Punctuation}, {"document_context", &s.DocumentContext}, {"mixed_input", &s.MixedInput}, {"english_autocomplete", &s.EnglishAutocomplete}, {"left_shift", &s.LeftShift}, {"esc_clear", &s.EscClear}, {"space_selects", &s.SpaceSelects}, {"advance_after_select", &s.AdvanceAfterSelect}, {"emoji_equals_first", &s.EmojiEqualsFirst}, {"output_simplified", &s.OutputSimplified}, {"simplified_hotkey", &s.SimplifiedHotkey}, {"ctrl_punctuation", &s.CtrlPunctuation}, {"shift_symbol_halfwidth", &s.ShiftSymbolHalfwidth}, {"all_symbols_halfwidth", &s.AllSymbolsHalfwidth}, {"cjk_latin_space", &s.CJKLatinSpace}, {"cjk_digit_space", &s.CJKDigitSpace}, {"zhuyin_error_hint", &s.ZhuyinErrorHint}, {"personal_learning", &s.PersonalLearning}, {"caps_lock_english", &s.CapsLockEnglish}, {"mode_switch_hint", &s.ModeSwitchHint}, {"toneless", &s.Toneless}} {
+	}{{"punctuation", &s.Punctuation}, {"document_context", &s.DocumentContext}, {"mixed_input", &s.MixedInput}, {"english_autocomplete", &s.EnglishAutocomplete}, {"left_shift", &s.LeftShift}, {"esc_clear", &s.EscClear}, {"space_selects", &s.SpaceSelects}, {"advance_after_select", &s.AdvanceAfterSelect}, {"right_accepts_rewrite", &s.RightAcceptsRewrite}, {"emoji_equals_first", &s.EmojiEqualsFirst}, {"output_simplified", &s.OutputSimplified}, {"simplified_hotkey", &s.SimplifiedHotkey}, {"ctrl_punctuation", &s.CtrlPunctuation}, {"shift_symbol_halfwidth", &s.ShiftSymbolHalfwidth}, {"all_symbols_halfwidth", &s.AllSymbolsHalfwidth}, {"cjk_latin_space", &s.CJKLatinSpace}, {"cjk_digit_space", &s.CJKDigitSpace}, {"zhuyin_error_hint", &s.ZhuyinErrorHint}, {"personal_learning", &s.PersonalLearning}, {"caps_lock_english", &s.CapsLockEnglish}, {"mode_switch_hint", &s.ModeSwitchHint}, {"toneless", &s.Toneless}} {
 		if raw, ok := take(field.key); ok {
 			var v bool
 			if json.Unmarshal(raw, &v) == nil {
@@ -529,7 +532,7 @@ func (s Settings) MarshalJSON() ([]byte, error) {
 	for _, field := range []struct {
 		key   string
 		value any
-	}{{"selection", s.Selection}, {"punctuation", s.Punctuation}, {"document_context", s.DocumentContext}, {"mixed_input", s.MixedInput}, {"english_autocomplete", s.EnglishAutocomplete}, {"left_shift", s.LeftShift}, {"esc_clear", s.EscClear}, {"space_selects", s.SpaceSelects}, {"candidate_cursor", s.CandidateCursor}, {"advance_after_select", s.AdvanceAfterSelect}, {"candidate_layout", s.CandidateLayout}, {"candidate_size", s.CandidateSize}, {"emoji_shortcut", s.EmojiShortcut}, {"emoji_equals_first", s.EmojiEqualsFirst}, {"keyboard_layout", s.KeyboardLayout}, {"selection_keys", s.SelectionKeys}, {"toggle_key", s.ToggleKey}, {"shift_tap_ms", s.ShiftTapMillis()}, {"mode_memory", s.ModeMemory}, {"start_mode", s.StartMode}, {"output_simplified", s.OutputSimplified}, {"simplified_hotkey", s.SimplifiedHotkey}, {"ctrl_punctuation", s.CtrlPunctuation}, {"shift_symbol_halfwidth", s.ShiftSymbolHalfwidth}, {"all_symbols_halfwidth", s.AllSymbolsHalfwidth}, {"cjk_latin_space", s.CJKLatinSpace}, {"cjk_digit_space", s.CJKDigitSpace}, {"zhuyin_error_hint", s.ZhuyinErrorHint}, {"personal_learning", s.PersonalLearning}, {"caps_lock_english", s.CapsLockEnglish}, {"mode_switch_hint", s.ModeSwitchHint}, {"toneless", s.Toneless}} {
+	}{{"selection", s.Selection}, {"punctuation", s.Punctuation}, {"document_context", s.DocumentContext}, {"mixed_input", s.MixedInput}, {"english_autocomplete", s.EnglishAutocomplete}, {"left_shift", s.LeftShift}, {"esc_clear", s.EscClear}, {"space_selects", s.SpaceSelects}, {"candidate_cursor", s.CandidateCursor}, {"advance_after_select", s.AdvanceAfterSelect}, {"right_accepts_rewrite", s.RightAcceptsRewrite}, {"candidate_layout", s.CandidateLayout}, {"candidate_size", s.CandidateSize}, {"emoji_shortcut", s.EmojiShortcut}, {"emoji_equals_first", s.EmojiEqualsFirst}, {"keyboard_layout", s.KeyboardLayout}, {"selection_keys", s.SelectionKeys}, {"toggle_key", s.ToggleKey}, {"shift_tap_ms", s.ShiftTapMillis()}, {"mode_memory", s.ModeMemory}, {"start_mode", s.StartMode}, {"output_simplified", s.OutputSimplified}, {"simplified_hotkey", s.SimplifiedHotkey}, {"ctrl_punctuation", s.CtrlPunctuation}, {"shift_symbol_halfwidth", s.ShiftSymbolHalfwidth}, {"all_symbols_halfwidth", s.AllSymbolsHalfwidth}, {"cjk_latin_space", s.CJKLatinSpace}, {"cjk_digit_space", s.CJKDigitSpace}, {"zhuyin_error_hint", s.ZhuyinErrorHint}, {"personal_learning", s.PersonalLearning}, {"caps_lock_english", s.CapsLockEnglish}, {"mode_switch_hint", s.ModeSwitchHint}, {"toneless", s.Toneless}} {
 		if err := typed(field.key, field.value); err != nil {
 			return nil, err
 		}
@@ -584,7 +587,7 @@ func (s Settings) notes() []string {
 	if s.extra != "" {
 		_ = json.Unmarshal([]byte(s.extra), &kept)
 	}
-	for _, key := range []string{"selection", "punctuation", "document_context", "mixed_input", "english_autocomplete", "left_shift", "esc_clear", "space_selects", "candidate_cursor", "advance_after_select", "candidate_layout", "candidate_size", "emoji_shortcut", "emoji_equals_first", "keyboard_layout", "selection_keys", "toggle_key", "shift_tap_ms", "mode_memory", "start_mode", "output_simplified", "simplified_hotkey", "ctrl_punctuation", "shift_symbol_halfwidth", "all_symbols_halfwidth", "cjk_latin_space", "cjk_digit_space", "zhuyin_error_hint", "personal_learning", "caps_lock_english", "mode_switch_hint", "toneless"} {
+	for _, key := range []string{"selection", "punctuation", "document_context", "mixed_input", "english_autocomplete", "left_shift", "esc_clear", "space_selects", "candidate_cursor", "advance_after_select", "right_accepts_rewrite", "candidate_layout", "candidate_size", "emoji_shortcut", "emoji_equals_first", "keyboard_layout", "selection_keys", "toggle_key", "shift_tap_ms", "mode_memory", "start_mode", "output_simplified", "simplified_hotkey", "ctrl_punctuation", "shift_symbol_halfwidth", "all_symbols_halfwidth", "cjk_latin_space", "cjk_digit_space", "zhuyin_error_hint", "personal_learning", "caps_lock_english", "mode_switch_hint", "toneless"} {
 		if raw, ok := kept[key]; ok {
 			out = append(out, fmt.Sprintf("%s：本版不認得 %s，暫用預設值，存檔時保留原值", strings.ReplaceAll(key, "_", "-"), raw))
 			delete(kept, key)
@@ -832,7 +835,7 @@ func (s Settings) symbolWidth() string {
 	return "off"
 }
 
-// 「所有符號鍵打半形」（#282）時 Ctrl＋標點固定開啟（全形標點只剩這條路），聲調選填暫停（半形的 ' 不能再當切字鍵）。
+// 「所有符號鍵打半形」（#282）時 Ctrl＋標點固定開啟（全形標點只剩這條路），標準注音的聲調選填暫停（半形的 ' 不能再當切字鍵）。
 // 設定檔裡的值不動，換回其他標點寬度就照舊。
 const (
 	allSymbolsCtrlReason     = "所有符號鍵打半形時固定開啟"
@@ -844,8 +847,15 @@ func (s Settings) EffectiveCtrlPunctuation() bool {
 	return s.CtrlPunctuation || s.symbolWidth() == "all"
 }
 
-// EffectiveToneless 是引擎實際用的「不打聲調也能選字」：所有符號鍵打半形時暫停（#282）。
-func (s Settings) EffectiveToneless() bool { return s.Toneless && s.symbolWidth() != "all" }
+func (s Settings) pinyinFamily() bool {
+	return s.KeyboardLayout == LayoutPinyin || s.KeyboardLayout == LayoutXiaohe
+}
+
+// EffectiveToneless 是引擎實際用的「不打聲調也能選字」：標準／倚天／許氏在所有符號鍵打半形時暫停（#282），
+// 漢語拼音與小鶴雙拼不用標點鍵當注音鍵，不受影響。
+func (s Settings) EffectiveToneless() bool {
+	return s.Toneless && (s.pinyinFamily() || s.symbolWidth() != "all")
+}
 
 // disabledReason 回報某一項目前是否因其他設定而不起作用，以及給人讀的原因；空字串表示可用。
 // 中英混打與 = 開 Emoji 選單依標準排列設計，倚天 41 鍵時停用（#83）；許氏的聲調在字母鍵上，也停用混打，
@@ -883,7 +893,7 @@ func (s Settings) disabledReasonOn(goos, key string) string {
 			return allSymbolsCtrlReason
 		}
 	case "toneless":
-		if s.symbolWidth() == "all" {
+		if s.symbolWidth() == "all" && !s.pinyinFamily() {
 			return allSymbolsTonelessReason
 		}
 		// 標準排列、漢語拼音與小鶴雙拼生效（#150）：倚天 41 鍵的 ' 是 ㄘ、沒有分隔鍵，許氏一個鍵兼聲母、韻母與聲調。
@@ -915,7 +925,7 @@ func (s Settings) disabledReasonOn(goos, key string) string {
 		}
 		// 聲調選填（#150）與中英混打（#78）有自己處理沒有字的注音的方式，這一項不作用（#300）。
 		// 兩者本身停用（倚天、許氏、所有符號鍵打半形、輸入習慣衝突）時照常；聲調選填開著時混打也停用，原因寫聲調選填。
-		if s.Toneless && s.disabledReasonOn(goos, "toneless") == "" && s.KeyboardLayout != LayoutPinyin && s.KeyboardLayout != LayoutXiaohe {
+		if s.Toneless && s.disabledReasonOn(goos, "toneless") == "" && !s.pinyinFamily() {
 			return "不打聲調時關閉" // 漢語拼音與小鶴雙拼不打聲調時照樣用它提示收不成音節的聲調（#324）
 		}
 		if s.MixedInput && s.disabledReasonOn(goos, "mixed-input") == "" {
@@ -1002,6 +1012,8 @@ func specsOn(goos string) []spec {
 		{"candidate-cursor", "修改字詞的位置", "開候選窗時，修改游標前方還是後方的字詞。", Default().CandidateCursor, []string{"before", "after"}, func(s Settings) string { return s.CandidateCursor }},
 		{"advance-after-select", "選字後游標移到下一個字", "選好字後游標跳到那個詞後面，可以接著改下一個字。", "off", []string{"on", "off"},
 			func(s Settings) string { return onOff(s.AdvanceAfterSelect) }},
+		{"right-accepts-rewrite", "→ 也接受改字建議", "句尾按 → 也接受會改字的建議（例如「在做 → 再做」），跟 Tab 一樣。", "off", []string{"on", "off"},
+			func(s Settings) string { return onOff(s.RightAcceptsRewrite) }},
 		{"candidate-layout", "選字排列", "候選字的排列方式。", "vertical", []string{"vertical", "grid", "horizontal"}, func(s Settings) string { return s.CandidateLayout }},
 		{"output-simplified", "輸出簡體字", "送出時轉成簡體字；組字和候選仍顯示繁體。", "off", []string{"on", "off"},
 			func(s Settings) string { return onOff(s.OutputSimplified) }},
@@ -1195,7 +1207,7 @@ func HelpURL(key string) string { return HelpBase + "#" + key }
 
 // valueHints 是多選一各選項的一句提示（Item.ValueHints，#362）：設定程式在說明下面只顯示目前選中那個選項的，
 // 沒有提示的選項不顯示。只寫選項名稱看不出來的事。
-func valueHints(goos, key string) map[string]string {
+func (s Settings) valueHints(goos, key string) map[string]string {
 	ctrl := ctrlKeyLabel(goos)
 	switch key {
 	case "keyboard-layout":
@@ -1208,6 +1220,12 @@ func valueHints(goos, key string) map[string]string {
 			LayoutCangjie:  "直接打倉頡碼，hqi 是「我」，空白送出第一個字；這時沒有中英混打與不打聲調。",
 		}
 	case "shift-symbol-halfwidth":
+		if s.pinyinFamily() {
+			return map[string]string{
+				"on":  "Shift＋, 打 <、Shift＋. 打 >、Shift＋' 打雙引號。",
+				"all": "符號鍵都打鍵盤上印的字，" + ctrl + "標點固定開啟，仍可不打聲調選字。",
+			}
+		}
 		return map[string]string{
 			"on":  "Shift＋, 打半形逗號、Shift＋9 打 (；要全形改按 " + ctrl + "符號，或在符號上按 ↓。",
 			"all": "符號鍵都打鍵盤上印的字；這時 " + ctrl + "標點固定開啟，不能不打聲調選字。",
@@ -1356,7 +1374,7 @@ func (s Settings) itemsOn(goos string) []Item {
 		if sp.key == "start-mode" && reason != "" && value != StartZhuyin {
 			effective = StartZhuyin
 		}
-		// #282：Ctrl＋標點固定開啟、聲調選填暫停。設定程式把停用的開關畫成關閉，固定開啟的要帶 effective 才畫成開，
+		// #282：Ctrl＋標點固定開啟，標準注音暫停聲調選填。設定程式把停用的開關畫成關閉，固定開啟的要帶 effective 才畫成開，
 		// 設定檔本來就是 on 時也要帶。
 		if reason == allSymbolsCtrlReason {
 			effective = "on"
@@ -1366,7 +1384,7 @@ func (s Settings) itemsOn(goos string) []Item {
 		}
 		out = append(out, Item{Key: sp.key, Type: "choice", Values: sp.values, Default: sp.def, Value: value, Label: sp.label, Description: sp.description,
 			Disabled: reason != "", DisabledReason: reason, DisabledBy: disabledBy(reason), Effective: effective, ValueLabels: s.valueLabels(sp.key),
-			ValueHints: valueHints(goos, sp.key), HelpURL: HelpURL(sp.key), Keywords: keywords(sp.key)})
+			ValueHints: s.valueHints(goos, sp.key), HelpURL: HelpURL(sp.key), Keywords: keywords(sp.key)})
 	}
 	for i := range out {
 		if sp, ok := lookupRule(out[i].Key); ok {
@@ -1484,6 +1502,9 @@ func (s *Settings) set(key, value string) error {
 	case "advance-after-select":
 		s.AdvanceAfterSelect = value == "on"
 		s.forget("advance_after_select")
+	case "right-accepts-rewrite":
+		s.RightAcceptsRewrite = value == "on"
+		s.forget("right_accepts_rewrite")
 	case "output-simplified":
 		s.OutputSimplified = value == "on"
 		s.forget("output_simplified")

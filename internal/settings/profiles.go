@@ -173,7 +173,12 @@ func (s *Settings) applyProfile(p Profile) error {
 }
 func (s Settings) profileAvailability(p Profile) (bool, string) {
 	// A preset never silently changes the separately selected physical layout.
-	if s.KeyboardLayout != LayoutStandard && p.Rules != inputstyleDefaultRules() {
+	rules := p.Rules
+	// 只在比對時略過候選窗空白鍵，保留實際設定與其他規則的限制。
+	if s.pinyinFamily() {
+		rules.CandidateSpace = inputstyleDefaultRules().CandidateSpace
+	}
+	if s.KeyboardLayout != LayoutStandard && rules != inputstyleDefaultRules() {
 		return false, "此風格目前支援標準注音排列；請先在「鍵盤與符號」選擇標準排列"
 	}
 	return true, ""

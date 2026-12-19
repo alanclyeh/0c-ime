@@ -185,8 +185,11 @@ static bool valid_profile(json *p, values *v, zc_options *options) {
 static bool compatible(json *r, values v, zc_options o) {
     if (o.layout!=ZC_STANDARD) {
         if (o.candidate_page_size!=10) return false;
-        for (size_t i=0; i<COUNT(rules); ++i) if (rules[i].initial &&
-            !yyjson_equals_str(yyjson_obj_get(r,rules[i].name),rules[i].initial)) return false;
+        for (size_t i=0; i<COUNT(rules); ++i) {
+            if ((o.layout==ZC_PINYIN || o.layout==ZC_XIAOHE) && !strcmp(rules[i].name,"candidate_space")) continue;
+            if (rules[i].initial &&
+                !yyjson_equals_str(yyjson_obj_get(r,rules[i].name),rules[i].initial)) return false;
+        }
     }
     if (on(v,MIXED) && (o.style.shift_space==ZC_SHIFT_WIDTH || o.style.tab==ZC_TAB_SEGMENT ||
         o.style.shift_letter!=ZC_LETTER_INLINE)) return false;
@@ -276,6 +279,7 @@ static bool decode(zc_settings *cfg, json *obj) {
     o->cjk_digit_space=o->cjk_latin_space && flag(obj,"cjk_digit_space",false);
     o->no_learning=!flag(obj,"personal_learning",true);
     o->error_hint=flag(obj,"zhuyin_error_hint",true);
+    o->right_accepts_rewrite=flag(obj,"right_accepts_rewrite",false);
     o->output_simplified=flag(obj,"output_simplified",false);
     fuzzy(cfg,yyjson_obj_get(obj,"fuzzy"));
     values v;
@@ -295,7 +299,7 @@ static bool decode(zc_settings *cfg, json *obj) {
     o->esc_keep_composition=!on(v,ESC);
     o->space_inserts_space=!on(v,SPACE);
     o->ctrl_punct=on(v,CTRL) || o->all_symbols_halfwidth;
-    o->toneless=on(v,TONELESS) && !o->all_symbols_halfwidth;
+    o->toneless=on(v,TONELESS) && (o->layout>=ZC_PINYIN || !o->all_symbols_halfwidth);
     o->mixed_input=on(v,MIXED);
     o->english_autocomplete=on(v,ENGLISH);
     o->disable_emoji=!strcmp(v.value[EMOJI],"off");
