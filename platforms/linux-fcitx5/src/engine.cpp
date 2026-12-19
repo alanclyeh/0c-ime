@@ -353,7 +353,7 @@ public:
     std::string subMode(const fcitx::InputMethodEntry &, fcitx::InputContext &ic) override {
         auto &session = state(&ic)->session;
         if (session.english()) { return "英文"; }
-        const std::string name = session.pinyin() ? "拼音" : "注音";
+        const std::string name = session.pinyin() ? "拼音" : session.cangjie() ? "倉頡" : "注音";
         return simplified_ ? name + "・簡體輸出" : name;
     }
 

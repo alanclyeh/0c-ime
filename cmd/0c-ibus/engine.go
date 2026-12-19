@@ -656,10 +656,12 @@ func candidateLabel(it proto.CandidateItem, i int, english bool) string {
 func (e *engine) modeProperty() property {
 	// 說明目前的中英切換鍵（toggle-key，#117）；設為不用時只寫模式，點這一項切換。
 	hint := map[string]string{"": "右 Shift", "right": "右 Shift", "both": "Shift", "left": "左 Shift"}[e.session.toggleKey()]
-	// 頂列的指示同 Windows 的輸入指示器：中文模式「中」、英文「英」（#357）。選單的文字照鍵盤排列寫「注音」或「拼音」（#324）。
+	// 頂列的指示同 Windows 的輸入指示器：中文模式「中」、英文「英」（#357）。選單的文字照鍵盤排列寫「注音」、「拼音」（#324）或「倉頡」。
 	name := "注音"
 	if e.session.pinyin() {
 		name = "拼音"
+	} else if e.session.cangjie() {
+		name = "倉頡"
 	}
 	p := property{key: propInputMode, typ: propNormal, sensitive: true, symbol: "中", label: name}
 	if e.english {

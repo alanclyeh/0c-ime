@@ -837,6 +837,12 @@ int main(int argc, char **argv) {
         CHECK(a.pinyin(), "還沒聚焦時沿用舊的排列");
         a.activate();
         CHECK(client.connected() && !a.pinyin(), "引擎換了排列：聚焦後是注音");
+        a.handle({{"type", "cancel"}});
+        (void)!system((std::string("pkill -f '0c-server -socket ") + argv[1] + "'").c_str());
+        usleep(300 * 1000);
+        std::ofstream(home + "/settings.json") << R"({"keyboard_layout":"cangjie"})";
+        CHECK(a.key("a").ok && a.cangjie() && !a.pinyin(), "按鍵重連後是倉頡");
+        a.handle({{"type", "cancel"}});
         std::ofstream(home + "/settings.json") << R"({})";
     }
     std::filesystem::remove_all(traceDir);
