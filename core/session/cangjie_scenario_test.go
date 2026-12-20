@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"flag"
 	"os"
+	"slices"
 	"testing"
 
+	"github.com/0c-biggo/0c-ime/core/cangjie"
 	"github.com/0c-biggo/0c-ime/core/layout"
 	"github.com/0c-biggo/0c-ime/core/personal"
 	"github.com/0c-biggo/0c-ime/core/proto"
@@ -70,6 +72,11 @@ func cangjieScenarios() []cangjietest.Case {
 			keys("zd0"), key(proto.KeyEscape)),
 		mk("字母選字鍵改用數字", cangjietest.Setup{Keys: "asdfghjkl;"}, keys("a"), keys("2"), keys("hqi;")),
 		mk("五欄候選", cangjietest.Setup{Columns: 5}, keys("a"), key(proto.KeyRight), keys(" ")),
+		// 萬用字元：h*i 列出 hi、hqi……的字；選「我」（滑鼠）後提示正確字根。只有 *、連打 * 與沒有字的樣式響鈴。
+		mk("萬用字元", none, keys("h*i"), req(proto.Request{Type: proto.Select, Index: slices.Index(cangjie.Match("h*i"), "我")}),
+			keys("*qi "), keys("*"), keys(" "), keys("*"), key(proto.KeyBackspace), key(proto.KeyBackspace),
+			keys("o*f"), key(proto.KeyBackspace), key(proto.KeyBackspace), keys("nf"), key(proto.KeyEnter),
+			keys("h*izzz"), key(proto.KeyEscape), keys("hqi ")),
 		mk("輸出簡體字", cangjietest.Setup{Flags: cangjietest.Simplified}, keys("oan "), keys("wirm "), keys("yrcru ")),
 	}
 }
@@ -135,5 +142,23 @@ func TestCangjieScenarios(t *testing.T) {
 			}
 		}
 		t.Fatal("sessions.json 與情境不同，請以 -update-cangjie 重新產生並檢查 diff")
+	}
+}
+
+// 用萬用字元選了字時提示正確字根；直接打碼選字時不提示。
+func TestCangjieWildcardShowsCode(t *testing.T) {
+	s := cangjieScenarioSession(t, cangjietest.Setup{})
+	for _, k := range "h*i" {
+		s.Handle(proto.Request{Type: proto.Key, Key: string(k)})
+	}
+	snap := s.Handle(proto.Request{Type: proto.Select, Index: slices.Index(cangjie.Match("h*i"), "我")})
+	if snap.Commit != "我" || !slices.Contains(snap.Notices, "我：竹手戈 hqi") {
+		t.Fatalf("選「我」：送出 %q、提示 %q", snap.Commit, snap.Notices)
+	}
+	for _, k := range "hqi" {
+		s.Handle(proto.Request{Type: proto.Key, Key: string(k)})
+	}
+	if snap := s.Handle(proto.Request{Type: proto.Key, Key: " "}); snap.Commit != "我" || len(snap.Notices) != 0 {
+		t.Fatalf("hqi 空白：送出 %q、提示 %q", snap.Commit, snap.Notices)
 	}
 }

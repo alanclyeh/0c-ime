@@ -1,6 +1,7 @@
 package session
 
 import (
+	"strings"
 	"unicode/utf16"
 
 	"github.com/0c-biggo/0c-ime/core/cangjie"
@@ -19,6 +20,8 @@ import (
 //   - 標點先送出反白的字再照一般規則打標點；其他按鍵在打碼時不收、響鈴。
 //   - 字、標點、符號選單與 Emoji 選的字都直接送出（倉頡沒有整句組字）：每個請求結束時組字裡只剩字面文字、
 //     沒有候選與倉頡碼，就照符號選單直接送出的路（paletteCommit）送出，輸出簡體字、中英文之間補空格照舊。
+//   - 萬用字元 *（同 OpenVanilla）代表零到多個字根：h*i 列出 hi、hqi、hxyi……的字，短碼的字在前。只有 * 時不列字
+//     （會列出整張碼表）。用萬用字元選了字時提示這個字的正確字根（「我：竹手戈 hqi」），下次知道怎麼打。
 //   - 選字鍵含字母（asdfghjkl;）時字母一律是倉頡碼，改用數字選字。中英混打停用（mixedInputActive 只在標準排列）。
 type cangjieState struct {
 	code   string   // 打到一半的倉頡碼
@@ -38,7 +41,7 @@ func (s *Session) cangjieKey(k string) (consumed bool) {
 		return false
 	}
 	rs := []rune(k)
-	letter := len(rs) == 1 && rs[0] >= 'a' && rs[0] <= 'z'
+	letter := len(rs) == 1 && (rs[0] >= 'a' && rs[0] <= 'z' || rs[0] == cangjie.Wildcard)
 	if !s.cangjiePending() {
 		if !letter || s.cand != nil {
 			return false // 候選開著時（符號選單、Emoji）字母照候選的規則
@@ -111,23 +114,27 @@ func (s *Session) cangjieKey(k string) (consumed bool) {
 	return true
 }
 
-// cangjieType 把字母加進倉頡碼；沒有字的碼以它開頭時不收、響鈴。
+// cangjieType 把字母或萬用字元加進倉頡碼；再打下去也不會有字時不收、響鈴。
 func (s *Session) cangjieType(k string) {
 	code := s.cj.code + k
-	if !cangjie.HasPrefix(code) {
-		s.bell = true
+	if strings.HasSuffix(s.cj.code, "*") && k == "*" || !cangjie.Viable(code) {
+		s.bell = true // 連續兩個 * 跟一個一樣，不收
 		return
 	}
-	s.cj = cangjieState{code: code, items: cangjie.Lookup(code)}
+	s.cangjieSet(code)
 }
 
-func (s *Session) cangjieBackspace() {
-	code := s.cj.code[:len(s.cj.code)-1]
+// cangjieSet 換成碼 code 並查它的字，反白第一個。
+func (s *Session) cangjieSet(code string) {
 	s.cj = cangjieState{code: code}
-	if code != "" {
+	if cangjie.IsPattern(code) {
+		s.cj.items = cangjie.Match(code)
+	} else if code != "" {
 		s.cj.items = cangjie.Lookup(code)
 	}
 }
+
+func (s *Session) cangjieBackspace() { s.cangjieSet(s.cj.code[:len(s.cj.code)-1]) }
 
 func (s *Session) cangjieMove(by int) {
 	if len(s.cj.items) == 0 {
@@ -141,9 +148,12 @@ func (s *Session) cangjiePick(id int) bool {
 	if id < 0 || id >= len(s.cj.items) {
 		return false
 	}
-	ch := s.cj.items[id]
+	ch, wild := s.cj.items[id], cangjie.IsPattern(s.cj.code)
 	s.cj = cangjieState{}
 	s.insertLiteral(ch)
+	if code := cangjie.CodeOf(ch); wild && code != "" {
+		s.notices = append(s.notices, ch+"："+cangjie.Radicals(code)+" "+code)
+	}
 	return true
 }
 

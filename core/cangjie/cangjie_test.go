@@ -79,3 +79,55 @@ func TestRadicals(t *testing.T) {
 		t.Errorf("Radicals(zz) = %q", got)
 	}
 }
+
+func TestMatchWildcard(t *testing.T) {
+	// * 代表零到多個字根：h*i 有 hi、hqi……，「我」（hqi）在裡面；*qi 也有「我」。
+	for _, pattern := range []string{"h*i", "*qi", "hq*", "h*q*i"} {
+		if got := Match(pattern); !slices.Contains(got, "我") {
+			t.Errorf("Match(%q) 沒有「我」：%v", pattern, got[:min(len(got), 20)])
+		}
+	}
+	// 短碼的字在前：h*i 的第一個字是 hi 的字。
+	if got, hi := Match("h*i"), Lookup("hi"); len(hi) > 0 && (len(got) == 0 || got[0] != hi[0]) {
+		t.Errorf("Match(h*i) 第一個 = %v，要是 hi 的 %q", got[:min(len(got), 1)], hi[0])
+	}
+	seen := map[string]bool{}
+	for _, ch := range Match("h*i") {
+		if seen[ch] {
+			t.Errorf("Match(h*i) 重複 %q", ch)
+		}
+		seen[ch] = true
+	}
+	for _, pattern := range []string{"*", "**", "hqi", "h*i*xyz", "H*i", ""} {
+		if got := Match(pattern); got != nil {
+			t.Errorf("Match(%q) = %d 個，要是 nil", pattern, len(got))
+		}
+	}
+}
+
+func TestViableAndCodeOf(t *testing.T) {
+	for pattern, want := range map[string]bool{"*": true, "h*": true, "*q": true, "hq": true, "*zzzzz": false, "h*i*q*": false} {
+		if got := Viable(pattern); got != want {
+			t.Errorf("Viable(%q) = %v，要 %v", pattern, got, want)
+		}
+	}
+	for ch, want := range map[string]string{"我": "hqi", "你": "onf", "日": "a", "A": ""} {
+		if got := CodeOf(ch); got != want {
+			t.Errorf("CodeOf(%q) = %q，要 %q", ch, got, want)
+		}
+	}
+	if got := Radicals("h*i"); got != "竹＊戈" {
+		t.Errorf("Radicals(h*i) = %q", got)
+	}
+}
+
+func TestMatchPutsExtensionALast(t *testing.T) {
+	got := Match("h*i")
+	i := slices.IndexFunc(got, func(ch string) bool { r := []rune(ch)[0]; return r >= 0x3400 && r <= 0x4DBF })
+	if i < 0 || slices.ContainsFunc(got[i:], func(ch string) bool { r := []rune(ch)[0]; return r < 0x3400 || r > 0x4DBF }) {
+		t.Errorf("Match(h*i) 擴充 A 的字要全部在最後：第一個在 %d", i)
+	}
+	if j := slices.Index(got, "我"); j < 0 || j >= 10 {
+		t.Errorf("Match(h*i) 的「我」在第 %d 個，要在第一頁", j)
+	}
+}

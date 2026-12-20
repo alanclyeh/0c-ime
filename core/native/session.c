@@ -67,6 +67,8 @@ static void reset(zc_session *s) {
     if (s->nine) s->nine->count=0;
     s->py_n=s->sp_at=0;
     s->cj[0]=0;
+    free(s->cj_matched);
+    s->cj_matched=NULL;
     s->cj_chars=NULL;
     s->cj_count=s->cj_cursor=0;
     zc_clear_tails(s);
@@ -168,6 +170,7 @@ void zc_session_free(zc_session *s) {
     free(s->styles);
     free(s->commit);
     free(s->notice);
+    free(s->cj_matched);
     zc_clear_verbatim(s);
     free(s->verbatim);
     free(s);
@@ -3594,9 +3597,12 @@ static bool style_key(zc_session *s, const char *k, zc_snapshot *out, bool *used
 
 // 倉頡三代（ZC_CANGJIE，同 Go 的 core/session/cangjie.go）：字母是倉頡碼（最多五碼），組字區顯示字根，
 // 碼有字時候選窗列出這個碼的字。選好的字、標點與符號在請求結束時直接送出（cangjie_flush）。
+// 萬用字元 *（同 Go）代表零到多個字根；選了萬用字元的字時提示正確字根（cangjie_pick）。
 static void cangjie_set(zc_session *s, const char *code) {
     if (code!=s->cj) strcpy(s->cj,code);
-    s->cj_chars=*code ? zc_cangjie_lookup(code) : NULL;
+    free(s->cj_matched);
+    s->cj_matched=zc_cangjie_pattern(code) ? zc_cangjie_match(code) : NULL;
+    s->cj_chars=s->cj_matched ? s->cj_matched : *code && !strchr(code,'*') ? zc_cangjie_lookup(code) : NULL;
     s->cj_count=zc_cangjie_count(s->cj_chars);
     s->cj_cursor=0;
 }
@@ -3605,11 +3611,11 @@ static void cangjie_set(zc_session *s, const char *code) {
 static void cangjie_type(zc_session *s, char k, zc_snapshot *out) {
     size_t n=strlen(s->cj);
     char code[ZC_CANGJIE_MAX+1];
-    if (n>=ZC_CANGJIE_MAX) { out->bell=true; return; }
+    if (n>=ZC_CANGJIE_MAX || (k=='*' && n && s->cj[n-1]=='*')) { out->bell=true; return; } // 連續兩個 * 跟一個一樣
     memcpy(code,s->cj,n);
     code[n]=k;
     code[n+1]=0;
-    if (!zc_cangjie_prefix(code)) { out->bell=true; return; }
+    if (!zc_cangjie_viable(code)) { out->bell=true; return; }
     cangjie_set(s,code);
 }
 
@@ -3620,17 +3626,25 @@ static void cangjie_move(zc_session *s, long long by) {
 }
 
 // 把第 id 個字放進組字並清掉倉頡碼；超出範圍時不動作、回傳 false。
-static bool cangjie_pick(zc_session *s, size_t id) {
+static bool cangjie_pick(zc_session *s, size_t id, zc_snapshot *out) {
     char word[5];
     if (id>=s->cj_count || !zc_cangjie_char(s->cj_chars,id,word)) return false;
+    bool wild=strchr(s->cj,'*');
     cangjie_set(s,"");
-    return insert_text(s,word);
+    if (!insert_text(s,word)) return false;
+    const char *code=wild ? zc_cangjie_code_of(word) : NULL;
+    if (code) {
+        char radicals[ZC_CANGJIE_RADICALS];
+        zc_cangjie_radicals(code,radicals);
+        zc_notice(s,out,"%s：%s %s",word,radicals,code);
+    }
+    return true;
 }
 
 // 回傳 false 表示照一般規則繼續（沒有碼時的非字母、標點）。
 static bool cangjie_key(zc_session *s, const char *k, zc_snapshot *out) {
     if (s->opt.layout!=ZC_CANGJIE || s->english) return false;
-    bool letter=*k>='a' && *k<='z' && !k[1];
+    bool letter=((*k>='a' && *k<='z') || *k=='*') && !k[1];
     if (!*s->cj) {
         if (!letter || s->options) return false; // 符號選單、Emoji 開著時字母照候選的規則
         cangjie_type(s,*k,out);
@@ -3639,7 +3653,7 @@ static bool cangjie_key(zc_session *s, const char *k, zc_snapshot *out) {
     long long size=(long long)s->opt.candidate_page_size;
     if (!strcmp(k," ")) {
         if (!s->cj_count) out->bell=true;
-        else cangjie_pick(s,s->cj_cursor);
+        else cangjie_pick(s,s->cj_cursor,out);
     } else if (!strcmp(k,"Enter")) {
         char code[ZC_CANGJIE_MAX+1];
         strcpy(code,s->cj);
@@ -3663,11 +3677,11 @@ static bool cangjie_key(zc_session *s, const char *k, zc_snapshot *out) {
         else if (!k[1] && *k>='0' && *k<='9' && (*k-'0'+9)%10<size) pos=(*k-'0'+9)%10;
         if (pos>=0) {
             size_t id=s->cj_cursor/(size_t)size*(size_t)size+(size_t)pos;
-            if (id<s->cj_count) cangjie_pick(s,id);
+            if (id<s->cj_count) cangjie_pick(s,id,out);
             else out->bell=true;
         } else if (!k[1] && zc_punct(s->opt.layout,(unsigned char)*k)) {
             // 標點：先送出反白的字（碼沒有字時丟掉碼），標點照一般規則接在後面。
-            if (s->cj_count) cangjie_pick(s,s->cj_cursor);
+            if (s->cj_count) cangjie_pick(s,s->cj_cursor,out);
             cangjie_set(s,"");
             return false;
         } else out->bell=true; // 打碼時的其他按鍵不收，碼留著
@@ -4446,7 +4460,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         break;
     case ZC_SELECT:
         if (*s->cj) {
-            if (!cangjie_pick(s,r.index)) out->notices[out->notice_count++]="沒有這個候選";
+            if (!cangjie_pick(s,r.index,out)) out->notices[out->notice_count++]="沒有這個候選";
             break;
         }
         if (s->prediction_count && !s->options && !composing(s)) {

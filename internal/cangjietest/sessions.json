@@ -5445,6 +5445,1433 @@
     ]
   },
   {
+    "name": "萬用字元",
+    "setup": {},
+    "steps": [
+      {
+        "req": {
+          "type": "key",
+          "key": "h"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "竹",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 1,
+          "utf16": 1,
+          "list": {
+            "page": 0,
+            "pages": 1,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "竹",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "丿",
+                "key": "2"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "*"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "竹＊",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 2,
+          "utf16": 2,
+          "list": {
+            "page": 0,
+            "pages": 232,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "竹",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "丿",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "白",
+                "key": "3"
+              },
+              {
+                "id": 3,
+                "text": "乊",
+                "key": "4"
+              },
+              {
+                "id": 4,
+                "text": "禾",
+                "key": "5"
+              },
+              {
+                "id": 5,
+                "text": "反",
+                "key": "6"
+              },
+              {
+                "id": 6,
+                "text": "夂",
+                "key": "7"
+              },
+              {
+                "id": 7,
+                "text": "夊",
+                "key": "8"
+              },
+              {
+                "id": 8,
+                "text": "灬",
+                "key": "9"
+              },
+              {
+                "id": 9,
+                "text": "爫",
+                "key": "0"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "i"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "竹＊戈",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 3,
+          "utf16": 3,
+          "list": {
+            "page": 0,
+            "pages": 15,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "鬼",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "么",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "私",
+                "key": "3"
+              },
+              {
+                "id": 3,
+                "text": "丢",
+                "key": "4"
+              },
+              {
+                "id": 4,
+                "text": "箋",
+                "key": "5"
+              },
+              {
+                "id": 5,
+                "text": "凡",
+                "key": "6"
+              },
+              {
+                "id": 6,
+                "text": "筏",
+                "key": "7"
+              },
+              {
+                "id": 7,
+                "text": "我",
+                "key": "8"
+              },
+              {
+                "id": 8,
+                "text": "牫",
+                "key": "9"
+              },
+              {
+                "id": 9,
+                "text": "兎",
+                "key": "0"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "select",
+          "index": 7
+        },
+        "want": {
+          "handled": true,
+          "commit": "我",
+          "cursor": 0,
+          "utf16": 0,
+          "notices": [
+            "我：竹手戈 hqi"
+          ]
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "*"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "＊",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 1,
+          "utf16": 1
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "q"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "＊手",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 2,
+          "utf16": 2,
+          "list": {
+            "page": 0,
+            "pages": 55,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "手",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "用",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "杽",
+                "key": "3"
+              },
+              {
+                "id": 3,
+                "text": "半",
+                "key": "4"
+              },
+              {
+                "id": 4,
+                "text": "龹",
+                "key": "5"
+              },
+              {
+                "id": 5,
+                "text": "牛",
+                "key": "6"
+              },
+              {
+                "id": 6,
+                "text": "牜",
+                "key": "7"
+              },
+              {
+                "id": 7,
+                "text": "龵",
+                "key": "8"
+              },
+              {
+                "id": 8,
+                "text": "车",
+                "key": "9"
+              },
+              {
+                "id": 9,
+                "text": "聿",
+                "key": "0"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "i"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "＊手戈",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 3,
+          "utf16": 3,
+          "list": {
+            "page": 0,
+            "pages": 4,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "找",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "払",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "扩",
+                "key": "3"
+              },
+              {
+                "id": 3,
+                "text": "我",
+                "key": "4"
+              },
+              {
+                "id": 4,
+                "text": "牫",
+                "key": "5"
+              },
+              {
+                "id": 5,
+                "text": "螣",
+                "key": "6"
+              },
+              {
+                "id": 6,
+                "text": "鋨",
+                "key": "7"
+              },
+              {
+                "id": 7,
+                "text": "涐",
+                "key": "8"
+              },
+              {
+                "id": 8,
+                "text": "俄",
+                "key": "9"
+              },
+              {
+                "id": 9,
+                "text": "哦",
+                "key": "0"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": " "
+        },
+        "want": {
+          "handled": true,
+          "commit": "找",
+          "cursor": 0,
+          "utf16": 0,
+          "notices": [
+            "找：手戈 qi"
+          ]
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "*"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "＊",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 1,
+          "utf16": 1
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": " "
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "＊",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 1,
+          "utf16": 1,
+          "bell": true
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "*"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "＊",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 1,
+          "utf16": 1,
+          "bell": true
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "Backspace"
+        },
+        "want": {
+          "handled": true,
+          "cursor": 0,
+          "utf16": 0
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "Backspace"
+        },
+        "want": {
+          "handled": false,
+          "cursor": 0,
+          "utf16": 0
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "o"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "人",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 1,
+          "utf16": 1,
+          "list": {
+            "page": 0,
+            "pages": 1,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "人",
+                "key": "1"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "*"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "人＊",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 2,
+          "utf16": 2,
+          "list": {
+            "page": 0,
+            "pages": 163,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "人",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "內",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "内",
+                "key": "3"
+              },
+              {
+                "id": 3,
+                "text": "仴",
+                "key": "4"
+              },
+              {
+                "id": 4,
+                "text": "仈",
+                "key": "5"
+              },
+              {
+                "id": 5,
+                "text": "休",
+                "key": "6"
+              },
+              {
+                "id": 6,
+                "text": "汆",
+                "key": "7"
+              },
+              {
+                "id": 7,
+                "text": "仅",
+                "key": "8"
+              },
+              {
+                "id": 8,
+                "text": "氽",
+                "key": "9"
+              },
+              {
+                "id": 9,
+                "text": "伙",
+                "key": "0"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "f"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "人＊火",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 3,
+          "utf16": 3,
+          "list": {
+            "page": 0,
+            "pages": 10,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "伙",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "尒",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "尓",
+                "key": "3"
+              },
+              {
+                "id": 3,
+                "text": "仦",
+                "key": "4"
+              },
+              {
+                "id": 4,
+                "text": "煲",
+                "key": "5"
+              },
+              {
+                "id": 5,
+                "text": "烋",
+                "key": "6"
+              },
+              {
+                "id": 6,
+                "text": "倓",
+                "key": "7"
+              },
+              {
+                "id": 7,
+                "text": "焦",
+                "key": "8"
+              },
+              {
+                "id": 8,
+                "text": "焂",
+                "key": "9"
+              },
+              {
+                "id": 9,
+                "text": "伓",
+                "key": "0"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "Backspace"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "人＊",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 2,
+          "utf16": 2,
+          "list": {
+            "page": 0,
+            "pages": 163,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "人",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "內",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "内",
+                "key": "3"
+              },
+              {
+                "id": 3,
+                "text": "仴",
+                "key": "4"
+              },
+              {
+                "id": 4,
+                "text": "仈",
+                "key": "5"
+              },
+              {
+                "id": 5,
+                "text": "休",
+                "key": "6"
+              },
+              {
+                "id": 6,
+                "text": "汆",
+                "key": "7"
+              },
+              {
+                "id": 7,
+                "text": "仅",
+                "key": "8"
+              },
+              {
+                "id": 8,
+                "text": "氽",
+                "key": "9"
+              },
+              {
+                "id": 9,
+                "text": "伙",
+                "key": "0"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "Backspace"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "人",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 1,
+          "utf16": 1,
+          "list": {
+            "page": 0,
+            "pages": 1,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "人",
+                "key": "1"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "n"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "人弓",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 2,
+          "utf16": 2,
+          "list": {
+            "page": 0,
+            "pages": 1,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "乞",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "亿",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "亇",
+                "key": "3"
+              },
+              {
+                "id": 3,
+                "text": "㐈",
+                "key": "4"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "f"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "人弓火",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 3,
+          "utf16": 3,
+          "list": {
+            "page": 0,
+            "pages": 1,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "你",
+                "key": "1"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "Enter"
+        },
+        "want": {
+          "handled": true,
+          "commit": "onf",
+          "cursor": 0,
+          "utf16": 0
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "h"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "竹",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 1,
+          "utf16": 1,
+          "list": {
+            "page": 0,
+            "pages": 1,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "竹",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "丿",
+                "key": "2"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "*"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "竹＊",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 2,
+          "utf16": 2,
+          "list": {
+            "page": 0,
+            "pages": 232,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "竹",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "丿",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "白",
+                "key": "3"
+              },
+              {
+                "id": 3,
+                "text": "乊",
+                "key": "4"
+              },
+              {
+                "id": 4,
+                "text": "禾",
+                "key": "5"
+              },
+              {
+                "id": 5,
+                "text": "反",
+                "key": "6"
+              },
+              {
+                "id": 6,
+                "text": "夂",
+                "key": "7"
+              },
+              {
+                "id": 7,
+                "text": "夊",
+                "key": "8"
+              },
+              {
+                "id": 8,
+                "text": "灬",
+                "key": "9"
+              },
+              {
+                "id": 9,
+                "text": "爫",
+                "key": "0"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "i"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "竹＊戈",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 3,
+          "utf16": 3,
+          "list": {
+            "page": 0,
+            "pages": 15,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "鬼",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "么",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "私",
+                "key": "3"
+              },
+              {
+                "id": 3,
+                "text": "丢",
+                "key": "4"
+              },
+              {
+                "id": 4,
+                "text": "箋",
+                "key": "5"
+              },
+              {
+                "id": 5,
+                "text": "凡",
+                "key": "6"
+              },
+              {
+                "id": 6,
+                "text": "筏",
+                "key": "7"
+              },
+              {
+                "id": 7,
+                "text": "我",
+                "key": "8"
+              },
+              {
+                "id": 8,
+                "text": "牫",
+                "key": "9"
+              },
+              {
+                "id": 9,
+                "text": "兎",
+                "key": "0"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "z"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "竹＊戈",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 3,
+          "utf16": 3,
+          "bell": true,
+          "list": {
+            "page": 0,
+            "pages": 15,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "鬼",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "么",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "私",
+                "key": "3"
+              },
+              {
+                "id": 3,
+                "text": "丢",
+                "key": "4"
+              },
+              {
+                "id": 4,
+                "text": "箋",
+                "key": "5"
+              },
+              {
+                "id": 5,
+                "text": "凡",
+                "key": "6"
+              },
+              {
+                "id": 6,
+                "text": "筏",
+                "key": "7"
+              },
+              {
+                "id": 7,
+                "text": "我",
+                "key": "8"
+              },
+              {
+                "id": 8,
+                "text": "牫",
+                "key": "9"
+              },
+              {
+                "id": 9,
+                "text": "兎",
+                "key": "0"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "z"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "竹＊戈",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 3,
+          "utf16": 3,
+          "bell": true,
+          "list": {
+            "page": 0,
+            "pages": 15,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "鬼",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "么",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "私",
+                "key": "3"
+              },
+              {
+                "id": 3,
+                "text": "丢",
+                "key": "4"
+              },
+              {
+                "id": 4,
+                "text": "箋",
+                "key": "5"
+              },
+              {
+                "id": 5,
+                "text": "凡",
+                "key": "6"
+              },
+              {
+                "id": 6,
+                "text": "筏",
+                "key": "7"
+              },
+              {
+                "id": 7,
+                "text": "我",
+                "key": "8"
+              },
+              {
+                "id": 8,
+                "text": "牫",
+                "key": "9"
+              },
+              {
+                "id": 9,
+                "text": "兎",
+                "key": "0"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "z"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "竹＊戈",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 3,
+          "utf16": 3,
+          "bell": true,
+          "list": {
+            "page": 0,
+            "pages": 15,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "鬼",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "么",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "私",
+                "key": "3"
+              },
+              {
+                "id": 3,
+                "text": "丢",
+                "key": "4"
+              },
+              {
+                "id": 4,
+                "text": "箋",
+                "key": "5"
+              },
+              {
+                "id": 5,
+                "text": "凡",
+                "key": "6"
+              },
+              {
+                "id": 6,
+                "text": "筏",
+                "key": "7"
+              },
+              {
+                "id": 7,
+                "text": "我",
+                "key": "8"
+              },
+              {
+                "id": 8,
+                "text": "牫",
+                "key": "9"
+              },
+              {
+                "id": 9,
+                "text": "兎",
+                "key": "0"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "Escape"
+        },
+        "want": {
+          "handled": true,
+          "cursor": 0,
+          "utf16": 0
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "h"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "竹",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 1,
+          "utf16": 1,
+          "list": {
+            "page": 0,
+            "pages": 1,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "竹",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "丿",
+                "key": "2"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "q"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "竹手",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 2,
+          "utf16": 2,
+          "list": {
+            "page": 0,
+            "pages": 1,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "牛",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "牜",
+                "key": "2"
+              },
+              {
+                "id": 2,
+                "text": "龵",
+                "key": "3"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": "i"
+        },
+        "want": {
+          "handled": true,
+          "preedit": [
+            {
+              "text": "竹手戈",
+              "style": "pending",
+              "unfinished": true
+            }
+          ],
+          "cursor": 3,
+          "utf16": 3,
+          "list": {
+            "page": 0,
+            "pages": 1,
+            "start": 0,
+            "length": 0,
+            "highlight": 0,
+            "items": [
+              {
+                "id": 0,
+                "text": "我",
+                "key": "1"
+              },
+              {
+                "id": 1,
+                "text": "牫",
+                "key": "2"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "req": {
+          "type": "key",
+          "key": " "
+        },
+        "want": {
+          "handled": true,
+          "commit": "我",
+          "cursor": 0,
+          "utf16": 0
+        }
+      }
+    ]
+  },
+  {
     "name": "輸出簡體字",
     "setup": {
       "flags": 1073741824

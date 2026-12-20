@@ -111,6 +111,7 @@ struct zc_session {
     // 倉頡三代打到一半的碼、它的字（借用碼表）與反白；cj_page 放這一頁候選的字（cangjie_snapshot）。
     char cj[ZC_CANGJIE_MAX+1], cj_radicals[ZC_CANGJIE_RADICALS], cj_page[10][5];
     const char *cj_chars;
+    char *cj_matched; // 萬用字元的字（zc_cangjie_match）；cj_chars 指向它
     size_t cj_count, cj_cursor;
     char latin[65], accepted[65], suffix[120];
     // 聲調選填不開混打，只需保留可能構成自訂英文詞的最近 32 鍵。
