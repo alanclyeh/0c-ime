@@ -28,6 +28,7 @@ func IdleKeys(l layout.Layout, mixedInput bool, emojiShortcut string) string {
 		switch {
 		case r == '`', punct:
 		case layout.PinyinFamily(l) && zhuyin.PinyinLetter(r): // 漢語拼音的字母（#324）；數字只在拼音後面是聲調
+		case layout.IsCangjie(l) && r >= 'a' && r <= 'z': // 倉頡三代的字母是倉頡碼
 		case r == '=' && emojiShortcut == "equals" && !equalsPhonetic:
 		case mixed && mixedIdleSymbolKey(l, r): // #408：= + * % $ # @ | 跟混打關著時一樣交還應用程式（mixedKey）
 			continue

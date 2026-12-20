@@ -17,10 +17,10 @@ new_home help
 mkdir -p "$(home_of help)/fakebin"
 printf '#!/bin/sh\nprintf "%%s\\n" "$@" >> "%s/opened-urls"\n' "$(home_of help)" > "$(home_of help)/fakebin/xdg-open"
 chmod +x "$(home_of help)/fakebin/xdg-open"
-check "settings -json 的鍵盤排列帶五個選項的提示與說明連結" bash -c "HOME='$(home_of help)' '$UPDATE_BIN' settings -json | python3 -c \"
+check "settings -json 的鍵盤排列帶六個選項的提示與說明連結" bash -c "HOME='$(home_of help)' '$UPDATE_BIN' settings -json | python3 -c \"
 import json,sys
 it=next(x for x in json.load(sys.stdin)['items'] if x['key']=='keyboard-layout')
-sys.exit(0 if sorted(it['value_hints'])==['eten','hsu','pinyin','standard','xiaohe'] and it['help_url']=='https://0c.biggo.com/guide/settings/#keyboard-layout' else 1)\""
+sys.exit(0 if sorted(it['value_hints'])==['cangjie','eten','hsu','pinyin','standard','xiaohe'] and it['help_url']=='https://0c.biggo.com/guide/settings/#keyboard-layout' else 1)\""
 env HOME="$(home_of help)" PATH="$(home_of help)/fakebin:$PATH" $(calls_env) "$SETTINGS_BIN" --page keyboard >/tmp/app-help-keyboard.log 2>&1 &
 APP_PID=$!
 if window_up; then

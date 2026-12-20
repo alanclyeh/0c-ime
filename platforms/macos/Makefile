@@ -104,6 +104,7 @@ test: $(BUILD)/integration-test server toy-data test-input-source test-request-q
 	cd $(ROOT) && ZC_NATIVE_BIN="$(abspath $(BUILD))" go test -count=1 -run '^Test(VocabOffline|PersonalResetNative)' ./cmd/0c-update
 	cd $(ROOT) && ZC_NATIVE_BIN="$(abspath $(BUILD))" go test -tags nativegolden -count=1 ./cmd/0c-cli ./cmd/0c-reading-eval ./cmd/0c-cross-eval ./cmd/0c-context-recall-eval ./cmd/0c-context-eval ./cmd/0c-recall-eval ./cmd/0c-incremental-cases ./cmd/0c-single-gate ./cmd/0c-personal-sim ./cmd/0c-personal-eval ./cmd/0c-eval ./cmd/0c-fuzzy-eval ./internal/fuzzyeval ./internal/nativeinput ./internal/eval ./internal/datapack ./core/behavior
 	cd $(ROOT) && ZC_NATIVE_BIN="$(abspath $(BUILD))" go test -tags nativegolden -count=1 -run '^TestPortFuzzyEval$$' ./internal/nativecheck
+	cd $(ROOT) && ZC_NATIVE_BIN="$(abspath $(BUILD))" go test -tags nativecheck -count=1 -run '^TestCangjieLayoutInServer$$' ./internal/servercheck
 
 # Same controller/IPC implementation with headless host adapters; no IMK
 # registration, desktop event injection, installation or real user data.

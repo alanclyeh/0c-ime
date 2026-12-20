@@ -63,6 +63,14 @@ func footerHasJK(_ candidates: String) -> Bool {
     return descendants(panel.contentView!, of: NSTextField.self).contains { $0.stringValue.hasSuffix("J\u{00A0}K\u{00A0}換\u{2060}字") }
 }
 precondition(footerHasJK(#"{"items":[{"id":1,"text":"是","key":"1"}],"page":0,"pages":1,"highlight":0,"start":0,"length":1,"step_keys":true}"#), "ordinary candidates show the J/K hint")
+// 直排只有單字候選時，頁尾「1 / 1　← → 翻頁」不折成兩行（倉頡 hqi →「我」「牫」）。
+do {
+    _ = footerHasJK(#"{"items":[{"id":1,"text":"我","key":"1"},{"id":2,"text":"牫","key":"2"}],"page":0,"pages":1,"highlight":0}"#)
+    let footer = descendants(panel.contentView!, of: NSTextField.self).first { $0.stringValue.hasPrefix("1 / 1") }!
+    let line = ceil(footer.font!.boundingRectForFont.height)
+    precondition(footer.frame.height < line * 1.5 && panel.contentView!.bounds.contains(footer.convert(footer.bounds, to: panel.contentView!).insetBy(dx: 0.5, dy: 0.5)),
+                 "single-character vertical footer stays on one line inside the panel: \(footer.convert(footer.bounds, to: panel.contentView!)) in \(panel.contentView!.bounds), line \(line)")
+}
 precondition(footerHasJK(#"{"items":[{"id":1,"text":"是","key":"1"}],"page":0,"pages":1,"highlight":0,"start":0,"length":2,"columns":5,"step_keys":true}"#), "ordinary grid shows the J/K hint")
 precondition(!footerHasJK(#"{"items":[{"id":1,"text":"是","key":"1"}],"page":0,"pages":1,"highlight":0,"start":0,"length":1}"#), "no step_keys (mixed keys, pending zhuyin, asdfghjkl;) has no J/K hint even with length > 0")
 precondition(!footerHasJK(#"{"items":[{"id":1,"text":"是","key":"1"}],"page":0,"pages":1,"highlight":0,"start":0,"length":1,"step_keys":false}"#), "step_keys false has no J/K hint")

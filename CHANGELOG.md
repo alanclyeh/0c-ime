@@ -47,6 +47,7 @@
 - macOS：更新後查詢輸入來源失敗時由背景排程補查一次，查詢逾時不再觸發選單重啟。狀態摘要另附當下的輸入來源狀態。
 - 修正 `scripts/build_release_data.py`：0.9.0 的建置來源漏了 `scripts/native_zhconv_table.py`，建置 C 引擎時會停在「No rule to make target」，無法重建字典。
 - `internal/updatew` 的測試改成在 32 位元平台也能編譯。
+- 新增鍵盤排列「倉頡三代」（`keyboard_layout`：`cangjie`）：字母直接打倉頡三代的碼（最多五碼），組字區顯示字根，空白送出第一個字、數字或選字鍵選其他字，標點照常輸出、可接著打字；輸出簡體字照常作用。這時中英混打、不打聲調與打錯注音提示停用。碼表是 Cangjie3-Plus 的 cj3-30000（MIT，`core/cangjie`，已列入 `legal/copyright`、DFSG 檢查與第三方聲明），同碼字依 0c 詞頻排列；C 引擎在建置時以 `awk` 從 `core/cangjie/cj3.tsv` 產生查表。Go 與 C 引擎共用 `internal/cangjietest` 的情境對照測試。Linux 的 IBus 與 Fcitx5 選單在這個排列寫「倉頡」。
 
 ## 0.2.21（2026-12-16，source-only）
 

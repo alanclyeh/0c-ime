@@ -1,6 +1,6 @@
 # C17 輸入核心（#415）
 
-目前支援大千、倚天 41 鍵、許氏、漢語拼音、小鶴雙拼與注音九宮格的組字和退格，以及二進位詞庫的精確和前綴查詢。統計解碼支援整句選字、句尾預測、候選排序與 Tab 補全查詢，可接上能讀寫 `user.json` 的個人模型。Linux 和 macOS 的套件已改用 C 引擎。
+目前支援大千、倚天 41 鍵、許氏、漢語拼音、小鶴雙拼、倉頡三代與注音九宮格的組字和退格，以及二進位詞庫的精確和前綴查詢。統計解碼支援整句選字、句尾預測、候選排序與 Tab 補全查詢，可接上能讀寫 `user.json` 的個人模型。Linux 和 macOS 的套件已改用 C 引擎。
 
 ## 整句解碼範圍
 
@@ -72,6 +72,7 @@
 - 組字尾端可用 Tab 預覽同音改寫，例如「小龍 → 小籠包」。預覽時 `suggestion_edit` 回傳替換範圍。再次 Tab 或 `ZC_ACCEPT` 接受，直接 Enter 送出原文。
 - `ZC_PINYIN` 使用[漢語拼音](pinyin.c)。按 1～5 指定末音聲調，空白預設為一聲，開啟 `toneless` 後空白送出整段。輸入 `xian` 保留一個音節，`xi'an` 強制切開。像 `fangan` 這樣有多種切法的字串會和游標左側的中文一起解碼。按聲調或空白時無法完成的拼音會留在組字區，按 Enter 則照字面送出無法切分的字串。
 - `ZC_XIAOHE` 使用小鶴雙拼，每兩鍵預覽一個拼音，例如 `nihc` 顯示 `ni hao`。開啟 `toneless` 後第二鍵立即轉換，緊接的數字可補聲調，退格會留下第一鍵。兩種排列都使用拼音顯示候選讀音。[逐鍵對照](../../internal/nativecheck/pinyin_test.go)涵蓋全部鍵盤拼法、無效鍵對與固定快照。修改 Go 鍵盤表後，在專案根目錄執行 `go run scripts/native_pinyin_table.go > core/native/pinyin_table.h` 更新內附表。
+- `ZC_CANGJIE` 使用倉頡三代，字母直接查 `cangjie.c` 的碼表（最多五碼），組字區顯示字根、候選窗列出同碼字，空白送出第一個字。查表由 Makefile 在建置時以 `awk` 從 `core/cangjie/cj3.tsv` 產生 `cangjie.inc`，不必另外更新內附檔。[情境對照](../../internal/nativecheck/cangjie_test.go)逐步比對 Go 引擎產生的 `internal/cangjietest/sessions.json`，並逐碼比對兩邊的碼表與前綴判斷。
 
 ## 注音九宮格
 
