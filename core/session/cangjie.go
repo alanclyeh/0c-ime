@@ -1,6 +1,8 @@
 package session
 
 import (
+	"strings"
+
 	"github.com/0c-biggo/0c-ime/core/cangjie"
 	"github.com/0c-biggo/0c-ime/core/layout"
 	"github.com/0c-biggo/0c-ime/core/proto"
@@ -12,6 +14,8 @@ import (
 //     反白、翻頁、滑鼠與多排規則。加上這個字母就不可能有字時不收，並照「打錯注音時提示」響鈴。
 //   - 空白送出反白的字；數字選字。選字鍵設成字母時字母仍是倉頡碼，改用數字。
 //   - 標點先送出反白的字，再照一般規則打標點。碼還沒有字時不收，免得打好的碼不見。
+//   - * 是萬用字元，代表零到多個字根。只有 * 時不列候選；選了字就提示它的碼（「我：竹手戈 hqi」），
+//     下次可以直接打。要打 * 本身時按 Enter，或用數字鍵盤的 *。
 //   - Backspace 刪一碼、Esc 清掉碼、Enter 照字面送出字母（同漢語拼音）。
 //   - 倉頡沒有整句組字：每個請求結束時，選好的字、標點與符號都直接送出（cangjieDone）。
 
@@ -21,9 +25,22 @@ func (s *Session) cangjiePending() bool { return s.cjCode != "" }
 // setCangjie 把碼換成 code 並開它的候選，空字串表示結束打碼。
 func (s *Session) setCangjie(code string) {
 	s.cjCode, s.cand = code, nil
-	if chars := cangjie.Lookup(code); chars != nil {
+	chars := cangjie.Lookup(code)
+	if strings.Contains(code, cangjie.Wildcard) {
+		chars, _ = cangjie.Match(code)
+	}
+	if chars != nil {
 		s.openSymbols(chars, s.cursor, 0, false)
 	}
+}
+
+// endCangjie 在選了第 id 個候選 char 後結束打碼。用萬用字元找到的字提示符合的碼。
+func (s *Session) endCangjie(id int, char string) {
+	if strings.Contains(s.cjCode, cangjie.Wildcard) {
+		_, codes := cangjie.Match(s.cjCode)
+		s.notices = append(s.notices, char+"："+cangjie.Radicals(codes[id])+" "+codes[id])
+	}
+	s.cjCode = ""
 }
 
 // cangjieKey 在倉頡鍵盤處理一個按鍵。回傳 false 時照一般規則繼續：沒在打碼時的標點與符號選單，

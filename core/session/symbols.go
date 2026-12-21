@@ -412,7 +412,8 @@ func (s *Session) selectLiteral(id int) bool {
 	}
 	s.keepLiteralEdit(shown, start, start+length)
 	s.rememberSymbol(c, text)
-	s.cand, s.cjCode = nil, ""
+	s.cand = nil
+	s.endCangjie(id, text)
 	return true
 }
 
