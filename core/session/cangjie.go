@@ -1,0 +1,77 @@
+package session
+
+import (
+	"github.com/0c-biggo/0c-ime/core/cangjie"
+	"github.com/0c-biggo/0c-ime/core/layout"
+	"github.com/0c-biggo/0c-ime/core/proto"
+)
+
+// 倉頡三代鍵盤（鍵盤排列選 layout.Cangjie）：字母是倉頡碼，查碼表得到字就直接送出，不經過注音、解碼與學習。
+//
+//   - 字母加進碼 cjCode，組字區顯示字根。碼有字時立刻開候選（同一個碼的字，常用的在前），沿用一般候選的
+//     反白、翻頁、滑鼠與多排規則。加上這個字母就不可能有字時不收，並照「打錯注音時提示」響鈴。
+//   - 空白送出反白的字；數字選字。選字鍵設成字母時字母仍是倉頡碼，改用數字。
+//   - 標點先送出反白的字，再照一般規則打標點。碼還沒有字時不收，免得打好的碼不見。
+//   - Backspace 刪一碼、Esc 清掉碼、Enter 照字面送出字母（同漢語拼音）。
+//   - 倉頡沒有整句組字：每個請求結束時，選好的字、標點與符號都直接送出（cangjieDone）。
+
+// cangjiePending 回報是否有打到一半的倉頡碼。
+func (s *Session) cangjiePending() bool { return s.cjCode != "" }
+
+// setCangjie 把碼換成 code 並開它的候選，空字串表示結束打碼。
+func (s *Session) setCangjie(code string) {
+	s.cjCode, s.cand = code, nil
+	if chars := cangjie.Lookup(code); chars != nil {
+		s.openSymbols(chars, s.cursor, 0, false)
+	}
+}
+
+// cangjieKey 在倉頡鍵盤處理一個按鍵。回傳 false 時照一般規則繼續：沒在打碼時的標點與符號選單，
+// 以及候選開著時的方向鍵、翻頁與選字鍵。
+func (s *Session) cangjieKey(k string) bool {
+	if s.english {
+		return false
+	}
+	letter := len(k) == 1 && layout.CangjieKey(s.layout, rune(k[0]))
+	if !s.cangjiePending() && (!letter || s.cand != nil) {
+		return false
+	}
+	if s.cand == nil {
+		s.setCangjie(s.cjCode) // 宿主關過候選窗（proto.Close）時重開
+	}
+	switch {
+	case letter:
+		if code := s.cjCode + k; cangjie.Viable(code) {
+			s.setCangjie(code)
+		} else {
+			s.bell = s.ZhuyinErrorHint
+		}
+	case k == proto.KeyBackspace, k == proto.KeyShiftBackspace:
+		s.setCangjie(s.cjCode[:len(s.cjCode)-1])
+	case k == proto.KeyEscape:
+		s.setCangjie("")
+	case k == proto.KeyEnter:
+		code := s.cjCode
+		s.setCangjie("")
+		s.insertLiteral(code)
+	case k == proto.KeyDelete, k == proto.KeyShiftDelete: // 碼的後面沒有東西可刪
+	case s.cand == nil:
+		s.bell = s.ZhuyinErrorHint
+	case k == " ":
+		s.selectCandidate(s.cand.cursor)
+	default:
+		if s.selectionIndex(k) < 0 && len(k) == 1 {
+			if _, punct := s.layout.Punct(rune(k[0])); punct {
+				s.selectCandidate(s.cand.cursor)
+			}
+		}
+		return false
+	}
+	return true
+}
+
+// cangjieDone 回報倉頡鍵盤這次請求之後要不要送出組字：組字裡只剩選好的字與符號，沒有候選與打到一半的按鍵。
+func (s *Session) cangjieDone() bool {
+	return s.layout == layout.Cangjie && !s.english && len(s.syls) > 0 && s.cand == nil &&
+		!s.keysPending() && !s.symbolPrefix && s.mixed.raw == ""
+}

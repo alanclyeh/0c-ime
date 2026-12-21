@@ -59,8 +59,10 @@ func (s *Session) pinyinPreview() string {
 // pinyinPending 回報是否有還沒收成音節的拼音字母。
 func (s *Session) pinyinPending() bool { return s.pyKeys != "" }
 
-// keysPending 回報是否有還沒收成音節的按鍵：九宮格的鍵或拼音字母。
-func (s *Session) keysPending() bool { return s.ninePending() || s.pinyinPending() }
+// keysPending 回報是否有還沒打完的按鍵：九宮格的鍵、拼音字母或倉頡碼。
+func (s *Session) keysPending() bool {
+	return s.ninePending() || s.pinyinPending() || s.cangjiePending()
+}
 
 // pinyinKey 在漢語拼音鍵盤處理一個按鍵。consumed 為 true 時按鍵已處理完；false 時照一般規則繼續（未收的拼音已經完成）。
 // commit 是這一鍵送出的文字（不打聲調時的空白）。

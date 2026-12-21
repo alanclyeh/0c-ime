@@ -143,8 +143,9 @@ const (
 	NameStandard = "standard"
 	NameETen     = "eten"
 	NameHsu      = "hsu"
-	NamePinyin   = "pinyin" // 漢語拼音（#324）
-	NameXiaohe   = "xiaohe" // 小鶴雙拼
+	NamePinyin   = "pinyin"  // 漢語拼音（#324）
+	NameXiaohe   = "xiaohe"  // 小鶴雙拼
+	NameCangjie  = "cangjie" // 倉頡三代
 )
 
 // ByName 依名稱回傳排列；不認得的名稱回傳 false。
@@ -160,6 +161,8 @@ func ByName(name string) (Layout, bool) {
 		return Pinyin, true
 	case NameXiaohe:
 		return Xiaohe, true
+	case NameCangjie:
+		return Cangjie, true
 	}
 	return nil, false
 }
