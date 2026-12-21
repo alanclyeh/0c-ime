@@ -36,7 +36,7 @@ func openCangjie(t *testing.T, opt sessiontest.CangjieOptions) func(proto.Reques
 
 func TestCangjie(t *testing.T) { sessiontest.RunCangjie(t, openCangjie) }
 
-// IdleKeys 列出的按鍵跟沒在打碼時實際處理的相同：字母都是倉頡碼，數字與 / - @ 交還應用程式。
+// IdleKeys 列出的按鍵跟沒在打碼時實際處理的相同：字母與萬用字元都是倉頡碼，數字與 / - @ 交還應用程式。
 func TestCangjieIdleKeys(t *testing.T) {
 	idle := IdleKeys(layout.Cangjie, true, "equals")
 	for k := '!'; k <= '~'; k++ {
