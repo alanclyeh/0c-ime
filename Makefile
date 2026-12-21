@@ -41,7 +41,7 @@ test-sim:
 NATIVE_OUT ?= build/native
 NATIVE_FLAGS = -std=c17 -O2 -Wall -Wextra -pedantic $(CPPFLAGS) $(CFLAGS) $(NATIVE_CFLAGS)
 NATIVE_LIB = $(NATIVE_OUT)/lib0c-core.a
-NATIVE_OBJ = $(addprefix $(NATIVE_OUT)/,binfmt.o unicode.o custom.o custom_edit.o custom_keys.o zhuyin.o nine.o nine_segment.o spatial.o merge.o predict.o output.o zhconv.o pinyin.o zhuyin_keys.o lexicon.o lm.o personal.o store.o learn.o learned.o habits.o english.o mixed.o prune.o charfreq.o fuzzy.o phonetic.o symbols.o palette.o grapheme.o tokens.o punctuate.o sequence.o nbest.o rerank.o engine.o vocab_query.o preedit.o input_style.o literal_tail.o session.o user_json.o yyjson.o adapt.o decode.o repeat.o prefix.o candidates.o)
+NATIVE_OBJ = $(addprefix $(NATIVE_OUT)/,binfmt.o unicode.o custom.o custom_edit.o custom_keys.o zhuyin.o nine.o nine_segment.o spatial.o merge.o predict.o output.o zhconv.o pinyin.o zhuyin_keys.o lexicon.o lm.o personal.o store.o learn.o learned.o habits.o english.o mixed.o prune.o charfreq.o fuzzy.o phonetic.o symbols.o palette.o grapheme.o tokens.o punctuate.o sequence.o nbest.o rerank.o engine.o vocab_query.o preedit.o input_style.o literal_tail.o session.o user_json.o yyjson.o adapt.o decode.o repeat.o prefix.o candidates.o cangjie.o)
 
 native-core: $(NATIVE_LIB)
 
@@ -58,6 +58,11 @@ $(NATIVE_OUT)/alnum.inc: core/english/alnum.tsv
 	@mkdir -p $(NATIVE_OUT)
 	awk -F '\t' '/^#/ || !NF {next} $$1 !~ /^[a-z0-9]+$$/ || $$2 !~ /^(literal|keys)$$/ {exit 1} {printf "{\"%s\",%s},\n", $$1, ($$2=="literal" ? "TOKEN" : "KEYS")}' $< > $@.tmp && mv $@.tmp $@
 
+# 碼表每行是「碼<Tab>字」（core/cangjie/README.md）。
+$(NATIVE_OUT)/cangjie.inc: core/cangjie/cj3.tsv
+	@mkdir -p $(NATIVE_OUT)
+	LC_ALL=C awk -F '\t' '/^#/ || !NF {next} NF!=2 || $$1 !~ /^[a-z]+$$/ || length($$1)>5 || length($$2)>4 || $$2 ~ /["\\]/ {exit 1} {printf "{\"%s\",\"%s\"},\n", $$1, $$2}' $< > $@.tmp && mv $@.tmp $@
+
 $(NATIVE_OUT)/zhconv.inc: scripts/native_zhconv_table.py $(wildcard internal/simplified/opencc/*.txt)
 	@mkdir -p $(NATIVE_OUT)
 	python3 $< $@.tmp && mv $@.tmp $@
@@ -67,6 +72,9 @@ $(NATIVE_OUT)/zhconv.o: NATIVE_FLAGS += -I$(NATIVE_OUT)
 
 $(NATIVE_OUT)/mixed.o: $(NATIVE_OUT)/alnum.inc
 $(NATIVE_OUT)/mixed.o: NATIVE_FLAGS += -I$(NATIVE_OUT)
+
+$(NATIVE_OUT)/cangjie.o: $(NATIVE_OUT)/cangjie.inc
+$(NATIVE_OUT)/cangjie.o: NATIVE_FLAGS += -I$(NATIVE_OUT)
 
 $(NATIVE_OUT)/%.o: core/native/%.c $(wildcard core/native/*.h)
 	@mkdir -p $(NATIVE_OUT)
