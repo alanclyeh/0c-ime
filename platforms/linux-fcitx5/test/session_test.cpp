@@ -812,7 +812,7 @@ int main(int argc, char **argv) {
         CHECK(snap.ok && !snap.english && !k.english(), "shared：換輸入框維持共用的注音");
     }
     {
-        // #357：切換提示照鍵盤排列寫「注音」或「拼音」。設定程式換排列時引擎重啟（這裡由另一個用戶端啟動新引擎），
+        // #357：切換提示照鍵盤排列寫「注音」、「拼音」或「倉頡」。設定程式換排列時引擎重啟（這裡由另一個用戶端啟動新引擎），
         // 下一次聚焦就連上新引擎、重開 session 拿到新的排列；引擎沒在執行時聚焦不為此啟動。
         (void)!system((std::string("pkill -f '0c-server -socket ") + argv[1] + "'").c_str());
         usleep(300 * 1000);
@@ -837,6 +837,11 @@ int main(int argc, char **argv) {
         CHECK(a.pinyin(), "還沒聚焦時沿用舊的排列");
         a.activate();
         CHECK(client.connected() && !a.pinyin(), "引擎換了排列：聚焦後是注音");
+        (void)!system((std::string("pkill -f '0c-server -socket ") + argv[1] + "'").c_str());
+        usleep(300 * 1000);
+        std::ofstream(home + "/settings.json") << R"({"keyboard_layout":"cangjie"})";
+        CHECK(a.key("h").ok && a.cangjie() && !a.pinyin(), "按鍵重連後是倉頡");
+        a.handle({{"type", "cancel"}});
         std::ofstream(home + "/settings.json") << R"({})";
     }
     std::filesystem::remove_all(traceDir);
