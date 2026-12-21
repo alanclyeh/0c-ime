@@ -203,7 +203,7 @@ static bool fresh(console *c, field *obj) {
     if (keyboard) {
         if (!input_options(c,keyboard,&options)) return false;
         // 字頻表只讀取同一份系統詞庫和語言模型。逐句重建輸入框時可重用。
-        if (options.toneless || options.layout>=ZC_PINYIN) {
+        if (options.toneless || zc_pinyin_family(options.layout)) {
             if (!c->chars) c->chars=zc_charfreq_new(zc_data_lexicon(c->data),zc_data_lm(c->data));
             if (!c->chars) return false;
             options.chars=c->chars;
