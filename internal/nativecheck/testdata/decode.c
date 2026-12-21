@@ -8,6 +8,7 @@
 #include "engine.h"
 #include "store.h"
 #include "search.h"
+#include "cangjie.h"
 #include "session_internal.h"
 #include "tokens.h"
 #include "package.h"
@@ -715,6 +716,11 @@ int run_driver(int argc, char **argv) {
             printf("%d\n",ranker.scored_variant);
         } else if (!strcmp(line,"calls")) {
             printf("%d\n",calls);
+        } else if (!strcmp(line,"cangjie")) {
+            size_t at, n=zc_cangjie_lookup(first,&at);
+            printf("%d\t",zc_cangjie_viable(first));
+            for (size_t i=0; i<n; ++i) fputs(zc_cangjie_char(at+i),stdout);
+            puts("");
         } else if (!strcmp(line,"nine_rank")) {
             printf("%d,%d\n",nine_ranker.preferred_mi,nine_ranker.reading_ok);
         } else if (*line == 's') {
