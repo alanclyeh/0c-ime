@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-typedef enum { ZC_STANDARD, ZC_ETEN, ZC_HSU, ZC_PINYIN, ZC_XIAOHE } zc_layout;
+typedef enum { ZC_STANDARD, ZC_ETEN, ZC_HSU, ZC_PINYIN, ZC_XIAOHE, ZC_CANGJIE } zc_layout;
 // 用字母打拼音的排列，同 Go 的 layout.PinyinFamily。
 static inline bool zc_pinyin_family(zc_layout layout) { return layout==ZC_PINYIN || layout==ZC_XIAOHE; }
 typedef enum { ZC_NONE, ZC_INITIAL, ZC_MEDIAL, ZC_FINAL, ZC_TONE } zc_class;
