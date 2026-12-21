@@ -13,5 +13,7 @@ func (cangjie) Name() string { return NameCangjie }
 // Keys 沒有對應的按鍵：倉頡依字形取碼，音節打不出來。
 func (cangjie) Keys(zhuyin.Syllable) string { return "" }
 
-// CangjieKey 回報 key 在排列 l 是不是倉頡碼的字母。
-func CangjieKey(l Layout, key rune) bool { return l == Cangjie && key >= 'a' && key <= 'z' }
+// CangjieKey 回報 key 在排列 l 是不是倉頡碼：字母，或萬用字元 *。
+func CangjieKey(l Layout, key rune) bool {
+	return l == Cangjie && (key >= 'a' && key <= 'z' || key == '*')
+}
