@@ -2660,6 +2660,7 @@ static bool pick_key_symbol(zc_session *s, option o) {
     return true;
 }
 
+static bool cangjie_end(zc_session *s, size_t id);
 static bool choose_item(zc_session *s, size_t id) {
     if (id >= s->options) return true;
     option o = s->menu[id];
@@ -2711,8 +2712,7 @@ static bool choose_item(zc_session *s, size_t id) {
         if (!o.length) {
             // 手選原樣注音已確定為字面文字，下一鍵不能再接回組音。倉頡的字也走這裡，選了就結束打碼。
             zc_reset(&s->comp);
-            *s->cj=0;
-            if (!insert_text(s,o.word)) return false;
+            if (!cangjie_end(s,id) || !insert_text(s,o.word)) return false;
         } else if (!pick_key_symbol(s,o)) {
             if (o.length==1 && *s->cells[o.at].literal) follow_bracket(s,o.at,o.word);
             s->cursor=o.at+o.length;
@@ -3389,13 +3389,40 @@ static bool pinyin_key(zc_session *s, const char *k, zc_snapshot *out, bool *use
 // 倉頡三代鍵盤，規則同 Go 的 core/session/cangjie.go。候選是 cj 這個碼的字，沿用一般選單。
 static bool cangjie_menu(zc_session *s) {
     zc_close_menu(s);
-    size_t at, n=*s->cj ? zc_cangjie_lookup(s->cj,&at) : 0;
-    for (size_t i=0; i<n; ++i) if (!zc_offer(s,text(zc_cangjie_char(at+i)),s->cursor,0,true)) return false;
+    uint16_t *rows=NULL;
+    size_t at=0, n=0;
+    if (zc_cangjie_wild(s->cj)) { if (!zc_cangjie_match(s->cj,&rows,&n)) return false; }
+    else if (*s->cj) n=zc_cangjie_lookup(s->cj,&at);
+    bool ok=true;
+    for (size_t i=0; ok && i<n; ++i) ok=zc_offer(s,text(zc_cangjie_char(rows ? rows[i] : at+i)),s->cursor,0,true);
+    free(rows);
+    return ok;
+}
+
+// 選了第 id 個候選就結束打碼。用萬用字元找到的字記下位置，請求結束時提示它的碼。
+static bool cangjie_end(zc_session *s, size_t id) {
+    if (zc_cangjie_wild(s->cj)) {
+        uint16_t *rows;
+        size_t n;
+        if (!zc_cangjie_match(s->cj,&rows,&n)) return false;
+        if (id<n) s->cj_found=(size_t)rows[id]+1;
+        free(rows);
+    }
+    *s->cj=0;
     return true;
 }
 
+static void cangjie_hint(zc_session *s, zc_snapshot *out) {
+    if (!s->cj_found) return;
+    size_t i=s->cj_found-1;
+    char radicals[ZC_CANGJIE_TEXT];
+    zc_cangjie_radicals(zc_cangjie_code(i),radicals);
+    zc_notice(s,out,"%s：%s %s",zc_cangjie_char(i),radicals,zc_cangjie_code(i));
+    s->cj_found=0;
+}
+
 static bool cangjie_key(zc_session *s, const char *k, zc_snapshot *out, bool *used) {
-    bool letter=s->opt.layout==ZC_CANGJIE && !k[1] && *k>='a' && *k<='z';
+    bool letter=s->opt.layout==ZC_CANGJIE && !k[1] && ((*k>='a' && *k<='z') || *k=='*');
     *used=false;
     if (s->english || (!*s->cj && (!letter || s->options))) return true;
     if (!s->options && !cangjie_menu(s)) return false; // 宿主關過候選窗（ZC_CLOSE）時重開
@@ -4466,6 +4493,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         if (!strncmp(k,"KP",2)) k+=2;
         s->digit_left=r.action==ZC_KEY && *k>='0' && *k<='9' && !k[1];
     }
+    cangjie_hint(s,out);
     if (s->palette_commit || cangjie_done(s)) {
         if (!refresh(s) || !render(s,&(zc_snapshot){0})) return false;
         if (!zc_output(s,false,NULL)) return false;
