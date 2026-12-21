@@ -55,7 +55,7 @@ static size_t append_near(zc_hypothesis *out, size_t n, zc_syllable s, double co
 
 size_t zc_expand(zc_layout layout, zc_syllable s, bool untoned, unsigned fuzzy,
                  zc_hypothesis out[ZC_MAX_READINGS]) {
-    if (!out || !zc_valid(&s) || (unsigned)layout>ZC_XIAOHE || fuzzy>15) return 0;
+    if (!out || !zc_valid(&s) || (unsigned)layout>ZC_CANGJIE || fuzzy>15) return 0;
     zc_syllable pair[2];
     size_t n=0;
     if (untoned) {
@@ -267,7 +267,7 @@ bool zc_phonetic_key(zc_layout layout, uint32_t key) {
 }
 
 const char *zc_punct(zc_layout layout, uint32_t key) {
-    if ((unsigned)layout > ZC_XIAOHE) return NULL;
+    if ((unsigned)layout > ZC_CANGJIE) return NULL;
     switch (key) {
     case ',': return layout >= ZC_HSU ? "，" : NULL;
     case '.': return layout >= ZC_HSU ? "。" : NULL;
