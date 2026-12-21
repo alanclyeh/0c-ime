@@ -717,8 +717,17 @@ int run_driver(int argc, char **argv) {
         } else if (!strcmp(line,"calls")) {
             printf("%d\n",calls);
         } else if (!strcmp(line,"cangjie")) {
-            size_t at, n=zc_cangjie_lookup(first,&at);
             printf("%d\t",zc_cangjie_viable(first));
+            if (zc_cangjie_wild(first)) {
+                uint16_t *rows;
+                size_t count;
+                if (!zc_cangjie_match(first,&rows,&count)) return 3;
+                for (size_t i=0; i<count; ++i) printf("%s%s",zc_cangjie_char(rows[i]),zc_cangjie_code(rows[i]));
+                free(rows);
+                puts("");
+                continue;
+            }
+            size_t at, n=zc_cangjie_lookup(first,&at);
             for (size_t i=0; i<n; ++i) fputs(zc_cangjie_char(at+i),stdout);
             puts("");
         } else if (!strcmp(line,"nine_rank")) {
