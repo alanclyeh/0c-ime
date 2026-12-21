@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 // 倉頡三代碼表，同 Go 的 core/cangjie。建置時由 core/cangjie/cj3.tsv 產生 cangjie.inc 編入。
 enum { ZC_CANGJIE_CODE=5, ZC_CANGJIE_TEXT=3*ZC_CANGJIE_CODE+1 };
@@ -10,9 +11,15 @@ enum { ZC_CANGJIE_CODE=5, ZC_CANGJIE_TEXT=3*ZC_CANGJIE_CODE+1 };
 // 回傳碼的字數，first 是第一個字在碼表的位置，常用的在前。沒有這個碼時回傳 0。
 size_t zc_cangjie_lookup(const char *code, size_t *first);
 const char *zc_cangjie_char(size_t i);
-// 碼本身有字，或再打下去還可能有字。
+const char *zc_cangjie_code(size_t i);
+// code 含萬用字元 *，代表零到多個字根。
+bool zc_cangjie_wild(const char *code);
+// 符合 pattern 的字在碼表的位置，順序與去重同 Go 的 cangjie.Match。rows 由呼叫者釋放，沒有字時是 NULL。
+// 記憶體不足時回傳 false。
+bool zc_cangjie_match(const char *pattern, uint16_t **rows, size_t *count);
+// 碼本身有字，或再打下去還可能有字。可以含萬用字元。
 bool zc_cangjie_viable(const char *code);
-// 把最多 ZC_CANGJIE_CODE 個小寫字母換成字根。
+// 把最多 ZC_CANGJIE_CODE 個小寫字母或萬用字元換成字根。
 void zc_cangjie_radicals(const char *code, char out[ZC_CANGJIE_TEXT]);
 
 #endif
