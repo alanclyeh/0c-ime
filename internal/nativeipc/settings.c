@@ -186,7 +186,7 @@ static bool compatible(json *r, values v, zc_options o) {
     if (o.layout!=ZC_STANDARD) {
         if (o.candidate_page_size!=10) return false;
         for (size_t i=0; i<COUNT(rules); ++i) {
-            if (zc_pinyin_family(o.layout) && !strcmp(rules[i].name,"candidate_space")) continue;
+            if ((zc_pinyin_family(o.layout) || o.layout==ZC_CANGJIE) && !strcmp(rules[i].name,"candidate_space")) continue;
             if (rules[i].initial &&
                 !yyjson_equals_str(yyjson_obj_get(r,rules[i].name),rules[i].initial)) return false;
         }
@@ -262,7 +262,7 @@ static bool decode(zc_settings *cfg, json *obj) {
             (yyjson_equals_str(key,"input_profile") && val!=yyjson_obj_get(obj,"input_profile")))
             cfg->read_only=true;
     }
-    static const char *const layouts[]={"standard","eten","hsu","pinyin","xiaohe"};
+    static const char *const layouts[]={"standard","eten","hsu","pinyin","xiaohe","cangjie"};
     for (size_t i=0; i<COUNT(layouts); ++i)
         if (yyjson_equals_str(yyjson_obj_get(obj,"keyboard_layout"),layouts[i])) o->layout=(zc_layout)i;
     cfg->neural=!yyjson_equals_str(yyjson_obj_get(obj,"selection"),"statistical");
