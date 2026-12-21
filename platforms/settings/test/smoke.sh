@@ -664,7 +664,7 @@ items={x['key']:x for x in json.load(open(sys.argv[1]))['items']}
 disabled=[k for k,x in items.items() if x.get('disabled') and k!='start-mode']
 ok=disabled==['mixed-input','toneless'] and items['mixed-input'].get('disabled_reason')=='許氏排列時關閉' and items['mixed-input']['value']=='on'
 ok=ok and items['toneless'].get('disabled_reason')=='許氏排列時關閉'  # 不打聲調只在標準排列有效（#150）
-ok=ok and items['keyboard-layout']['value']=='hsu' and items['keyboard-layout']['values']==['standard','eten','hsu','pinyin','xiaohe']
+ok=ok and items['keyboard-layout']['value']=='hsu' and items['keyboard-layout']['values']==['standard','eten','hsu','pinyin','xiaohe','cangjie']
 ok=ok and items['keyboard-layout'].get('value_labels',{}).get('hsu')=='許氏'
 sys.exit(0 if ok else 1)
 PY_HSU
@@ -714,6 +714,24 @@ sys.exit(0 if ok else 1)
 PY_XIAOHE
 shoot xiaohe keyboard
 shoot xiaohe mode
+
+# ---- 倉頡三代：靠注音、整句選字或組字的項目反灰並提示原因，值保留；打錯注音時提示與 Emoji 選單照常 ----
+new_home cangjie
+printf '{"schema":1,"keyboard_layout":"cangjie","mixed_input":true,"toneless":true}\n' > "$(base_of cangjie)/settings.json"
+run_update cangjie settings -json > "$OUT/cangjie-settings.json"
+check "倉頡時契約標示不作用的項目並附原因，值保留，其他照常" python3 - "$OUT/cangjie-settings.json" <<'PY_CANGJIE'
+import json,sys
+items={x['key']:x for x in json.load(open(sys.argv[1]))['items']}
+disabled={k for k,x in items.items() if x.get('disabled') and k!='start-mode'}
+ok=disabled=={'mixed-input','toneless','space-selects','punctuation','document-context','chinese-completion','right-accepts-rewrite','candidate-cursor','advance-after-select','esc-clear'}|{k for k in items if k.startswith('fuzzy-')}
+ok=ok and all(items[k].get('disabled_reason')=='倉頡時關閉' and items[k].get('disabled_by')=='keyboard-layout' for k in disabled)
+ok=ok and items['mixed-input']['value']=='on' and items['toneless']['value']=='on'
+kl=items['keyboard-layout']
+ok=ok and kl['value']=='cangjie' and kl.get('value_labels',{}).get('cangjie')=='倉頡三代' and 'hqi' in kl.get('value_hints',{}).get('cangjie','')
+sys.exit(0 if ok else 1)
+PY_CANGJIE
+shoot cangjie keyboard
+shoot cangjie mode
 
 # ---- 不打聲調（#150）：中英混打反灰並附原因，設定檔的 mixed_input 保留 ----
 new_home toneless

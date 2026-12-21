@@ -427,8 +427,8 @@ func TestSettingsDocJSONShape(t *testing.T) {
 		hints, has := item["value_hints"].(map[string]any)
 		switch key {
 		case "keyboard-layout":
-			if len(hints) != 5 || !strings.Contains(hints["eten"].(string), "頓號改按") || !strings.Contains(hints["xiaohe"].(string), "nihc") {
-				t.Errorf("鍵盤排列五個選項各有提示：%v", item["value_hints"])
+			if len(hints) != 6 || !strings.Contains(hints["eten"].(string), "頓號改按") || !strings.Contains(hints["xiaohe"].(string), "nihc") || !strings.Contains(hints["cangjie"].(string), "hqi") {
+				t.Errorf("鍵盤排列六個選項各有提示：%v", item["value_hints"])
 			}
 		case "esc-clear":
 			if has {

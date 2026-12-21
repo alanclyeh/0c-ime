@@ -17,10 +17,10 @@ new_home help
 mkdir -p "$(home_of help)/fakebin"
 printf '#!/bin/sh\nprintf "%%s\\n" "$@" >> "%s/opened-urls"\n' "$(home_of help)" > "$(home_of help)/fakebin/xdg-open"
 chmod +x "$(home_of help)/fakebin/xdg-open"
-check "settings -json 的鍵盤排列帶五個選項的提示與說明連結" bash -c "HOME='$(home_of help)' '$UPDATE_BIN' settings -json | python3 -c \"
+check "settings -json 的鍵盤排列帶六個選項的提示與說明連結" bash -c "HOME='$(home_of help)' '$UPDATE_BIN' settings -json | python3 -c \"
 import json,sys
 it=next(x for x in json.load(sys.stdin)['items'] if x['key']=='keyboard-layout')
-sys.exit(0 if sorted(it['value_hints'])==['eten','hsu','pinyin','standard','xiaohe'] and it['help_url']=='https://0c.biggo.com/guide/settings/#keyboard-layout' else 1)\""
+sys.exit(0 if sorted(it['value_hints'])==['cangjie','eten','hsu','pinyin','standard','xiaohe'] and it['help_url']=='https://0c.biggo.com/guide/settings/#keyboard-layout' else 1)\""
 env HOME="$(home_of help)" PATH="$(home_of help)/fakebin:$PATH" $(calls_env) "$SETTINGS_BIN" --page keyboard >/tmp/app-help-keyboard.log 2>&1 &
 APP_PID=$!
 if window_up; then
@@ -29,13 +29,13 @@ if window_up; then
   # 第一個控制項是鍵盤排列（下拉選單）：F1 開這一項的說明。
   tabs $((NAV + 1)); xdotool key F1
   check "鍵盤排列按 F1：設定說明頁的 #keyboard-layout 交給 xdg-open" hopened help 'https://0c.biggo.com/guide/settings/#keyboard-layout'
-  for layout in eten hsu pinyin xiaohe; do
+  for layout in eten hsu pinyin xiaohe cangjie; do
     press Down
     check "鍵盤排列 ↓：$layout" hlayout help "$layout"
     hshot "help-layout-$layout"
   done
   # 一次改一格：儲存中這一項暫時停用，連按會掉鍵；press 等儲存完成、畫面重讀設定才回來。
-  for _ in 1 2 3 4; do press Up; done
+  for _ in 1 2 3 4 5; do press Up; done
   check "鍵盤排列改回標準" hlayout help standard
   # 「說明」連結不是 Tab 站：再一個 Tab 就是 Ctrl＋標點打全形的開關（預設開），空白鍵關掉它。
   xdotool key Tab F1
