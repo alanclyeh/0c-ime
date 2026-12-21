@@ -13,6 +13,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/0c-biggo/0c-ime/core/cangjie"
 	"github.com/0c-biggo/0c-ime/core/decode"
 	"github.com/0c-biggo/0c-ime/core/english"
 	"github.com/0c-biggo/0c-ime/core/fuzzy"
@@ -254,6 +255,8 @@ type Session struct {
 	nineKeys []string
 	// pyKeys 是漢語拼音鍵盤（pinyin.go，#324）還沒收成音節的拼音字母與隔音符號 '。
 	pyKeys string
+	// cjCode 是倉頡鍵盤（cangjie.go）打到一半的碼，它的字放在 cand。
+	cjCode string
 	// spTone 是雙拼逐字轉換剛收成的音節（pinyin.go）：緊接著的 1–5 替它標聲調，之後任何請求都清掉。
 	spTone     shuangpinTone
 	nine       map[int][]zhuyin.Syllable
@@ -562,7 +565,7 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 		s.clearDocumentContext()
 	}
 	s.noteDigitBefore(r, !handled && (r.Type == proto.Key || r.Type == proto.Backspace))
-	if s.paletteCommit {
+	if s.paletteCommit || s.cangjieDone() {
 		s.paletteCommit = false
 		s.refresh()
 		commit = s.snapshot().Text() // direct palette output is exact; no punctuation/model rewrite.
@@ -686,6 +689,9 @@ func (s *Session) key(k string) (handled bool, commit string) {
 	s.retypeLiteral = false
 	run := s.untonedRun // 聲調選填時連續打的注音鍵（#150）：只有緊接著的這一鍵能接續
 	s.untonedRun = nil
+	if s.cangjieKey(k) {
+		return true, ""
+	}
 	if consumed, commit := s.pinyinKey(k); consumed {
 		return true, commit // 漢語拼音鍵盤（#324）：字母、聲調、隔音符號；其他鍵之前未收的拼音已完成
 	}
@@ -1216,6 +1222,10 @@ func (s *Session) backspace() bool {
 	}
 	if s.ninePending() {
 		s.nineKeys = slices.Clip(s.nineKeys[:len(s.nineKeys)-1]) // 九宮格：刪最後一顆鍵
+		return true
+	}
+	if s.cangjiePending() {
+		s.setCangjie(s.cjCode[:len(s.cjCode)-1])
 		return true
 	}
 	if s.pinyinPending() {
@@ -2206,7 +2216,7 @@ func (s *Session) reset() {
 	s.merges, s.mergeSig, s.mergeSearch = nil, "", nil
 	s.keyNear, s.pendingKeys = nil, nil
 	s.nineKeys, s.nine, s.nineStaged = nil, nil, nil
-	s.pyKeys = ""
+	s.pyKeys, s.cjCode = "", ""
 	s.nineSeg, s.nineSearch, s.sylSearch = nil, nil, nil
 	s.literals = nil
 	s.pendingLiterals = nil
@@ -2229,6 +2239,9 @@ func (s *Session) snapshot() proto.Snapshot {
 	}
 	if s.pinyinPending() {
 		pending = s.pinyinPreview() // 漢語拼音：照打的字母（#324）；雙拼換成拼音
+	}
+	if s.cangjiePending() {
+		pending = cangjie.Radicals(s.cjCode)
 	}
 	split := pending != ""
 	// commitComposed 不照畫面送出的未打完注音（#322）：見 proto.Segment.Unfinished。

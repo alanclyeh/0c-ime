@@ -45,10 +45,10 @@ func halfwidthPunct(p, k string) string {
 	return k
 }
 
-// shiftHalfwidth 回報排列 l 下 Shift 符號鍵 k 對應的半形字元：漢語拼音與小鶴雙拼維持鍵帽字元（< > "），
+// shiftHalfwidth 回報排列 l 下 Shift 符號鍵 k 對應的半形字元：漢語拼音、小鶴雙拼與倉頡維持鍵帽字元（< > "），
 // 其餘排列依 halfwidthPunct 轉成半形標點。
 func shiftHalfwidth(l layout.Layout, p, k string) string {
-	if layout.PinyinFamily(l) {
+	if layout.PinyinFamily(l) || l == layout.Cangjie {
 		return k
 	}
 	return halfwidthPunct(p, k)
@@ -62,7 +62,7 @@ func (s *Session) halfwidthAlternative(k, p string) bool {
 
 // insertHalfwidthShift 在游標處插入 Shift 符號鍵 k 的半形；↓ 第二項是這一鍵原本打的全形標點 p，
 // 鍵帽字元跟半形不同時（< > "）排在後面，< > 仍打得到。同組符號已經列了的不重複（& 的「＆」、^ 的「……」）。
-// 漢語拼音與小鶴雙拼的 , . ; 不用 Shift，Shift＋, / . / ' 直接保留鍵帽字元 < > "。
+// 漢語拼音、小鶴雙拼與倉頡的 , . ; 不用 Shift，Shift＋, / . / ' 直接保留鍵帽字元 < > "。
 func (s *Session) insertHalfwidthShift(k, p string) {
 	s.insertHalfwidth(shiftHalfwidth(s.layout, p, k), k, p)
 }
