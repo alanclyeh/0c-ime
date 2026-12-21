@@ -236,6 +236,9 @@ func (s *session) pinyin() bool {
 	return l == "pinyin" || l == "xiaohe" // 雙拼也是拼音
 }
 
+// cangjie 回報引擎目前的鍵盤排列是倉頡三代：選單的模式文字寫「倉頡」。快取方式同 pinyin。
+func (s *session) cangjie() bool { return s.info["keyboard_layout"] == "cangjie" }
+
 // vocabKeys 回報引擎是否認得 0.2.0 的加詞與反悔鍵名（open 回覆的 vocab_keys，#123）。值隨 session 快取，
 // 引擎重啟（例如套用設定）後重開 session 時更新，不必每個按鍵查 health。斷線要等下一個請求才發現，
 // 引擎剛重啟、還沒有任何請求時沿用舊值：舊值 false 只是這一鍵照原本的鍵送；舊值 true 送到新引擎，
