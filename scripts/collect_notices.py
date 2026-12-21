@@ -81,6 +81,9 @@ def go_sections(go, goos, packages, goarch="amd64"):
     out.append(section("OpenCC ver.1.4.2 字典（tw2s：TSCharacters、TSPhrases、TWVariants、TWVariantsRevPhrases、"
                        "CJK_Compatibility_Ideographs，https://github.com/BYVoid/OpenCC）",
                        [read(ROOT / "internal/simplified/opencc/LICENSE")]))
+    # 倉頡三代碼表同樣編在 0c-server 裡（core/cangjie）。
+    out.append(section("Cangjie3-Plus 倉頡三代碼表（cj3-30000，https://github.com/Arthurmcarthur/Cangjie3-Plus）",
+                       [read(ROOT / "core/cangjie/LICENSE")]))
     return out
 
 
