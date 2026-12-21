@@ -718,6 +718,7 @@ Successfully verified: 0c-update.exe
         self.assertIn("LICENSE", text)
         self.assertIn("legal/README.md", text)
         self.assertIn("OpenCC ver.1.4.2", text)  # 輸出簡體字的字典編在 0c-server 裡（#118）
+        self.assertIn("Cangjie3-Plus", text)  # 倉頡三代碼表也編在 0c-server 裡
         self.assertIn("Apache License", text)
 
     def test_versions_match_updater_constraints(self):
