@@ -110,7 +110,7 @@ zc_session *zc_session_new(zc_personal *p, const zc_lm *lm, zc_options options) 
                    options.selection_keys : "1234567890");
     s->keys[s->opt.candidate_page_size]=0;
     s->opt.selection_keys=s->keys;
-    s->py_toneless=options.layout>=ZC_PINYIN && options.toneless;
+    s->py_toneless=zc_pinyin_family(options.layout) && options.toneless;
     s->opt.toneless &= options.layout==ZC_STANDARD;
     s->opt.abbreviation &= s->opt.toneless;
     s->opt.mixed_input &= options.layout==ZC_STANDARD && (!s->opt.toneless || options.mixed_with_toneless);
@@ -122,7 +122,7 @@ zc_session *zc_session_new(zc_personal *p, const zc_lm *lm, zc_options options) 
         s->d->tuning=*options.tuning;
         s->opt.tuning=&s->d->tuning;
     }
-    if (options.chars || s->opt.toneless || options.layout>=ZC_PINYIN) {
+    if (options.chars || s->opt.toneless || zc_pinyin_family(options.layout)) {
         s->d->chars=options.chars ? options.chars : zc_charfreq_new(p->lex,lm);
         if (!zc_charfreq_matches(s->d->chars,p->lex,lm)) { zc_session_free(s); return NULL; }
     }
@@ -1998,7 +1998,7 @@ static bool offer_reading(zc_session *s, zc_entry e, size_t at, size_t len, bool
         for (size_t j=0; j<len; ++j) {
             strcat(o->note," ");
             char keys[12];
-            strcat(o->note,s->opt.layout>=ZC_PINYIN ?
+            strcat(o->note,zc_pinyin_family(s->opt.layout) ?
                    zc_py_display(o->readings[j],false,keys) : o->readings[j].text);
         }
     }
@@ -2204,7 +2204,7 @@ static bool candidates(zc_session *s, size_t at, size_t len) {
     if (len!=1) return true;
     char keys[12];
     cell *c=s->cells+at;
-    const char *raw=s->opt.layout>=ZC_PINYIN ? zc_py_display(c->reading,c->untoned,keys) : c->reading.text;
+    const char *raw=zc_pinyin_family(s->opt.layout) ? zc_py_display(c->reading,c->untoned,keys) : c->reading.text;
     return zc_offer(s,text(raw),at,1,true);
 }
 
@@ -2924,7 +2924,7 @@ static bool finish_reading(zc_session *s, cell c) {
 static void complete_symbol(zc_session *s, cell c) {
     if (strstr(c.reading.text,"˙")) zc_reachable_reading(mixed_before(s),&c.reading);
     if (!c.untoned && s->opt.error_hint && !s->opt.mixed_input && !s->opt.toneless &&
-        s->opt.layout<ZC_PINYIN && strlen(c.reading.text)>=6 &&
+        !zc_pinyin_family(s->opt.layout) && strlen(c.reading.text)>=6 &&
         strcmp(s->retry_symbol.text,c.reading.text) && trial_run(s,&c,true)==ZC_NO_PATH &&
         try_join_prefix(s,before_syllable(s),c)==ZC_NO_PATH && trial_run(s,NULL,true)!=ZC_NO_PATH) {
         zc_syllable y=c.reading;
@@ -3582,7 +3582,7 @@ static bool key(zc_session *s, const char *k, zc_snapshot *out) {
     uint32_t tone = s->tone;
     s->tone_done = s->dropped = false;
     s->tone = s->refused = 0;
-    if (s->opt.layout>=ZC_PINYIN) {
+    if (zc_pinyin_family(s->opt.layout)) {
         bool used;
         if (!pinyin_key(s,k,out,&used)) return false;
         if (used) return true;
