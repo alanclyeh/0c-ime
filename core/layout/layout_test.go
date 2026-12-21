@@ -125,3 +125,27 @@ func TestByName(t *testing.T) {
 		t.Error("不認得的排列應回傳 false")
 	}
 }
+
+// 倉頡沒有注音鍵，標點同漢語拼音。
+func TestCangjieHasNoPhoneticKeys(t *testing.T) {
+	l, ok := ByName("cangjie")
+	if !ok || l != Cangjie || l.Name() != "cangjie" || PinyinFamily(l) {
+		t.Fatalf("ByName(cangjie) = %v, %v", l, ok)
+	}
+	for k := rune('!'); k <= '~'; k++ {
+		if _, phonetic := l.Symbol(k); phonetic {
+			t.Errorf("%q 不該是注音鍵", k)
+		}
+		got, ok := l.Punct(k)
+		want, wantOK := Pinyin.Punct(k)
+		if got != want || ok != wantOK {
+			t.Errorf("標點 %q = %q，漢語拼音是 %q", k, got, want)
+		}
+		if CangjieKey(l, k) != (k >= 'a' && k <= 'z') || CangjieKey(Pinyin, k) {
+			t.Errorf("CangjieKey(%q)", k)
+		}
+	}
+	if got := l.Keys("ㄋㄧˇ"); got != "" {
+		t.Errorf("Keys = %q", got)
+	}
+}

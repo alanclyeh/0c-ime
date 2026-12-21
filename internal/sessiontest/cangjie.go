@@ -1,0 +1,200 @@
+package sessiontest
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/0c-biggo/0c-ime/core/proto"
+)
+
+// CangjieOptions 是倉頡案例會改的設定，其餘用預設值。
+type CangjieOptions struct {
+	SelectionKeys  string
+	Columns        int
+	PageSize9      bool
+	Simplified     bool
+	ShiftHalfwidth bool // Shift＋符號打半形
+	AllHalfwidth   bool // 所有符號鍵打半形
+}
+
+// cangjieStep 依序送出 keys（空白分開），再比對畫面。keys 是一般字元、按鍵名稱（Space 是空白鍵）或 @ 開頭的請求
+// （@select:1）。want 是 cangjieView 的寫法，例如「竹手戈 [1我] 2牫」。
+type cangjieStep struct{ keys, want string }
+
+type cangjieCase struct {
+	name  string
+	opt   CangjieOptions
+	steps []cangjieStep
+}
+
+// cangjieView 把一段按鍵的結果寫成一行：送出的文字加 ⏎、組字區、這一頁的候選（反白的加中括號）、頁碼（超過一頁時）、
+// 響鈴 ♪、提示，以及最後一鍵交還應用程式時的 ↩。
+func cangjieView(commit string, s proto.Snapshot) string {
+	var out []string
+	if commit != "" {
+		out = append(out, commit+"⏎")
+	}
+	if text := s.Text(); text != "" {
+		out = append(out, text)
+	}
+	if c := s.Candidates; c != nil {
+		for i, it := range c.Items {
+			item := it.Key + it.Text
+			if i == c.Highlight {
+				item = "[" + item + "]"
+			}
+			out = append(out, item)
+		}
+		if c.Pages > 1 {
+			out = append(out, fmt.Sprintf("%d/%d", c.Page+1, c.Pages))
+		}
+	}
+	if s.Bell {
+		out = append(out, "♪")
+	}
+	out = append(out, s.Notices...)
+	if !s.Handled {
+		out = append(out, "↩")
+	}
+	return strings.Join(out, " ")
+}
+
+func cangjieRequest(key string) proto.Request {
+	op, arg, _ := strings.Cut(key, ":")
+	n, _ := strconv.Atoi(arg)
+	switch op {
+	case "Space":
+		return proto.Request{Type: proto.Key, Key: " "}
+	case "@select":
+		return proto.Request{Type: proto.Select, Index: n}
+	case "@page":
+		return proto.Request{Type: proto.Page, Index: n}
+	case "@toggle":
+		return proto.Request{Type: proto.Toggle}
+	case "@commit":
+		return proto.Request{Type: proto.Commit}
+	case "@cancel":
+		return proto.Request{Type: proto.Cancel}
+	case "@close":
+		return proto.Request{Type: proto.Close}
+	case "@candidates":
+		return proto.Request{Type: proto.Candidates}
+	case "@backspace":
+		return proto.Request{Type: proto.Backspace}
+	case "@capslock":
+		return proto.Request{Type: proto.CapsLock, On: arg == "on"}
+	}
+	return proto.Request{Type: proto.Key, Key: key}
+}
+
+// RunCangjie 用同一份案例檢查倉頡鍵盤。Go 引擎（core/session）與 C 引擎（internal/nativecheck）都跑這一份，
+// 兩邊的行為因此保持一致。open 建立一個倉頡排列的新輸入框，回傳它處理請求的函式。
+func RunCangjie(t *testing.T, open func(*testing.T, CangjieOptions) func(proto.Request) proto.Snapshot) {
+	for _, c := range cangjieCases {
+		t.Run(c.name, func(t *testing.T) {
+			handle := open(t, c.opt)
+			for _, step := range c.steps {
+				var commit string
+				var snap proto.Snapshot
+				for key := range strings.FieldsSeq(step.keys) {
+					snap = handle(cangjieRequest(key))
+					commit += snap.Commit
+					checkCangjiePreedit(t, key, snap)
+				}
+				if got := cangjieView(commit, snap); got != step.want {
+					t.Fatalf("%s：\n得到 %s\n應為 %s", step.keys, got, step.want)
+				}
+			}
+		})
+	}
+}
+
+// checkCangjiePreedit：倉頡的組字區只會有打到一半的碼，要標成未完成（失焦時不送出），游標在最後。
+func checkCangjiePreedit(t *testing.T, key string, s proto.Snapshot) {
+	t.Helper()
+	if n := len([]rune(s.Text())); s.Cursor.Rune != n || s.Cursor.UTF16 != n {
+		t.Fatalf("%s：%q 的游標在 %+v", key, s.Text(), s.Cursor)
+	}
+	if s.Mode == proto.ModeEnglish {
+		return
+	}
+	for _, seg := range s.Preedit {
+		if len(s.Preedit) != 1 || seg.Style != proto.StylePending || !seg.Unfinished {
+			t.Fatalf("%s：組字區 %+v", key, s.Preedit)
+		}
+	}
+}
+
+var cangjieCases = []cangjieCase{
+	{name: "常用字", steps: []cangjieStep{
+		{"o n f", "人弓火 [1你]"}, {"Space", "你⏎"},
+		{"h q i Space", "我⏎"}, {"h a p i Space", "的⏎"}, {"w i r m Space", "國⏎"},
+	}},
+	{name: "選字", steps: []cangjieStep{
+		{"h q i", "竹手戈 [1我] 2牫"},
+		{"2", "牫⏎"},
+		{"h q i Down", "竹手戈 1我 [2牫]"}, {"Space", "牫⏎"},
+		{"h q i Down Down", "竹手戈 [1我] 2牫"}, // 到底時繞回第一個，同符號選單
+		{"@select:1", "牫⏎"},
+		{"h q i @select:9", "竹手戈 [1我] 2牫 沒有這個候選"},
+		{"5", "竹手戈 [1我] 2牫"}, {"KP2", "牫⏎"},
+	}},
+	{name: "翻頁", steps: []cangjieStep{
+		{"z c", "重金 [1ぁ] 2あ 3ぃ 4い 5ぅ 6う 7ぇ 8え 9ぉ 0お 1/9"},
+		{"PageDown Down", "重金 1か [2が] 3き 4ぎ 5く 6ぐ 7け 8げ 9こ 0ご 2/9"},
+		{"Right Right", "重金 [1た] 2だ 3ち 4ぢ 5っ 6つ 7づ 8て 9で 0と 4/9"}, {"Left", "重金 [1さ] 2ざ 3し 4じ 5す 6ず 7せ 8ぜ 9そ 0ぞ 3/9"}, {"End", "重金 1ゑ 2を [3ん] 9/9"}, {"PageDown", "重金 [1ぁ] 2あ 3ぃ 4い 5ぅ 6う 7ぇ 8え 9ぉ 0お 1/9"}, {"PageUp", "重金 [1ゑ] 2を 3ん 9/9"}, {"Home", "重金 [1ぁ] 2あ 3ぃ 4い 5ぅ 6う 7ぇ 8え 9ぉ 0お 1/9"},
+		{"@page:2", "重金 [1さ] 2ざ 3し 4じ 5す 6ず 7せ 8ぜ 9そ 0ぞ 3/9"}, {"@page:99", "重金 [1さ] 2ざ 3し 4じ 5す 6ず 7せ 8ぜ 9そ 0ぞ 3/9"}, {"3", "し⏎"},
+	}},
+	{name: "編輯", steps: []cangjieStep{
+		{"o n f Backspace", "人弓 [1乞] 2亿 3亇 4㐈"}, {"@backspace", "人 [1人]"}, {"ShiftBackspace", ""},
+		{"Backspace", "↩"},
+		{"o n f Escape", ""}, {"Escape", "↩"},
+		{"o n f Enter", "onf⏎"}, {"Enter", "↩"},
+		{"o n f Delete", "人弓火 [1你]"},
+	}},
+	{name: "打不出字的碼", steps: []cangjieStep{
+		{"o n f z", "人弓火 [1你] ♪"}, {"Space", "你⏎"},
+		{"m m m m m m", "一一一一 [1㠭] 2亖 ♪"}, {"Escape", ""},
+		{"x", "難"}, {"Space", "難 ♪"}, {",", "難 ♪"}, {"Down", "難 ♪"},
+	}},
+	{name: "標點", steps: []cangjieStep{
+		{",", "，⏎"}, {".", "。⏎"}, {";", "；⏎"}, {"<", "，⏎"}, {"?", "？⏎"}, {"[", "「⏎"}, {"'", "、⏎"},
+		{"o n f ,", "你，⏎"}, {"h q i Down .", "牫。⏎"},
+	}},
+	{name: "交還應用程式的按鍵", steps: []cangjieStep{
+		{"1", "↩"}, {"/", "↩"}, {"@", "↩"}, {"-", "↩"}, {"Space", "↩"}, {"Tab", "↩"}, {"Left", "↩"}, {"A", "↩"}, {"KP1", "↩"},
+		{"o Tab", "人 [1人]"}, {"A", "人 [1人]"}, {"/", "人 [1人]"},
+	}},
+	{name: "符號與 Emoji 選單", steps: []cangjieStep{
+		{"`", "[1，] 2、 3。 4？ 5！ 6： 7； 8…… 9—— 0～ 1/7"}, {"4", "？⏎"},
+		{"` a", "[1？]"}, {"Escape", ""}, // 選單開著時字母不是倉頡碼
+		{"= =", "=⏎"}, {"= 2", "😀⏎"},
+		{"o n f =", "人弓火 [1你]"},
+	}},
+	{name: "切換與失焦", steps: []cangjieStep{
+		{"o n @toggle", ""}, {"a", "↩"}, {"@toggle", ""},
+		{"o n f @commit", ""}, {"o n f @cancel", ""},
+		{"o n f @capslock:on", ""}, {"@capslock:off", ""},
+		{"o n f @candidates", "人弓火 [1你]"}, {"@close", "人弓火"}, {"Space", "你⏎"},
+	}},
+	{name: "每頁九個", opt: CangjieOptions{PageSize9: true}, steps: []cangjieStep{
+		{"z c 0", "重金 [1ぁ] 2あ 3ぃ 4い 5ぅ 6う 7ぇ 8え 9ぉ 1/10"}, {"PageDown 9", "げ⏎"},
+	}},
+	{name: "選字鍵是字母", opt: CangjieOptions{SelectionKeys: "asdfghjkl;"}, steps: []cangjieStep{
+		{"a", "日 [1日] 2曰"}, {"a", "日日 [1昌] 2昍"}, {"2", "昍⏎"}, {"a ;", "日；⏎"},
+	}},
+	{name: "多排候選", opt: CangjieOptions{Columns: 5}, steps: []cangjieStep{
+		{"z c Right Down", "重金 1ぁ 2あ 3ぃ 4い 5ぅ 6う [7ぇ] 8え 9ぉ 0お 1/9"}, {"Left Up", "重金 [1ぁ] 2あ 3ぃ 4い 5ぅ 6う 7ぇ 8え 9ぉ 0お 1/9"},
+	}},
+	{name: "輸出簡體字", opt: CangjieOptions{Simplified: true}, steps: []cangjieStep{
+		{"w i r m", "田戈口一 [1國] 2㽣"}, {"Space", "国⏎"},
+	}},
+	{name: "Shift＋符號打半形", opt: CangjieOptions{ShiftHalfwidth: true}, steps: []cangjieStep{
+		{",", "，⏎"}, {"<", "↩"}, {"?", "↩"}, {"o n f <", "你<⏎"}, {"o n f ,", "你，⏎"},
+	}},
+	{name: "所有符號鍵打半形", opt: CangjieOptions{ShiftHalfwidth: true, AllHalfwidth: true}, steps: []cangjieStep{
+		{",", "↩"}, {"o n f ,", "你,⏎"}, {"o n f [", "你[⏎"},
+	}},
+}

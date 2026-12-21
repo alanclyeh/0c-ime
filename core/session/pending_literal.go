@@ -338,6 +338,7 @@ type pendingStash struct {
 // 中英混打的暫存按鍵只有畫面顯示成注音時才清，顯示成英數的照舊留成字面文字。
 func (s *Session) clearPendingZhuyin() *pendingStash {
 	var stash pendingStash
+	s.cjCode = "" // 倉頡碼不暫存，切回來重打
 	if s.mixed.raw != "" {
 		if _, phonetic := s.mixedPending(s.mixedText()); phonetic {
 			stash.mixed = s.mixed
