@@ -141,7 +141,7 @@ func TestCangjieHasNoPhoneticKeys(t *testing.T) {
 		if got != want || ok != wantOK {
 			t.Errorf("標點 %q = %q，漢語拼音是 %q", k, got, want)
 		}
-		if CangjieKey(l, k) != (k >= 'a' && k <= 'z') || CangjieKey(Pinyin, k) {
+		if CangjieKey(l, k) != (k >= 'a' && k <= 'z' || k == '*') || CangjieKey(Pinyin, k) {
 			t.Errorf("CangjieKey(%q)", k)
 		}
 	}
