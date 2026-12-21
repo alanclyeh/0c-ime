@@ -78,3 +78,80 @@ func TestRadicals(t *testing.T) {
 		t.Errorf("Radicals(hqi) = %q", got)
 	}
 }
+
+func TestMatch(t *testing.T) {
+	for _, pattern := range []string{"h*i", "*qi", "hq*", "h*q*i", "hqi*", "*hqi"} {
+		chars, codes := Match(pattern)
+		i := slices.Index(chars, "我")
+		if i < 0 || codes[i] != "hqi" {
+			t.Errorf("Match(%q) 應找到 hqi 的「我」", pattern)
+		}
+		for i := range chars {
+			if !slices.Contains(Lookup(codes[i]), chars[i]) || !matches(pattern, codes[i]) {
+				t.Fatalf("Match(%q)：%s 的碼 %s 不符", pattern, chars[i], codes[i])
+			}
+			if slices.Contains(chars[:i], chars[i]) {
+				t.Fatalf("Match(%q)：%s 重複", pattern, chars[i])
+			}
+		}
+	}
+	for _, pattern := range []string{"*", "", "xxx*z"} {
+		if chars, _ := Match(pattern); chars != nil {
+			t.Errorf("Match(%q) 有 %d 個字", pattern, len(chars))
+		}
+	}
+}
+
+// 氐有 hpm 與 hvpi 兩個碼，列出的是符合的那一個，兩個都符合時列短的。
+func TestMatchGivesTheMatchingCode(t *testing.T) {
+	for pattern, want := range map[string]string{"hp*": "hpm", "hv*": "hvpi", "h*": "hpm"} {
+		chars, codes := Match(pattern)
+		if i := slices.Index(chars, "氐"); i < 0 || codes[i] != want {
+			t.Errorf("Match(%q)：氐應為 %s", pattern, want)
+		}
+	}
+}
+
+// 碼短的在前，擴充 A 在最後。
+func TestMatchOrder(t *testing.T) {
+	chars, codes := Match("h*i")
+	rare := false
+	for i := range chars {
+		r := []rune(chars[i])[0]
+		ext := r >= 0x3400 && r <= 0x4DBF
+		if rare && !ext {
+			t.Fatalf("擴充 A 之後還有 %s", chars[i])
+		}
+		if i > 0 && rare == ext && len(codes[i]) < len(codes[i-1]) {
+			t.Fatalf("%s 的碼 %s 比前一個短", chars[i], codes[i])
+		}
+		rare = ext
+	}
+	if !rare {
+		t.Fatal("這個例子應含擴充 A")
+	}
+}
+
+func TestViableWithWildcard(t *testing.T) {
+	for code, want := range map[string]bool{
+		"*": true, "h*": true, "*q": true, "h*i": true, "hq*i": true, "abac*": true,
+		"**": false, "h**": false, "h*i**": false, "*zzzz": false, "hqi*aa": false,
+	} {
+		if got := Viable(code); got != want {
+			t.Errorf("Viable(%q) = %v", code, got)
+		}
+	}
+	if got := Radicals("h*i"); got != "竹＊戈" {
+		t.Errorf("Radicals(h*i) = %q", got)
+	}
+}
+
+func BenchmarkMatch(b *testing.B) {
+	for _, pattern := range []string{"h*i", "*i"} {
+		b.Run(pattern, func(b *testing.B) {
+			for b.Loop() {
+				Match(pattern)
+			}
+		})
+	}
+}
