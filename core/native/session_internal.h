@@ -9,6 +9,7 @@
 #include "fuzzy.h"
 #include "nine.h"
 #include "spatial.h"
+#include "cangjie.h"
 
 // 許氏按鍵能改變先前的聲母。暫存到字面文字時把組音器連同退格歷史移交給輸入框。
 typedef struct hsu_history {
@@ -107,6 +108,7 @@ struct zc_session {
     size_t english_left_cap;
     char *py, *py_preview, sp_keys[2];
     size_t py_n, py_cap, py_preview_cap, sp_at;
+    char cj[ZC_CANGJIE_CODE+1]; // 倉頡打到一半的碼，它的字放在 menu
     char latin[65], accepted[65], suffix[120];
     // 聲調選填不開混打，只需保留可能構成自訂英文詞的最近 32 鍵。
     char run_keys[ZC_CUSTOM_LENGTH+1];

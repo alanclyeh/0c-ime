@@ -88,7 +88,7 @@ static bool fuzzy_eval(console *c, field *eval, zc_options *options) {
 }
 
 static bool input_options(console *c, field *obj, zc_options *out) {
-    static const char *const layouts[]={"standard","eten","hsu","pinyin","xiaohe"};
+    static const char *const layouts[]={"standard","eten","hsu","pinyin","xiaohe","cangjie"};
     const char *keyboard=zc_ipc_string(obj,"Layout");
     if (!keyboard) return false;
     size_t i=0;

@@ -7,7 +7,7 @@ static void add(zc_session *s, zc_snapshot *out, size_t bytes, const char *style
 }
 
 static void pending(zc_session *s, zc_snapshot *out) {
-    bool unfinished=s->py_n || (*out->pending.text && !s->symbol_prefix);
+    bool unfinished=s->py_n || *s->cj || (*out->pending.text && !s->symbol_prefix);
     size_t hint=out->reading_hint.length; // 數字讀音提示只涵蓋 ASCII
     add(s,out,s->pending_bytes-hint,"pending",unfinished);
     add(s,out,hint,"reading",unfinished);
