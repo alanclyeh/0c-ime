@@ -596,11 +596,23 @@ capsChanged(true)
 capsChanged(false)
 let cangjieAfterCaps = typeHQI()
 let cangjieHints = CandidatePanel.hints
+// 萬用字元：* 是 Shift＋8；h*i 列出「我」，按它的選字鍵送出後提示完整的碼。
+client.inserted = []
+_ = cangjieKey("h", code: 4)
+_ = cangjieKey("*", code: 28, shift: true)
+_ = cangjieKey("i", code: 34)
+let wildcardMarked = client.marked
+let wildcardKey = CandidatePanel.items.first { $0.text == "我" }?.key ?? ""
+CandidatePanel.notices = []
+if !wildcardKey.isEmpty { _ = cangjieKey(wildcardKey, code: 28) }
+let wildcardNotices = CandidatePanel.notices
+let wildcardOK = wildcardMarked == "竹＊戈" && client.inserted == ["我"] && client.marked.isEmpty && wildcardNotices == ["我：竹手戈 hqi"]
 controller.inputControllerWillClose()
 let cangjieOK = cangjieTyped == cangjieWant && cangjieEnglish && cangjieAfterShift == cangjieWant && cangjieAfterCaps == cangjieWant &&
-    cangjieHints == ["英", "中", "英", "中"]
+    cangjieHints == ["英", "中", "英", "中"] && wildcardOK
 let cangjieResult: [String: Any] = ["typed": cangjieTyped, "english": cangjieEnglish, "after_shift": cangjieAfterShift,
-                                    "after_caps": cangjieAfterCaps, "hints": cangjieHints]
+                                    "after_caps": cangjieAfterCaps, "hints": cangjieHints,
+                                    "wildcard": [wildcardMarked, wildcardKey, client.inserted.joined()], "wildcard_notices": wildcardNotices]
 
 let passed = capsOK && compositionOK && coldOK && englishHintOK && chineseHintOK && coldHintOK && nativeOK && floatingOK && officeOK &&
     simplifiedSwitchOK && digitBeforeOK && cangjieOK
