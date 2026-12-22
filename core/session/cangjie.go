@@ -15,7 +15,8 @@ import (
 //   - 空白送出反白的字；數字選字。選字鍵設成字母時字母仍是倉頡碼，改用數字。
 //   - 標點先送出反白的字，再照一般規則打標點。碼還沒有字時不收，免得打好的碼不見。
 //   - * 是萬用字元，代表零到多個字根。只有 * 時不列候選；選了字就提示它的碼（「我：竹手戈 hqi」），
-//     下次可以直接打。要打 * 本身時按 Enter，或用數字鍵盤的 *。
+//     下次可以直接打。只有 * 時接著打數字或標點，* 就是字面的星號，先放進組字再照一般規則處理那一鍵（5*3）；
+//     只要一個 * 時按空白或 Enter，或用數字鍵盤的 *。
 //   - Backspace 刪一碼、Esc 清掉碼、Enter 照字面送出字母（同漢語拼音）。
 //   - 倉頡沒有整句組字：每個請求結束時，選好的字、標點與符號都直接送出（cangjieDone）。
 
@@ -56,6 +57,7 @@ func (s *Session) cangjieKey(k string) bool {
 	if s.cand == nil {
 		s.setCangjie(s.cjCode) // 宿主關過候選窗（proto.Close）時重開
 	}
+	_, keypad := proto.KeypadChar(k)
 	switch {
 	case letter:
 		if code := s.cjCode + k; cangjie.Viable(code) {
@@ -72,6 +74,10 @@ func (s *Session) cangjieKey(k string) bool {
 		s.setCangjie("")
 		s.insertLiteral(code)
 	case k == proto.KeyDelete, k == proto.KeyShiftDelete: // 碼的後面沒有東西可刪
+	case s.cjCode == cangjie.Wildcard && (len(k) == 1 || keypad):
+		s.setCangjie("")
+		s.insertLiteral(cangjie.Wildcard)
+		return k == " "
 	case s.cand == nil:
 		s.bell = s.ZhuyinErrorHint
 	case k == " ":

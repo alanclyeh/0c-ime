@@ -122,6 +122,9 @@ func checkCangjiePreedit(t *testing.T, key string, s proto.Snapshot) {
 	if s.Mode == proto.ModeEnglish {
 		return
 	}
+	if s.Text() == "*" && s.Candidates != nil {
+		return // 字面的星號，等著符號選單選好一起送出
+	}
 	for _, seg := range s.Preedit {
 		if len(s.Preedit) != 1 || seg.Style != proto.StylePending || !seg.Unfinished {
 			t.Fatalf("%s：組字區 %+v", key, s.Preedit)
@@ -170,8 +173,14 @@ var cangjieCases = []cangjieCase{
 		{"h q i Space", "我⏎"}, // 直接打碼不提示
 	}},
 	{name: "只有萬用字元", steps: []cangjieStep{
-		{"*", "＊"}, {"*", "＊ ♪"}, {"Space", "＊ ♪"}, {"q i", "＊手戈 [1找] 2払 3扩 4我 5牫 6螣 7鋨 8涐 9俄 0哦 1/4"}, {"Escape", ""},
+		{"*", "＊"}, {"*", "＊ ♪"}, {"q i", "＊手戈 [1找] 2払 3扩 4我 5牫 6螣 7鋨 8涐 9俄 0哦 1/4"}, {"Escape", ""},
 		{"* Backspace", ""}, {"* Enter", "*⏎"}, {"h * i Enter", "h*i⏎"}, {"KP*", "↩"},
+	}},
+	{name: "字面的星號", steps: []cangjieStep{
+		{"* 3", "*3⏎"}, {"* 1 0", "*1⏎ ↩"}, {"* Space", "*⏎"}, {"* ,", "*，⏎"}, {"* (", "*（⏎"}, {"* /", "*/⏎"}, {"* A", "*A⏎"},
+		{"* KP3", "*3⏎"}, {"* KP*", "**⏎"}, {"* 1 h q i Space", "*1我⏎"},
+		{"* = Escape", "*⏎"}, {"* ` Escape", "*⏎"}, // 符號選單照開，關掉後留下 *
+		{"* Down", "＊ ♪"}, {"Escape", ""},
 	}},
 	{name: "萬用字元打不出字", steps: []cangjieStep{
 		{"h q i * z", "竹手戈＊ [1我] 2牫 3犙 4牻 5犥 6犏 7㸻 8㹑 ♪"}, // 碼最多五鍵，之後不會再有字
