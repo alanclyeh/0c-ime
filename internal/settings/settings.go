@@ -945,10 +945,10 @@ func cangjieUnused(key string) bool {
 	switch key {
 	case "mixed-input", "toneless", "space-selects", // 字母都是倉頡碼，空白一律選字
 		"punctuation", "document-context", "chinese-completion", "right-accepts-rewrite", // 整句選字
-		"candidate-cursor", "advance-after-select": // 組字裡移動游標改字
+		"candidate-cursor", "advance-after-select", "esc-clear": // 組字：字選好就送出，沒有整段組字
 		return true
 	}
-	return false
+	return strings.HasPrefix(key, "fuzzy-") // 近音的字
 }
 
 // zhuyinHintMixedReason：中英混打開著時「打錯注音時提示」不作用（#300）。

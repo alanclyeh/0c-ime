@@ -880,6 +880,22 @@ class SearchTests:
         self.assertEqual(self.page.locator("#page-candidates .row.search-hit .label").text_content(), "模糊音")
         self.assertEqual(self.errors, [])
 
+    def test_fuzzy_is_off_with_the_reason_when_the_layout_does_not_use_it(self):
+        # 倉頡三代：四組都停用，值仍是開。開關畫成關閉、不能按，只寫原因；搜尋結果相同。
+        cangjie = json.loads(json.dumps(self.settings))
+        for item in cangjie["items"]:
+            if item["key"].startswith("fuzzy-"):
+                item.update(disabled=True, disabled_reason="倉頡時關閉", disabled_by="keyboard-layout", pending=True)
+        self.open("candidates", settings=cangjie)
+        switch = self.page.locator('[data-focus="fuzzy"]')
+        self.assertEqual((switch.get_attribute("aria-checked"), switch.is_disabled()), ("false", True))
+        self.assertEqual(self.page.locator("#label-fuzzy .badge").all_text_contents(), ["倉頡時關閉"])
+        self.search("捲舌")
+        row = self.results()[0]
+        self.assertEqual((row["id"], row["value"]), ("fuzzy", "關閉"))
+        self.assertIn("倉頡時關閉", row["reason"])
+        self.assertEqual(self.errors, [])
+
     def test_old_updater_without_keywords_still_searches_names_and_descriptions(self):
         old = json.loads(json.dumps(self.settings))
         for item in old["items"]:
