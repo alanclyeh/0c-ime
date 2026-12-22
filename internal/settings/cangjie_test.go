@@ -3,6 +3,8 @@ package settings
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/0c-biggo/0c-ime/core/fuzzy"
 )
 
 // 倉頡三代：不作用的設定反灰、指出原因，值保留；換回標準排列就照舊。
@@ -12,13 +14,19 @@ func TestCangjieDisablesWhatItDoesNotUse(t *testing.T) {
 	if err := s.Set("keyboard-layout", LayoutCangjie); err != nil {
 		t.Fatal(err)
 	}
+	// 清單另外寫一份，不跟 cangjieUnused 比：漏列或多列都要看得出來。
+	unused := map[string]bool{"mixed-input": true, "toneless": true, "space-selects": true, "punctuation": true, "document-context": true,
+		"chinese-completion": true, "right-accepts-rewrite": true, "candidate-cursor": true, "advance-after-select": true, "esc-clear": true}
+	for _, p := range fuzzy.Pairs() {
+		unused["fuzzy-"+p.ID()] = true
+	}
 	values := map[string]string{}
 	for _, it := range s.Items() {
 		values[it.Key] = it.Value
-		if want := cangjieUnused(it.Key); want != it.Disabled && it.Key != "start-mode" && it.Key != "shift-tap-ms" {
+		if want := unused[it.Key]; want != it.Disabled && it.Key != "start-mode" && it.Key != "shift-tap-ms" {
 			t.Errorf("%s：disabled=%v，應為 %v（%s）", it.Key, it.Disabled, want, it.DisabledReason)
 		}
-		if cangjieUnused(it.Key) && (it.DisabledReason != cangjieReason || it.DisabledBy != "keyboard-layout") {
+		if unused[it.Key] && (it.DisabledReason != cangjieReason || it.DisabledBy != "keyboard-layout") {
 			t.Errorf("%s 的停用原因：%+v", it.Key, it)
 		}
 	}
