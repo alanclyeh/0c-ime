@@ -1580,8 +1580,9 @@ func (s *Settings) set(key, value string) error {
 	case "keyboard-layout":
 		next := *s
 		next.KeyboardLayout = value
-		if available, reason := next.profileAvailability(s.ActiveProfile()); !available {
-			return profileError(reason)
+		if available, _ := next.profileAvailability(s.ActiveProfile()); !available {
+			// 要換的是排列，不是風格：說怎麼換得成，不要叫人選回標準排列。
+			return profileError("目前的輸入習慣「" + s.ActiveProfile().Name + "」只支援標準注音排列；請先在「輸入習慣」選用「靈犀注音」，再改鍵盤排列")
 		}
 		s.KeyboardLayout = value
 		s.forget("keyboard_layout")

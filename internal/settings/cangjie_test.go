@@ -2,6 +2,7 @@ package settings
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/0c-biggo/0c-ime/core/fuzzy"
@@ -38,6 +39,27 @@ func TestCangjieDisablesWhatItDoesNotUse(t *testing.T) {
 	}
 	if r := s.disabledReason("toneless"); r != "" {
 		t.Fatalf("換回標準排列後不打聲調照舊：%q", r)
+	}
+}
+
+// 只支援標準排列的輸入習慣開著時不能改成倉頡：說明要去換輸入習慣；照著做就選得成。
+func TestCangjieRefusedByInputStyleSaysWhatToDo(t *testing.T) {
+	s := Default()
+	if err := s.ProfileAction("select", "microsoft", ""); err != nil {
+		t.Fatal(err)
+	}
+	err := s.Set("keyboard-layout", LayoutCangjie)
+	if err == nil || !strings.Contains(err.Error(), "請先在「輸入習慣」選用「靈犀注音」") || s.KeyboardLayout != LayoutStandard {
+		t.Fatalf("%v（排列 %s）", err, s.KeyboardLayout)
+	}
+	if err := s.ProfileAction("select", "0c", ""); err != nil {
+		t.Fatal(err)
+	}
+	if name := s.ActiveProfile().Name; name != "靈犀注音" {
+		t.Fatalf("說明裡的名稱和畫面不同：%s", name)
+	}
+	if err := s.Set("keyboard-layout", LayoutCangjie); err != nil {
+		t.Fatal(err)
 	}
 }
 
