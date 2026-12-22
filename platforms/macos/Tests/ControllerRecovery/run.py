@@ -61,6 +61,15 @@ with tempfile.TemporaryDirectory(prefix="caps-", dir="/private/tmp") as temporar
     native_target = str(native / "engine.sock")
     native_server = subprocess.Popen([sys.argv[1], "-socket", native_target, "-data", sys.argv[2], "-user", str(native / "user.json")],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # 倉頡三代：設定檔選了排列，按鍵從控制器一路送到引擎。
+    cangjie = root / "cangjie"
+    cangjie.mkdir()
+    (cangjie / "settings.json").write_text(json.dumps({"schema": 1, "keyboard_layout": "cangjie",
+        "mode_memory": "native", "start_mode": "zhuyin", "toggle_key": "right"}))
+    cangjie_target = str(cangjie / "engine.sock")
+    cangjie_server = subprocess.Popen([sys.argv[1], "-socket", cangjie_target, "-data", sys.argv[2], "-user", str(cangjie / "user.json")],
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    engines = ((server, target), (native_server, native_target), (cangjie_server, cangjie_target))
     test = None
     workers = []
     faults = []
@@ -97,8 +106,8 @@ with tempfile.TemporaryDirectory(prefix="caps-", dir="/private/tmp") as temporar
             errors.append(type(error).__name__)
     try:
         deadline = time.monotonic() + 10
-        while not pathlib.Path(target).exists() or not pathlib.Path(native_target).exists():
-            if server.poll() is not None or native_server.poll() is not None or time.monotonic() > deadline:
+        while not all(pathlib.Path(path).exists() for _, path in engines):
+            if any(engine.poll() is not None for engine, _ in engines) or time.monotonic() > deadline:
                 raise RuntimeError("isolated engine failed to start")
             time.sleep(0.02)
         with socket.socket(socket.AF_UNIX) as listener, socket.socket(socket.AF_UNIX) as cold_listener, selectors.DefaultSelector() as ready:
@@ -106,7 +115,7 @@ with tempfile.TemporaryDirectory(prefix="caps-", dir="/private/tmp") as temporar
             listener.listen()
             ready.register(listener, selectors.EVENT_READ)
             cold_started = False
-            test = subprocess.Popen([sys.argv[3], proxy, str(fault), cold_proxy, str(start_cold), native_target, str(digit_log)])
+            test = subprocess.Popen([sys.argv[3], proxy, str(fault), cold_proxy, str(start_cold), native_target, str(digit_log), cangjie_target])
             deadline = time.monotonic() + 40
             while test.poll() is None:
                 if time.monotonic() > deadline:
@@ -129,9 +138,9 @@ with tempfile.TemporaryDirectory(prefix="caps-", dir="/private/tmp") as temporar
     finally:
         original_error = sys.exc_info()[1]
         cleanup_error = None
-        # Try both children even if one cleanup fails; retain the original test
+        # Try every child even if one cleanup fails; retain the original test
         # exception instead of replacing it with an unrelated cleanup failure.
-        for process, graceful in ((test, False), (server, True), (native_server, True)):
+        for process, graceful in ((test, False), *((engine, True) for engine, _ in engines)):
             try:
                 stop_process(process, graceful)
             except Exception as error:
