@@ -10,8 +10,17 @@ final class ModelStatusMonitor {
     private var info: [String: String] = [:]
 
     var labels: [String] {
+        (Self.layoutLabel(info["keyboard_layout"]).map { [$0] } ?? []) +
         ["神經選字：" + Self.label(info["selection_state"], runtime: runtime, fallback: "統計引擎"),
          "補標點：" + Self.label(info["punctuation_state"], runtime: runtime, fallback: "原文提交")]
+    }
+
+    /// 引擎實際使用的鍵盤排列。選單列與輸入來源都只寫「靈犀注音」，設定選了倉頡而引擎不認得（還是舊版）時會退回標準排列，
+    /// 從這一行才看得出來。引擎沒在執行或沒有回報時不顯示。
+    static func layoutLabel(_ layout: String?) -> String? {
+        guard let layout, !layout.isEmpty else { return nil }
+        let names = ["standard": "標準", "eten": "倚天 41 鍵", "hsu": "許氏", "pinyin": "漢語拼音", "xiaohe": "小鶴雙拼", "cangjie": "倉頡三代"]
+        return "鍵盤排列：" + (names[layout] ?? layout)
     }
 
     static func label(_ state: String?, runtime: String, fallback: String) -> String {
