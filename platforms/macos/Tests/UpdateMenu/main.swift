@@ -5,7 +5,7 @@ app.setActivationPolicy(.accessory)
 func pump() { RunLoop.current.run(until: Date().addingTimeInterval(0.03)) }
 var calls: [[String]] = []
 var completion: ((Result<Data, Error>) -> Void)?
-let monitor = UpdateMenuMonitor { args, done in calls.append(args); completion = done }
+let monitor = UpdateMenuMonitor(runner: { args, done in calls.append(args); completion = done }, updaterBundled: { true })
 final class Target: NSObject {
     let monitor: UpdateMenuMonitor
     init(_ monitor: UpdateMenuMonitor) { self.monitor = monitor }
@@ -26,11 +26,20 @@ let loading = menu()
 precondition(loading.items.first?.title == "設定…" && loading.items[1].isSeparatorItem && statusLine(loading) == "更新狀態待確認" && calls == [["status", "-json"]], "menu must return while status query is unfinished")
 monitor.refresh()
 precondition(calls.count == 1, "status queries must not overlap")
+// 沒有附 0c-update 的建置：「設定…」寫明原因而且不能按，不能按了沒反應。
+do {
+    let bare = NSMenu()
+    bare.autoenablesItems = false
+    UpdateMenuMonitor(runner: { _, _ in preconditionFailure("nothing may run without 0c-update") }, updaterBundled: { false })
+        .append(to: bare, target: target, action: #selector(Target.invoke(_:)))
+    precondition(bare.items.first?.title == "設定…（這個版本沒有附設定程式）" && bare.items.first?.isEnabled == false,
+                 "a build without 0c-update says why the settings cannot be opened")
+}
 // #148：系統每次組字更新後都會要選單（一個按鍵一次）；選單觸發的查詢要節流，不能每個按鍵都開一次 0c-update。
 do {
     var throttledCalls = 0
     var finish: ((Result<Data, Error>) -> Void)?
-    let throttled = UpdateMenuMonitor { _, done in throttledCalls += 1; finish = done }
+    let throttled = UpdateMenuMonitor(runner: { _, done in throttledCalls += 1; finish = done }, updaterBundled: { true })
     throttled.refreshForMenu(now: 100)
     finish?(.success(Data("{}".utf8))); pump()
     throttled.refreshForMenu(now: 100.5)
