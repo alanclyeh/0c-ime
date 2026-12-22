@@ -86,7 +86,13 @@ final class UpdateMenuMonitor {
     private var operationFailed = false
     private var openingSettings = false
 
-    init(runner: @escaping Runner = UpdateMenuMonitor.runUpdater) { self.runner = runner }
+    /// App 裡有沒有 0c-update。開啟失敗的原因由它說明，它自己不在時（沒帶 UPDATER 的開發建置）沒有人會說，按了像是沒反應。
+    private let updaterBundled: () -> Bool
+
+    init(runner: @escaping Runner = UpdateMenuMonitor.runUpdater, updaterBundled: @escaping () -> Bool = UpdateMenuMonitor.hasUpdater) {
+        self.runner = runner
+        self.updaterBundled = updaterBundled
+    }
 
     func start() {
         refresh()
@@ -132,7 +138,7 @@ final class UpdateMenuMonitor {
             item.state = checked ? .on : .off
             menu.addItem(item)
         }
-        add("設定…", Self.settingsCommand)
+        if updaterBundled() { add("設定…", Self.settingsCommand) } else { add("設定…（這個版本沒有附設定程式）") }
         // 「我的詞彙…」只在 features.vocab 為真時出現（#125）。
         if status?.vocab == true { add("我的詞彙…", Self.vocabCommand) }
         menu.addItem(.separator())
@@ -256,9 +262,12 @@ final class UpdateMenuMonitor {
         return ["snooze", "-target", version, "-target-sha256", sha256]
     }
 
+    private static var updater: URL? { Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("0c-update") }
+    static func hasUpdater() -> Bool { updater.map { FileManager.default.isExecutableFile(atPath: $0.path) } ?? false }
+
     private static func runUpdater(_ args: [String], done: @escaping (Result<Data, Error>) -> Void) {
         DispatchQueue.global(qos: .utility).async {
-            guard let executable = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("0c-update") else {
+            guard let executable = updater else {
                 done(.failure(NSError(domain: "0c.update", code: 1))); return
             }
             let process = Process()
