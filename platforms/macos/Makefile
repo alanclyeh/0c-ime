@@ -208,8 +208,11 @@ test-settings-launcher: $(BUILD)/settings-launcher-test
 	$(BUILD)/settings-launcher-test
 
 # First install only. Updating a running input method needs a logout/relogin.
+# 引擎是獨立的背景程式，登出也不一定結束；舊引擎還在時，新的外殼會連到它。
 install: app
 	test ! -e "$(HOME)/Library/Input Methods/0c.app"
+	@if pgrep -u "$$(id -u)" -f 'Caches/0c/engine[.]sock' >/dev/null; then \
+	  echo "靈犀注音的引擎還在執行，現在安裝會繼續用舊引擎。請先切到其他輸入法，等約 5 分鐘讓它自己結束再安裝；要換掉已安裝的版本請用完整套件的 0c-update install。" >&2; exit 1; fi
 	test ! -e "$(HOME)/Library/Input Methods/Zuin.app"
 	mkdir -p "$(HOME)/Library/Input Methods"
 	ditto "$(APP)" "$(HOME)/Library/Input Methods/0c.app"
