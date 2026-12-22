@@ -3450,6 +3450,12 @@ static bool cangjie_key(zc_session *s, const char *k, zc_snapshot *out, bool *us
         return insert_text(s,code);
     }
     if (!strcmp(k,"Delete") || !strcmp(k,"ShiftDelete")) return true; // 碼的後面沒有東西可刪
+    if (!strcmp(s->cj,"*") && (!k[1] || (!strncmp(k,"KP",2) && k[2] && !k[3]))) { // 接著打數字、標點或空白時是字面的星號
+        *s->cj=0;
+        *used=*k==' ';
+        zc_close_menu(s);
+        return insert_text(s,"*") && refresh(s);
+    }
     if (!s->options) { out->bell=s->opt.error_hint; return true; }
     if (!strcmp(k," ")) return choose(s,s->highlight);
     *used=false;
