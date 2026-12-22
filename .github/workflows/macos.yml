@@ -43,3 +43,5 @@ jobs:
         run: make -C platforms/macos build/0c
       - name: Test the shell with the C engine
         run: make -C platforms/macos test
+      - name: Test the menus and the settings launcher
+        run: make -C platforms/macos test-update-ui test-update-notification test-settings-launcher
