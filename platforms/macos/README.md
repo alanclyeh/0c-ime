@@ -81,7 +81,7 @@ tar -xzf 0c-<版本>-macos-arm64-preview.tar.gz && cd 0c-<版本>-macos-arm64-pr
 ./0c-update settings     # 神經選字、補標點、前文設定；set 切換
 ```
 
-開發時仍可用 `make install DATA_DIR=...` 做首次安裝（已有 `0c.app` 或 `Zuin.app` 時會停止）。
+開發時仍可用 `make install DATA_DIR=...` 做首次安裝（已有 `0c.app` 或 `Zuin.app`、或舊的引擎還在執行時會停止）。換掉已安裝的版本請用 `0c-update install`：它會請舊引擎存檔退出；只移走舊 App 再安裝時，舊引擎登出後仍可能在執行，新的外殼會連到它。
 
 ## 行為與儲存位置
 
