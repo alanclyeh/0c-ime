@@ -1,6 +1,8 @@
 package session
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/0c-biggo/0c-ime/core/cangjie"
@@ -14,7 +16,7 @@ import (
 //     反白、翻頁、滑鼠與多排規則。加上這個字母就不可能有字時不收，並照「打錯注音時提示」響鈴。
 //   - 空白送出反白的字；數字選字。選字鍵設成字母時字母仍是倉頡碼，改用數字。
 //   - 標點先送出反白的字，再照一般規則打標點。碼還沒有字時不收，免得打好的碼不見。
-//   - * 是萬用字元，代表零到多個字根。只有 * 時不列候選；選了字就提示它的碼（「我：竹手戈 hqi」），
+//   - * 是萬用字元，代表零到多個字根，找到的字依單字頻率排列。只有 * 時不列候選；選了字就提示它的碼（「我：竹手戈 hqi」），
 //     下次可以直接打。只有 * 時接著打數字或標點，* 就是字面的星號，先放進組字再照一般規則處理那一鍵（5*3）；
 //     只要一個 * 時按空白或 Enter，或用數字鍵盤的 *。
 //   - Backspace 刪一碼、Esc 清掉碼、Enter 照字面送出字母（同漢語拼音）。
@@ -29,17 +31,35 @@ func (s *Session) setCangjie(code string) {
 	chars := cangjie.Lookup(code)
 	if strings.Contains(code, cangjie.Wildcard) {
 		chars, _ = cangjie.Match(code)
+		chars = s.cangjieSort(chars)
 	}
 	if chars != nil {
 		s.openSymbols(chars, s.cursor, 0, false)
 	}
 }
 
-// endCangjie 在選了第 id 個候選 char 後結束打碼。用萬用字元找到的字提示符合的碼。
-func (s *Session) endCangjie(id int, char string) {
+// cangjieSort 把萬用字元找到的字改依單字頻率排列。頻率相同時照 cangjie.Match 的順序。
+func (s *Session) cangjieSort(chars []string) []string {
+	uni := make(map[string]float64, len(chars))
+	for _, char := range chars {
+		uni[char] = s.model.LM.Uni(char)
+	}
+	chars = slices.Clone(chars)
+	descending(chars, uni)
+	return chars
+}
+
+func descending(chars []string, score map[string]float64) {
+	slices.SortStableFunc(chars, func(a, b string) int { return cmp.Compare(score[b], score[a]) })
+}
+
+// endCangjie 在選了候選 char 後結束打碼。用萬用字元找到的字提示符合的碼。
+func (s *Session) endCangjie(char string) {
 	if strings.Contains(s.cjCode, cangjie.Wildcard) {
-		_, codes := cangjie.Match(s.cjCode)
-		s.notices = append(s.notices, char+"："+cangjie.Radicals(codes[id])+" "+codes[id])
+		chars, codes := cangjie.Match(s.cjCode)
+		if i := slices.Index(chars, char); i >= 0 {
+			s.notices = append(s.notices, char+"："+cangjie.Radicals(codes[i])+" "+codes[i])
+		}
 	}
 	s.cjCode = ""
 }

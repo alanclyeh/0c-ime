@@ -2690,7 +2690,7 @@ static bool pick_key_symbol(zc_session *s, option o) {
     return true;
 }
 
-static bool cangjie_end(zc_session *s, size_t id);
+static bool cangjie_end(zc_session *s, const char *word);
 static bool choose_item(zc_session *s, size_t id) {
     if (id >= s->options) return true;
     option o = s->menu[id];
@@ -2742,7 +2742,7 @@ static bool choose_item(zc_session *s, size_t id) {
         if (!o.length) {
             // 手選原樣注音已確定為字面文字，下一鍵不能再接回組音。倉頡的字也走這裡，選了就結束打碼。
             zc_reset(&s->comp);
-            if (!cangjie_end(s,id) || !insert_text(s,o.word)) return false;
+            if (!cangjie_end(s,o.word) || !insert_text(s,o.word)) return false;
         } else if (!pick_key_symbol(s,o)) {
             if (o.length==1 && *s->cells[o.at].literal) follow_bracket(s,o.at,o.word);
             s->cursor=o.at+o.length;
@@ -3418,25 +3418,47 @@ static bool pinyin_key(zc_session *s, const char *k, zc_snapshot *out, bool *use
 }
 
 // 倉頡三代鍵盤，規則同 Go 的 core/session/cangjie.go。候選是 cj 這個碼的字，沿用一般選單。
+typedef struct {
+    const char *text;
+    double score;
+    size_t at;
+} cangjie_row;
+
+static int cangjie_order(const void *a, const void *b) {
+    const cangjie_row *x=a, *y=b;
+    if (x->score!=y->score) return x->score<y->score ? 1 : -1;
+    return (x->at>y->at)-(x->at<y->at);
+}
+
 static bool cangjie_menu(zc_session *s) {
     zc_close_menu(s);
-    uint16_t *rows=NULL;
+    if (!*s->cj) return true;
+    bool wild=zc_cangjie_wild(s->cj), ok=true;
+    uint16_t *found=NULL;
     size_t at=0, n=0;
-    if (zc_cangjie_wild(s->cj)) { if (!zc_cangjie_match(s->cj,&rows,&n)) return false; }
-    else if (*s->cj) n=zc_cangjie_lookup(s->cj,&at);
-    bool ok=true;
-    for (size_t i=0; ok && i<n; ++i) ok=zc_offer(s,text(zc_cangjie_char(rows ? rows[i] : at+i)),s->cursor,0,true);
+    if (wild) { if (!zc_cangjie_match(s->cj,&found,&n)) return false; }
+    else n=zc_cangjie_lookup(s->cj,&at);
+    cangjie_row *rows=n ? malloc(n*sizeof(*rows)) : NULL;
+    if (n && !rows) { free(found); return false; }
+    for (size_t i=0; i<n; ++i) {
+        const char *w=zc_cangjie_char(found ? found[i] : at+i);
+        rows[i]=(cangjie_row){w,zc_lm_uni(s->d->lm,zc_lm_find(s->d->lm,w,strlen(w))),i};
+    }
+    free(found);
+    if (wild && n) qsort(rows,n,sizeof(*rows),cangjie_order); // 頻率相同時照原來的順序
+    for (size_t i=0; ok && i<n; ++i) ok=zc_offer(s,text(rows[i].text),s->cursor,0,true);
     free(rows);
     return ok;
 }
 
-// 選了第 id 個候選就結束打碼。用萬用字元找到的字記下位置，請求結束時提示它的碼。
-static bool cangjie_end(zc_session *s, size_t id) {
+// 選了 word 就結束打碼。用萬用字元找到的字記下位置，請求結束時提示它的碼。
+static bool cangjie_end(zc_session *s, const char *word) {
     if (zc_cangjie_wild(s->cj)) {
         uint16_t *rows;
         size_t n;
         if (!zc_cangjie_match(s->cj,&rows,&n)) return false;
-        if (id<n) s->cj_found=(size_t)rows[id]+1;
+        for (size_t i=0; i<n && !s->cj_found; ++i)
+            if (!strcmp(zc_cangjie_char(rows[i]),word)) s->cj_found=(size_t)rows[i]+1;
         free(rows);
     }
     *s->cj=0;
