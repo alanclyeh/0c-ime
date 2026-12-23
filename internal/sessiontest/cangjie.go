@@ -85,6 +85,8 @@ func cangjieRequest(key string) proto.Request {
 		return proto.Request{Type: proto.Candidates}
 	case "@backspace":
 		return proto.Request{Type: proto.Backspace}
+	case "@mode":
+		return proto.Request{Type: proto.Mode, On: arg == "on"}
 	case "@capslock":
 		return proto.Request{Type: proto.CapsLock, On: arg == "on"}
 	}

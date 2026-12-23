@@ -15,7 +15,7 @@ func TestCangjieDisablesWhatItDoesNotUse(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 清單另外寫一份，不跟 cangjieUnused 比：漏列或多列都要看得出來。
-	unused := map[string]bool{"mixed-input": true, "toneless": true, "space-selects": true, "punctuation": true, "document-context": true,
+	unused := map[string]bool{"mixed-input": true, "toneless": true, "space-selects": true, "punctuation": true,
 		"chinese-completion": true, "right-accepts-rewrite": true, "candidate-cursor": true, "advance-after-select": true, "esc-clear": true}
 	for _, p := range fuzzy.Pairs() {
 		unused["fuzzy-"+p.ID()] = true

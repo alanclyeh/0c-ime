@@ -115,6 +115,42 @@ static bool score(zc_ranking *r, const zc_sequence *model, const zc_seq_request 
     return true;
 }
 
+static bool encodable(const zc_vocab *v, const char *word) {
+    const char *end=word+strlen(word);
+    while (word<end) {
+        uint32_t scalar;
+        if (!zc_next_scalar(&word,end,&scalar) || zc_char_id(v,scalar)==UNK) return false;
+    }
+    return true;
+}
+
+bool zc_rank_chars(zc_ranking *r, const zc_rerank_options *opt, const char *document,
+                   const char *const *chars, size_t count, double *scores) {
+    if (!opt || !opt->model.vocab || !opt->model.score || !opt->model.text_mode || opt->text_weight<=0 ||
+        count>ZC_SEQ_CANDIDATES) return false;
+    char buf[4*ZC_SEQ_CONTEXT+1];
+    const char *ctx=context(document,opt->context_runes,NULL,0,buf+sizeof(buf)-1);
+    if (!*ctx) return false;
+    static const zc_syllable reading={"ㄧ"}; // 文字評分不看讀音，只用來表示一個字
+    zc_segment segments[ZC_SEQ_CANDIDATES];
+    zc_seq_candidate candidates[ZC_SEQ_CANDIDATES];
+    size_t at[ZC_SEQ_CANDIDATES], n=0;
+    for (size_t i=0; i<count; ++i) {
+        scores[i]=-INFINITY;
+        if (!encodable(opt->model.vocab,chars[i])) continue;
+        segments[n]=(zc_segment){.start=0,.end=1,.entry=text(chars[i])};
+        candidates[n]=(zc_seq_candidate){chars[i],{segments+n,1,0}};
+        at[n++]=i;
+    }
+    if (n<2) return false;
+    double got[ZC_SEQ_CANDIDATES];
+    zc_seq_request q={.context=ctx,.reading=&reading,.length=1,.candidates=candidates,.count=n,
+                      .allow_partial=opt->model.allow_partial,.text_only=true};
+    if (!score(r,&opt->model,&q,got)) return false;
+    for (size_t i=0; i<n; ++i) scores[at[i]]=got[i];
+    return true;
+}
+
 static bool append_extra(zc_decoder *d, const zc_reading_row *lat, size_t n, size_t k,
                          double penalty, zc_ranked *rows, size_t *count) {
     zc_ranked extra[TOP];
@@ -159,15 +195,6 @@ static bool extend_shown(const zc_ranking *r, zc_decoder *d, const zc_reading_ro
     }
     d->locks=saved;
     return ok;
-}
-
-static bool encodable(const zc_vocab *v, const char *word) {
-    const char *end=word+strlen(word);
-    while (word<end) {
-        uint32_t scalar;
-        if (!zc_next_scalar(&word,end,&scalar) || zc_char_id(v,scalar)==UNK) return false;
-    }
-    return true;
 }
 
 // 已手選的多字詞不換成從未選過的寫法。若首選靠長期讀音習慣才勝出，

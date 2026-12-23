@@ -2,21 +2,27 @@ package session
 
 import (
 	"cmp"
+	"math"
 	"slices"
 	"strings"
 
 	"github.com/0c-biggo/0c-ime/core/cangjie"
+	"github.com/0c-biggo/0c-ime/core/decode"
 	"github.com/0c-biggo/0c-ime/core/layout"
 	"github.com/0c-biggo/0c-ime/core/proto"
+	"github.com/0c-biggo/0c-ime/core/rerank"
+	"github.com/0c-biggo/0c-ime/core/zhuyin"
 )
 
 // 倉頡三代鍵盤（鍵盤排列選 layout.Cangjie）：字母是倉頡碼，查碼表得到字就直接送出，不經過注音、解碼與學習。
 //
 //   - 字母加進碼 cjCode，組字區顯示字根。碼有字時立刻開候選（同一個碼的字，常用的在前），沿用一般候選的
 //     反白、翻頁、滑鼠與多排規則。加上這個字母就不可能有字時不收，並照「打錯注音時提示」響鈴。
+//   - 有已確認的前文與評分器時依前文選字（cangjieRank）：同一個碼的字順序不變，只把反白移到最合前文的字，
+//     選字鍵因此永遠是同一個字；萬用字元的字依單字頻率排列，前 16 個再依前文重排。
 //   - 空白送出反白的字；數字選字。選字鍵設成字母時字母仍是倉頡碼，改用數字。
 //   - 標點先送出反白的字，再照一般規則打標點。碼還沒有字時不收，免得打好的碼不見。
-//   - * 是萬用字元，代表零到多個字根，找到的字依單字頻率排列。只有 * 時不列候選；選了字就提示它的碼（「我：竹手戈 hqi」），
+//   - * 是萬用字元，代表零到多個字根。只有 * 時不列候選；選了字就提示它的碼（「我：竹手戈 hqi」），
 //     下次可以直接打。只有 * 時接著打數字或標點，* 就是字面的星號，先放進組字再照一般規則處理那一鍵（5*3）；
 //     只要一個 * 時按空白或 Enter，或用數字鍵盤的 *。
 //   - Backspace 刪一碼、Esc 清掉碼、Enter 照字面送出字母（同漢語拼音）。
@@ -28,17 +34,77 @@ func (s *Session) cangjiePending() bool { return s.cjCode != "" }
 // setCangjie 把碼換成 code 並開它的候選，空字串表示結束打碼。
 func (s *Session) setCangjie(code string) {
 	s.cjCode, s.cand = code, nil
-	chars := cangjie.Lookup(code)
+	chars, highlight := cangjie.Lookup(code), 0
 	if strings.Contains(code, cangjie.Wildcard) {
 		chars, _ = cangjie.Match(code)
 		chars = s.cangjieSort(chars)
+	} else {
+		highlight = s.cangjieHighlight(chars)
 	}
 	if chars != nil {
 		s.openSymbols(chars, s.cursor, 0, false)
+		s.cand.cursor = highlight
 	}
 }
 
-// cangjieSort 把萬用字元找到的字改依單字頻率排列。頻率相同時照 cangjie.Match 的順序。
+// cangjieRank 把 chars 的單字頻率與評分器只看前文的分數（rerank.ModeText）相加，字表外的字是負無限大。
+// 沒有前文、評分器或評分失敗時回傳 nil。權重同注音的單音節。
+func (s *Session) cangjieRank(chars []string) []float64 {
+	opt := s.Rerank
+	context := s.neuralContext()
+	if opt.Scorer == nil || opt.TextWeight <= 0 || context == "" {
+		return nil
+	}
+	req := rerank.Request{AllowPartial: opt.AllowPartial, Mode: rerank.ModeText, Revision: s.rev + 1, Context: context,
+		Reading: []zhuyin.Syllable{"ㄧ"}} // 文字評分不看讀音，只用來表示一個字
+	total := make([]float64, len(chars))
+	var at []int
+	for i, char := range chars {
+		total[i] = math.Inf(-1)
+		if r := []rune(char); opt.Chars != nil && !opt.Chars[r[0]] {
+			continue
+		}
+		at = append(at, i)
+		req.Candidates = append(req.Candidates, decode.Hypothesis{Text: char, LogScore: math.Log(s.model.LM.Uni(char)),
+			Segments: []decode.Seg{{Word: char, Start: 0, End: 1}}})
+	}
+	if len(at) < 2 || !opt.Supports(req) {
+		return nil
+	}
+	scores, err := opt.Scorer.Score(req)
+	if err != nil || len(scores) != len(at) {
+		return nil
+	}
+	for i, score := range scores {
+		if math.IsNaN(score) || math.IsInf(score, 0) {
+			return nil
+		}
+		total[at[i]] = req.Candidates[i].LogScore + opt.TextWeight*score
+	}
+	return total
+}
+
+// cangjieMargin 是反白離開第一個字要領先的分數，比注音單音節的門檻高：空白會送出反白的字，習慣直接按空白的人
+// 只在前文明顯不合時才會看到反白移動。
+const cangjieMargin = 3
+
+// cangjieHighlight 回傳同一個碼的字裡要反白的那一個。只在第一頁裡選，沒有明顯更合前文的就是第一個。
+func (s *Session) cangjieHighlight(chars []string) int {
+	total := s.cangjieRank(chars[:min(len(chars), s.pageSize(), rerank.MaxCandidates)])
+	best := 0
+	for i := range total {
+		if total[i] > total[best] {
+			best = i
+		}
+	}
+	if best == 0 || math.IsInf(total[0], -1) || total[best]-total[0] <= cangjieMargin {
+		return 0
+	}
+	return best
+}
+
+// cangjieSort 把萬用字元找到的字改依單字頻率排列，前 16 個再依前文重排，
+// 其中評分器字表外的字排在這 16 個的最後。頻率相同時照 cangjie.Match 的順序。
 func (s *Session) cangjieSort(chars []string) []string {
 	uni := make(map[string]float64, len(chars))
 	for _, char := range chars {
@@ -46,6 +112,14 @@ func (s *Session) cangjieSort(chars []string) []string {
 	}
 	chars = slices.Clone(chars)
 	descending(chars, uni)
+	top := chars[:min(len(chars), rerank.MaxCandidates)]
+	if total := s.cangjieRank(top); total != nil {
+		score := map[string]float64{}
+		for i, char := range top {
+			score[char] = total[i]
+		}
+		descending(top, score)
+	}
 	return chars
 }
 
