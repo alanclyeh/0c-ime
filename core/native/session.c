@@ -3411,6 +3411,9 @@ static bool cangjie_rank(zc_session *s, cangjie_row *rows, size_t n) {
     return true;
 }
 
+// 反白離開第一個字要領先的分數，同 Go 的 cangjieMargin。
+enum { CANGJIE_MARGIN=3 };
+
 static bool cangjie_menu(zc_session *s) {
     zc_close_menu(s);
     if (!*s->cj) return true;
@@ -3436,7 +3439,7 @@ static bool cangjie_menu(zc_session *s) {
         if (top>s->opt.candidate_page_size) top=s->opt.candidate_page_size;
         if (cangjie_rank(s,rows,top)) {
             for (size_t i=1; i<top; ++i) if (rows[i].score>rows[best].score) best=i;
-            if (!isfinite(rows[0].score) || rows[best].score-rows[0].score<=s->opt.rerank->text_margin) best=0;
+            if (!isfinite(rows[0].score) || rows[best].score-rows[0].score<=CANGJIE_MARGIN) best=0;
         }
     }
     for (size_t i=0; ok && i<n; ++i) ok=zc_offer(s,text(rows[i].text),s->cursor,0,true);

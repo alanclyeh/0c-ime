@@ -48,7 +48,7 @@ func (s *Session) setCangjie(code string) {
 }
 
 // cangjieRank 把 chars 的單字頻率與評分器只看前文的分數（rerank.ModeText）相加，字表外的字是負無限大。
-// 沒有前文、評分器或評分失敗時回傳 nil。權重與門檻同注音的單音節。
+// 沒有前文、評分器或評分失敗時回傳 nil。權重同注音的單音節。
 func (s *Session) cangjieRank(chars []string) []float64 {
 	opt := s.Rerank
 	context := s.neuralContext()
@@ -84,6 +84,10 @@ func (s *Session) cangjieRank(chars []string) []float64 {
 	return total
 }
 
+// cangjieMargin 是反白離開第一個字要領先的分數，比注音單音節的門檻高：空白會送出反白的字，習慣直接按空白的人
+// 只在前文明顯不合時才會看到反白移動。
+const cangjieMargin = 3
+
 // cangjieHighlight 回傳同一個碼的字裡要反白的那一個。只在第一頁裡選，沒有明顯更合前文的就是第一個。
 func (s *Session) cangjieHighlight(chars []string) int {
 	total := s.cangjieRank(chars[:min(len(chars), s.pageSize(), rerank.MaxCandidates)])
@@ -93,13 +97,14 @@ func (s *Session) cangjieHighlight(chars []string) int {
 			best = i
 		}
 	}
-	if best == 0 || math.IsInf(total[0], -1) || total[best]-total[0] <= s.Rerank.TextMargin {
+	if best == 0 || math.IsInf(total[0], -1) || total[best]-total[0] <= cangjieMargin {
 		return 0
 	}
 	return best
 }
 
-// cangjieSort 把萬用字元找到的字改依單字頻率排列，前面的再依前文重排。頻率相同時照碼表順序。
+// cangjieSort 把萬用字元找到的字改依單字頻率排列，前 16 個再依前文重排，
+// 其中評分器字表外的字排在這 16 個的最後。頻率相同時照 cangjie.Match 的順序。
 func (s *Session) cangjieSort(chars []string) []string {
 	uni := make(map[string]float64, len(chars))
 	for _, char := range chars {

@@ -26,7 +26,7 @@ type cangjieRankCase struct {
 }
 
 // RunCangjieRank 用同一份案例檢查兩個引擎的倉頡依前文選字。keys 除了 RunCangjie 的寫法，@confirm 是外殼確認
-// 上一次送出的文字已在游標前，@private 是在私人欄位按下 s。open 回傳處理請求的函式，以及評分器收到的前文。
+// 上一次送出的文字已在游標前，@private 是在私人欄位按下 s，@pause 是暫停學習。open 回傳處理請求的函式，以及評分器收到的前文。
 func RunCangjieRank(t *testing.T, open func(*testing.T, CangjieRank) (func(proto.Request) proto.Snapshot, func() []string)) {
 	prefer := func(char string, score float64) CangjieRank {
 		return CangjieRank{Bonus: map[string]float64{char: score}}
@@ -40,7 +40,7 @@ func RunCangjieRank(t *testing.T, open func(*testing.T, CangjieRank) (func(proto
 		{"外殼沒有確認前文", prefer("己", 5), []cangjieStep{
 			{"h b u Space", "自⏎"}, {"s u", "尸山 [1已] 2己 3㔾"},
 		}, ""},
-		{"分數差太少不移動", prefer("己", .4), []cangjieStep{
+		{"分數差太少不移動", prefer("己", 1.4), []cangjieStep{
 			{"h b u Space", "自⏎"}, {"@confirm s u", "尸山 [1已] 2己 3㔾"},
 		}, "自"},
 		{"按鍵交還應用程式後沒有前文", prefer("己", 5), []cangjieStep{
