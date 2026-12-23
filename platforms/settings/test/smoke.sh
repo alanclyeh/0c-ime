@@ -723,7 +723,7 @@ check "倉頡時契約標示不作用的項目並附原因，值保留，其他�
 import json,sys
 items={x['key']:x for x in json.load(open(sys.argv[1]))['items']}
 disabled={k for k,x in items.items() if x.get('disabled') and k!='start-mode'}
-ok=disabled=={'mixed-input','toneless','space-selects','punctuation','document-context','chinese-completion','right-accepts-rewrite','candidate-cursor','advance-after-select','esc-clear'}|{k for k in items if k.startswith('fuzzy-')}
+ok=disabled=={'mixed-input','toneless','space-selects','punctuation','chinese-completion','right-accepts-rewrite','candidate-cursor','advance-after-select','esc-clear'}|{k for k in items if k.startswith('fuzzy-')}
 ok=ok and all(items[k].get('disabled_reason')=='倉頡時關閉' and items[k].get('disabled_by')=='keyboard-layout' for k in disabled)
 ok=ok and items['mixed-input']['value']=='on' and items['toneless']['value']=='on'
 kl=items['keyboard-layout']

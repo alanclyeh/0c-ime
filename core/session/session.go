@@ -565,12 +565,20 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 		s.clearDocumentContext()
 	}
 	s.noteDigitBefore(r, !handled && (r.Type == proto.Key || r.Type == proto.Backspace))
-	if s.paletteCommit || s.cangjieDone() {
+	if done := s.cangjieDone(); s.paletteCommit || done {
 		s.paletteCommit = false
 		s.refresh()
 		commit = s.snapshot().Text() // direct palette output is exact; no punctuation/model rewrite.
+		neural := ""
+		if done && r.Type != proto.Toggle && r.Type != proto.Mode && r.Type != proto.CapsLock {
+			// 倉頡逐字送出，每次都要接上前文。切換模式時送出的是英文模式留下的字，不算。
+			neural = s.neuralCommitContext(commit)
+		}
 		commit = s.output(commit, commit, s.readingPins(commit))
 		s.reset()
+		if neural != "" {
+			s.pendingNeural, s.pendingContextID = neural, uint64(s.rev+1)
+		}
 	}
 	if commit != "" && (s.CJKLatinSpace || s.CJKDigitSpace) && !private {
 		// #273：整個送出的字串一起補，含 Shift＋字母送出組字再打的字母（commit()+k）與符號表直接送出的組字，

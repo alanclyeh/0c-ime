@@ -28,6 +28,10 @@ typedef struct {
     bool known[ZC_SEQ_MAX], nine[ZC_SEQ_MAX], abbreviated[ZC_SEQ_MAX];
     bool digit_before;
 } zc_reading_mask;
+// 只看前文替 count 個單字評分（至多 ZC_SEQ_CANDIDATES 個），字表外的字是負無限大。
+// 沒有前文、可評分的字不到兩個或評分失敗時回傳 false。
+bool zc_rank_chars(zc_ranking *r, const zc_rerank_options *opt, const char *document,
+                   const char *const *chars, size_t count, double *scores);
 void zc_rerank(zc_ranking *r, const zc_rerank_options *opt, zc_decoder *d,
                const zc_reading_row *lat, const zc_syllable *input, size_t n,
                const zc_reading_mask *mask, const char *document,

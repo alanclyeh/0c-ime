@@ -1,12 +1,14 @@
 package session
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/0c-biggo/0c-ime/core/layout"
 	"github.com/0c-biggo/0c-ime/core/personal"
 	"github.com/0c-biggo/0c-ime/core/proto"
+	"github.com/0c-biggo/0c-ime/core/rerank"
 	"github.com/0c-biggo/0c-ime/internal/sessiontest"
 	"github.com/0c-biggo/0c-ime/internal/simplified"
 )
@@ -60,4 +62,32 @@ func TestCangjieErrorHintOff(t *testing.T) {
 	if got := s.View().Text(); got != "人弓火" {
 		t.Errorf("z 不該收進來：%q", got)
 	}
+}
+
+func TestCangjieRank(t *testing.T) {
+	sessiontest.RunCangjieRank(t, func(t *testing.T, rank sessiontest.CangjieRank) (func(proto.Request) proto.Snapshot, func() []string) {
+		lex, sys := sessiontest.Pinyin()
+		s := New(personal.NewModel(lex, sys))
+		s.SetLayout(layout.Cangjie)
+		s.DocumentContextOff = rank.ContextOff
+		s.EnglishAutocomplete, s.CapsLockEnglish = rank.English, true
+		chars := map[rune]bool{}
+		for _, r := range sessiontest.CangjieRankChars {
+			chars[r] = true
+		}
+		var contexts []string
+		s.Rerank = rerank.Options{ContextRunes: rerank.MaxContextRunes, Weight: 1, TextWeight: 2, TextMargin: 1, Chars: chars,
+			Scorer: rankFunc(func(r rerank.Request) ([]float64, error) {
+				contexts = append(contexts, r.Context)
+				if rank.Failure {
+					return nil, errors.New("逾時")
+				}
+				scores := make([]float64, len(r.Candidates))
+				for i, c := range r.Candidates {
+					scores[i] = rank.Bonus[c.Text]
+				}
+				return scores, nil
+			})}
+		return s.Handle, func() []string { return contexts }
+	})
 }

@@ -937,14 +937,14 @@ const pinyinMixedReason = "漢語拼音時關閉"
 // shuangpinMixedReason：小鶴雙拼（#370）的字母都是拼音鍵，中英混打不作用；英文用 Shift 切換。
 const shuangpinMixedReason = "小鶴雙拼時關閉"
 
-// cangjieReason：倉頡（倉頡三代）的字查到就直接送出，沒有注音、整句選字與組字，靠它們的設定都不作用。
+// cangjieReason：倉頡（倉頡三代）的字查到就直接送出，沒有注音、整句選字與組字，靠它們的設定都不作用。「依前文選字」照常：重碼字與萬用字元依前文選字。
 const cangjieReason = "倉頡時關閉"
 
 // cangjieUnused 列出倉頡時不作用的設定。「打錯注音時提示」不在內：打不出字的碼照它決定要不要響鈴。
 func cangjieUnused(key string) bool {
 	switch key {
 	case "mixed-input", "toneless", "space-selects", // 字母都是倉頡碼，空白一律選字
-		"punctuation", "document-context", "chinese-completion", "right-accepts-rewrite", // 整句選字
+		"punctuation", "chinese-completion", "right-accepts-rewrite", // 整句選字
 		"candidate-cursor", "advance-after-select", "esc-clear": // 組字：字選好就送出，沒有整段組字
 		return true
 	}

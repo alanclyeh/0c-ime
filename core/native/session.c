@@ -2660,7 +2660,7 @@ static bool pick_key_symbol(zc_session *s, option o) {
     return true;
 }
 
-static bool cangjie_end(zc_session *s, size_t id);
+static bool cangjie_end(zc_session *s, const char *word);
 static bool choose_item(zc_session *s, size_t id) {
     if (id >= s->options) return true;
     option o = s->menu[id];
@@ -2712,7 +2712,7 @@ static bool choose_item(zc_session *s, size_t id) {
         if (!o.length) {
             // 手選原樣注音已確定為字面文字，下一鍵不能再接回組音。倉頡的字也走這裡，選了就結束打碼。
             zc_reset(&s->comp);
-            if (!cangjie_end(s,id) || !insert_text(s,o.word)) return false;
+            if (!cangjie_end(s,o.word) || !insert_text(s,o.word)) return false;
         } else if (!pick_key_symbol(s,o)) {
             if (o.length==1 && *s->cells[o.at].literal) follow_bracket(s,o.at,o.word);
             s->cursor=o.at+o.length;
@@ -3387,25 +3387,72 @@ static bool pinyin_key(zc_session *s, const char *k, zc_snapshot *out, bool *use
 }
 
 // 倉頡三代鍵盤，規則同 Go 的 core/session/cangjie.go。候選是 cj 這個碼的字，沿用一般選單。
+// 有已確認的前文時，同一個碼移動反白，萬用字元重排前 16 個字。
+typedef struct {
+    const char *text;
+    double score;
+    size_t at;
+} cangjie_row;
+
+static int cangjie_order(const void *a, const void *b) {
+    const cangjie_row *x=a, *y=b;
+    if (x->score!=y->score) return x->score<y->score ? 1 : -1;
+    return (x->at>y->at)-(x->at<y->at);
+}
+
+// score 原為單字頻率，成功時換成加上前文評分的總分，字表外的字是負無限大。沒有前文或評分失敗時不動。
+static bool cangjie_rank(zc_session *s, cangjie_row *rows, size_t n) {
+    const char *chars[ZC_SEQ_CANDIDATES]={0};
+    double scores[ZC_SEQ_CANDIDATES];
+    if (!s->document_enabled || s->privacy || s->paused || s->english) return false;
+    for (size_t i=0; i<n; ++i) chars[i]=rows[i].text;
+    if (!zc_rank_chars(&s->ranking,s->opt.rerank,s->confirmed.neural,chars,n,scores)) return false;
+    for (size_t i=0; i<n; ++i) rows[i].score=log(rows[i].score)+s->opt.rerank->text_weight*scores[i];
+    return true;
+}
+
 static bool cangjie_menu(zc_session *s) {
     zc_close_menu(s);
-    uint16_t *rows=NULL;
-    size_t at=0, n=0;
-    if (zc_cangjie_wild(s->cj)) { if (!zc_cangjie_match(s->cj,&rows,&n)) return false; }
-    else if (*s->cj) n=zc_cangjie_lookup(s->cj,&at);
-    bool ok=true;
-    for (size_t i=0; ok && i<n; ++i) ok=zc_offer(s,text(zc_cangjie_char(rows ? rows[i] : at+i)),s->cursor,0,true);
+    if (!*s->cj) return true;
+    bool wild=zc_cangjie_wild(s->cj), ok=true;
+    uint16_t *found=NULL;
+    size_t at=0, n=0, best=0;
+    if (wild) { if (!zc_cangjie_match(s->cj,&found,&n)) return false; }
+    else n=zc_cangjie_lookup(s->cj,&at);
+    cangjie_row *rows=n ? malloc(n*sizeof(*rows)) : NULL;
+    if (n && !rows) { free(found); return false; }
+    for (size_t i=0; i<n; ++i) {
+        const char *w=zc_cangjie_char(found ? found[i] : at+i);
+        rows[i]=(cangjie_row){w,zc_lm_uni(s->d->lm,zc_lm_find(s->d->lm,w,strlen(w))),i};
+    }
+    free(found);
+    size_t top=n<ZC_SEQ_CANDIDATES ? n : ZC_SEQ_CANDIDATES;
+    if (wild && n) {
+        qsort(rows,n,sizeof(*rows),cangjie_order);
+        for (size_t i=0; i<n; ++i) rows[i].at=i;
+        if (cangjie_rank(s,rows,top)) qsort(rows,top,sizeof(*rows),cangjie_order);
+    } else {
+        // 同一個碼的字順序不變，選字鍵永遠是同一個字，只移動反白。只在第一頁裡選。
+        if (top>s->opt.candidate_page_size) top=s->opt.candidate_page_size;
+        if (cangjie_rank(s,rows,top)) {
+            for (size_t i=1; i<top; ++i) if (rows[i].score>rows[best].score) best=i;
+            if (!isfinite(rows[0].score) || rows[best].score-rows[0].score<=s->opt.rerank->text_margin) best=0;
+        }
+    }
+    for (size_t i=0; ok && i<n; ++i) ok=zc_offer(s,text(rows[i].text),s->cursor,0,true);
     free(rows);
+    s->highlight=best;
     return ok;
 }
 
-// 選了第 id 個候選就結束打碼。用萬用字元找到的字記下位置，請求結束時提示它的碼。
-static bool cangjie_end(zc_session *s, size_t id) {
+// 選了 word 就結束打碼。用萬用字元找到的字記下位置，請求結束時提示它的碼。
+static bool cangjie_end(zc_session *s, const char *word) {
     if (zc_cangjie_wild(s->cj)) {
         uint16_t *rows;
         size_t n;
         if (!zc_cangjie_match(s->cj,&rows,&n)) return false;
-        if (id<n) s->cj_found=(size_t)rows[id]+1;
+        for (size_t i=0; i<n && !s->cj_found; ++i)
+            if (!strcmp(zc_cangjie_char(rows[i]),word)) s->cj_found=(size_t)rows[i]+1;
         free(rows);
     }
     *s->cj=0;
@@ -4500,10 +4547,15 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         s->digit_left=r.action==ZC_KEY && *k>='0' && *k<='9' && !k[1];
     }
     cangjie_hint(s,out);
-    if (s->palette_commit || cangjie_done(s)) {
+    bool done=cangjie_done(s);
+    if (s->palette_commit || done) {
+        zc_document next={0};
+        // 倉頡逐字送出，每次都要接上前文。切換模式時送出的是英文模式留下的字，不算。
+        bool keep=done && r.action!=ZC_TOGGLE && r.action!=ZC_MODE && r.action!=ZC_CAPS_LOCK;
         if (!refresh(s) || !render(s,&(zc_snapshot){0})) return false;
-        if (!zc_output(s,false,NULL)) return false;
+        if (!zc_output(s,false,keep ? &next : NULL)) return false;
         reset(s);
+        zc_offer_document(s,next);
     }
     if (s->commit && !private_input && !zc_space_commit(s)) return false;
     if (!composing(s)) zc_clear_verbatim(s);
