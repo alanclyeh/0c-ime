@@ -307,6 +307,7 @@ int run_driver(int argc, char **argv) {
         if (!scorer.vocab || !scorer.trace) abort();
         rank.model.vocab=scorer.vocab;
         opts.document_context_off=style&(1<<22);
+        opts.chinese_completion_off=style&(1<<25);
     }
     if (!(flags&IBUS) && style&(1<<24)) opts.cangjie_guess=true;
     const char *error=NULL;

@@ -888,7 +888,7 @@ static void rank_run(zc_session *s, size_t a, size_t b, bool multi, size_t from,
         }
     }
     zc_rerank(&s->ranking,s->opt.rerank,s->d,multi ? s->rows+a : NULL,
-              s->input+a,b-a,&mask,from ? "" : s->confirmed.neural,
+              s->input+a,b-a,&mask,from ? "" : s->confirmed.recent,
               s->path+from,s->count-from,a,b==s->n,path);
 }
 
@@ -3447,7 +3447,7 @@ static bool cangjie_rank(zc_session *s, cangjie_row *rows, size_t n) {
     double scores[ZC_SEQ_CANDIDATES];
     if (!s->document_enabled || s->privacy || s->paused || s->english) return false;
     for (size_t i=0; i<n; ++i) chars[i]=rows[i].text;
-    if (!zc_rank_chars(&s->ranking,s->opt.rerank,s->confirmed.neural,chars,n,scores)) return false;
+    if (!zc_rank_chars(&s->ranking,s->opt.rerank,s->confirmed.recent,chars,n,scores)) return false;
     for (size_t i=0; i<n; ++i) rows[i].score=rows[i].slip+(log(rows[i].uni)+s->opt.rerank->text_weight*scores[i]);
     return true;
 }
@@ -4603,6 +4603,12 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         if (s->menu_kind==ENGLISH_MENU || s->menu_kind==MIXED_MENU ||
             zc_close_private_palette(s)) zc_close_menu(s);
     }
+    // 這次請求之前畫面上的聯想；上面的私人欄位與暫停已經收掉。
+    char offered[ZC_FOLLOW_BYTES]="";
+    if (r.action!=ZC_VIEW && r.action!=ZC_DISPLAY) {
+        strcpy(offered,s->follow);
+        *s->follow=0;
+    }
     if (r.action != ZC_KEY && r.action != ZC_VIEW && r.action != ZC_DISPLAY && r.action != ZC_CONTEXT) {
         s->sp_at=0;
         s->tone = s->refused = 0;
@@ -4648,6 +4654,11 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         if (!fix_word(s,r.index,r.length,r.key,out)) return false;
         break;
     case ZC_KEY: {
+        if (*offered && (!strcmp(r.key,"Tab") || !strcmp(r.key,"Escape"))) {
+            // Tab 插入的字下面照倉頡選好的字直接送出。
+            if (*r.key=='T' && !insert_text(s,offered)) return false;
+            break;
+        }
         bool edit=!strcmp(r.key,"Backspace") || !strcmp(r.key,"Escape");
         if (!edit && s->symbol_pending) {
             // 九宮格由 key 依按鍵決定是否完成。實體字母不能接在觸控注音後面。
@@ -4713,7 +4724,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         if (s->opt.rerank) s->dirty=true;
         break;
     case ZC_CONTEXT:
-        zc_confirm_document(s,r,composing(s));
+        if (!zc_confirm_document(s,r,composing(s))) return false;
         break;
     case ZC_PREDICT:
         if (!composing(s) && !s->options && !zc_predict(s)) return false;
@@ -4780,6 +4791,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         if (!strncmp(k,"KP",2)) k+=2;
         s->digit_left=r.action==ZC_KEY && *k>='0' && *k<='9' && !k[1];
     }
+    bool quiet=s->cj_found!=0;
     cangjie_hint(s,out);
     bool done=cangjie_done(s);
     if (s->palette_commit || done) {
@@ -4790,6 +4802,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         if (!zc_output(s,false,keep ? &next : NULL)) return false;
         reset(s);
         zc_offer_document(s,next);
+        if (keep) s->pending_quiet=quiet;
     }
     if (s->commit && !private_input && !zc_space_commit(s)) return false;
     if (!composing(s)) zc_clear_verbatim(s);
@@ -4804,6 +4817,6 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
     if (r.action==ZC_PREDICT) zc_prediction_snapshot(s,out);
     if (!zc_mark_snapshot(s,out) || !zc_preedit_snapshot(s,out)) return false;
     if (!s->rewrite_offset) s->preview=false;
-    out->suggestion = s->suggestion ? s->suggestion+s->suffix_offset : s->suffix;
+    out->suggestion = *s->follow ? s->follow : s->suggestion ? s->suggestion+s->suffix_offset : s->suffix;
     return true;
 }
