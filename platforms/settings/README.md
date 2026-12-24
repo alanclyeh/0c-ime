@@ -181,6 +181,8 @@ Windows 完整更新視窗驗收另有 `test/settings-update-test.ps1`：在沒�
 
 「打錯注音時提示」（`zhuyin-error-hint`，`settings.json` 的 `zhuyin_error_hint`，#300）預設開啟，排在「選字」頁的「不打聲調也能選字」之後。按了聲調但讀音沒有字時不收聲調、注音停住並提示（Windows、macOS 提示音，Linux 標示注音），緊接著再按一次同一個聲調照舊留下注音；只有一個注音符號（ㄟ、ㄅ＋空白）照舊直接留下。中英混打或不打聲調開著時反灰並附原因。不屬於輸入習慣風格。引擎讀設定，套用後生效。
 
+「打錯碼時猜字」（`cangjie-typo-guess`，`settings.json` 的 `cangjie_typo_guess`）預設開啟，排在「打錯注音時提示」之後，只有鍵盤排列是倉頡三代時契約才列出。倉頡碼看得出打錯（有鍵不收，或碼沒有字時按空白）時列出改一鍵就能打出的字，選了才送出。引擎讀設定，套用後生效。規則見[規格](../../core/cangjie/typo-guess.md)。
+
 「記住我選的字詞」（`personal-learning`，`settings.json` 的 `personal_learning`，#297）預設開啟，排在「選字」頁的「打錯注音時提示」之後、輸入習慣的規則之前。關閉時照常選字（神經選字、依前文選字、已學到的照用），只是不再記下新的選擇、英文單字和最近用過的符號；「我的詞彙」照常。個人偏好，不屬於輸入習慣風格。引擎讀設定，套用後生效。
 
 輸入設定的「Caps Lock 開著時直接打英文」（`caps-lock-english`，`settings.json` 的 `caps_lock_english`）預設關閉，放在「中英切換」頁最後（#207），只有 Windows、Linux 有：macOS 開 Caps Lock 一律切到英文大寫（#84），`0c-update settings` 不列這一項，設定程式就不顯示。開啟時 Caps Lock 是暫時的英文模式（字母大寫、數字與符號半形，正在打的字先送出，關掉回到注音；先用 Shift 切到英文時只改大小寫）；關閉時注音模式不理 Caps Lock（#173、#168）。引擎讀設定，套用（引擎重啟）後生效；外殼依 health／open 的 `caps_lock_english` 決定要不要回報 Caps Lock 狀態。

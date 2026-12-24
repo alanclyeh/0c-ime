@@ -20,6 +20,8 @@ import (
 //     反白、翻頁、滑鼠與多排規則。加上這個字母就不可能有字時不收，並照「打錯注音時提示」響鈴。
 //   - 有已確認的前文與評分器時依前文選字（cangjieRank）：同一個碼的字順序不變，只把反白移到最合前文的字，
 //     選字鍵因此永遠是同一個字；萬用字元的字依單字頻率排列，前 16 個再依前文重排。
+//   - 看得出打錯時猜字（CangjieGuess）：有鍵不收，或碼沒有字而按了空白，就列出改一鍵能打出的字，選了才送出，
+//     並提示它的碼。打對的碼不猜，含萬用字元的碼也不猜。
 //   - 空白送出反白的字；數字選字。選字鍵設成字母時字母仍是倉頡碼，改用數字。
 //   - 標點先送出反白的字，再照一般規則打標點。碼還沒有字時不收，免得打好的碼不見。
 //   - * 是萬用字元，代表零到多個字根。只有 * 時不列候選；選了字就提示它的碼（「我：竹手戈 hqi」），
@@ -31,17 +33,19 @@ import (
 // cangjiePending 回報是否有打到一半的倉頡碼。
 func (s *Session) cangjiePending() bool { return s.cjCode != "" }
 
-// setCangjie 把碼換成 code 並開它的候選，空字串表示結束打碼。
-func (s *Session) setCangjie(code string) {
-	s.cjCode, s.cand = code, nil
+// setCangjie 把碼換成 code 並開它的候選，空字串表示結束打碼。typed 不是空字串時由照打的鍵猜字。
+func (s *Session) setCangjie(code, typed string) {
+	s.cjCode, s.cjTyped, s.cand = code, typed, nil
 	chars, highlight := cangjie.Lookup(code), 0
 	if strings.Contains(code, cangjie.Wildcard) {
 		chars, _ = cangjie.Match(code)
-		chars = s.cangjieSort(chars)
+		chars = s.cangjieSort(chars, nil)
+	} else if typed != "" {
+		chars = s.cangjieGuess(chars, typed)
 	} else {
 		highlight = s.cangjieHighlight(chars)
 	}
-	if chars != nil {
+	if len(chars) > 0 {
 		s.openSymbols(chars, s.cursor, 0, false)
 		s.cand.cursor = highlight
 	}
@@ -103,20 +107,19 @@ func (s *Session) cangjieHighlight(chars []string) int {
 	return best
 }
 
-// cangjieSort 把萬用字元找到的字改依單字頻率排列，前 16 個再依前文重排，
-// 其中評分器字表外的字排在這 16 個的最後。頻率相同時照 cangjie.Match 的順序。
-func (s *Session) cangjieSort(chars []string) []string {
-	uni := make(map[string]float64, len(chars))
+// cangjieSort 把萬用字元找到或猜到的字依單字頻率排列，前 16 個再依前文重排，其中評分器字表外的字排在這 16 個的最後。
+// slip 是猜字時手誤的分數，兩次排列都加上。分數相同時照原來的順序。
+func (s *Session) cangjieSort(chars []string, slip map[string]float64) []string {
+	score := make(map[string]float64, len(chars))
 	for _, char := range chars {
-		uni[char] = s.model.LM.Uni(char)
+		score[char] = slip[char] + math.Log(s.model.LM.Uni(char))
 	}
 	chars = slices.Clone(chars)
-	descending(chars, uni)
+	descending(chars, score)
 	top := chars[:min(len(chars), rerank.MaxCandidates)]
 	if total := s.cangjieRank(top); total != nil {
-		score := map[string]float64{}
 		for i, char := range top {
-			score[char] = total[i]
+			score[char] = slip[char] + total[i]
 		}
 		descending(top, score)
 	}
@@ -127,21 +130,74 @@ func descending(chars []string, score map[string]float64) {
 	slices.SortStableFunc(chars, func(a, b string) int { return cmp.Compare(score[b], score[a]) })
 }
 
-// endCangjie 在選了候選 char 後結束打碼。用萬用字元找到的字提示符合的碼，並記進常打錯的字。
+// cangjieTyped 回傳再打 k 之後照打的鍵，taken 表示 k 收進了碼。空字串表示不猜：沒有打錯、設定關閉，或有萬用字元。
+// 碼最多五鍵，照打的鍵超過六個就不可能只差一鍵，忘掉先前不收的鍵。
+func (s *Session) cangjieTyped(k string, taken bool) string {
+	if !s.CangjieGuess || strings.Contains(s.cjCode+k, cangjie.Wildcard) {
+		return ""
+	}
+	typed := s.cjTyped
+	if typed == s.cjCode {
+		typed = "" // 按空白猜過，但還沒有不收的鍵
+	}
+	switch {
+	case taken && (typed == "" || len(typed) > cangjie.MaxCode):
+		return ""
+	case typed == "" || len(typed) > cangjie.MaxCode:
+		return s.cjCode + k
+	}
+	return typed + k
+}
+
+// cangjieGuess 列出碼本身的字 chars 與由照打的鍵 typed 猜到的字，一起依手誤、字頻與前文排。
+// 碼本身的字算多按了不收的鍵，所以響鈴後補按對的鍵仍打得出來。
+func (s *Session) cangjieGuess(chars []string, typed string) []string {
+	slip := map[string]float64{}
+	for _, char := range chars {
+		slip[char] = cangjie.SlipExtra
+	}
+	chars = slices.Clone(chars)
+	for _, g := range cangjie.Near(typed) {
+		if _, own := slip[g.Char]; !own {
+			chars = append(chars, g.Char)
+			slip[g.Char] = g.Slip
+		}
+	}
+	return s.cangjieSort(chars, slip)
+}
+
+// endCangjie 在選了候選 char 後結束打碼。用萬用字元找到或猜到的字提示它的碼，並記進常打錯的字；其他的字算直接打對。
 func (s *Session) endCangjie(char string) {
-	learn := s.cjCode != "" && !s.paused && !s.private && !s.localBlocked && !s.learningCleared && !s.NoLearning
+	code, typed := "", s.cjCode // 正確的碼（空字串表示打對了）與實際打的鍵
+	if s.cjTyped != "" && !slices.Contains(cangjie.Lookup(s.cjCode), char) {
+		for _, g := range cangjie.Near(s.cjTyped) {
+			if g.Char == char {
+				code, typed = g.Code, s.cjTyped
+				break
+			}
+		}
+	}
 	if strings.Contains(s.cjCode, cangjie.Wildcard) {
 		chars, codes := cangjie.Match(s.cjCode)
 		if i := slices.Index(chars, char); i >= 0 {
-			s.notices = append(s.notices, char+"："+cangjie.Radicals(codes[i])+" "+codes[i])
-			if learn {
-				s.model.CangjieMissed(char, codes[i], s.cjCode)
-			}
+			code = codes[i]
 		}
-	} else if learn {
-		s.model.CangjieTyped(char)
 	}
-	s.cjCode = ""
+	if code != "" {
+		s.cangjieNotice(char, code)
+	}
+	if s.cjCode != "" && !s.paused && !s.private && !s.localBlocked && !s.learningCleared && !s.NoLearning {
+		if code != "" {
+			s.model.CangjieMissed(char, code, typed)
+		} else {
+			s.model.CangjieTyped(char)
+		}
+	}
+	s.cjCode, s.cjTyped = "", ""
+}
+
+func (s *Session) cangjieNotice(char, code string) {
+	s.notices = append(s.notices, char+"："+cangjie.Radicals(code)+" "+code)
 }
 
 // cangjieKey 在倉頡鍵盤處理一個按鍵。回傳 false 時照一般規則繼續：沒在打碼時的標點與符號選單，
@@ -155,30 +211,36 @@ func (s *Session) cangjieKey(k string) bool {
 		return false
 	}
 	if s.cand == nil {
-		s.setCangjie(s.cjCode) // 宿主關過候選窗（proto.Close）時重開
+		s.setCangjie(s.cjCode, s.cjTyped) // 宿主關過候選窗（proto.Close）時重開
 	}
 	_, keypad := proto.KeypadChar(k)
 	switch {
 	case letter:
 		if code := s.cjCode + k; cangjie.Viable(code) {
-			s.setCangjie(code)
+			s.setCangjie(code, s.cangjieTyped(k, true))
 		} else {
+			if typed := s.cangjieTyped(k, false); typed != "" {
+				s.setCangjie(s.cjCode, typed)
+			}
 			s.bell = s.ZhuyinErrorHint
 		}
 	case k == proto.KeyBackspace, k == proto.KeyShiftBackspace:
-		s.setCangjie(s.cjCode[:len(s.cjCode)-1])
+		s.setCangjie(s.cjCode[:len(s.cjCode)-1], "")
 	case k == proto.KeyEscape:
-		s.setCangjie("")
+		s.setCangjie("", "")
 	case k == proto.KeyEnter:
 		code := s.cjCode
-		s.setCangjie("")
+		s.setCangjie("", "")
 		s.insertLiteral(code)
 	case k == proto.KeyDelete, k == proto.KeyShiftDelete: // 碼的後面沒有東西可刪
 	case s.cjCode == cangjie.Wildcard && (len(k) == 1 || keypad):
-		s.setCangjie("")
+		s.setCangjie("", "")
 		s.insertLiteral(cangjie.Wildcard)
 		return k == " "
 	case s.cand == nil:
+		if k == " " && s.CangjieGuess && !strings.Contains(s.cjCode, cangjie.Wildcard) {
+			s.setCangjie(s.cjCode, s.cjCode) // 列出猜測，再按一次空白才送出
+		}
 		s.bell = s.ZhuyinErrorHint
 	case k == " ":
 		s.selectCandidate(s.cand.cursor)
