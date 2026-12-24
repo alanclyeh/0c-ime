@@ -44,13 +44,16 @@ func TestCangjieFollow(t *testing.T) {
 	sessiontest.RunCangjieFollow(t, func(t *testing.T, opt sessiontest.CangjieFollow) func(proto.Request) proto.Snapshot {
 		const cangjieLayout = 5 << 6
 		flags := cangjieLayout
+		if opt.NoLearning {
+			flags |= ipcNoLearning
+		}
 		p := basicStyle()
 		if opt.Neural || opt.Off || opt.ContextOff || opt.Guess {
 			m := rankModel{TextMode: true, TextWeight: 2, ContextOff: opt.ContextOff, CangjieGuess: opt.Guess, Off: opt.Off, NoScorer: !opt.Neural}
 			return styledModelBox(t, sessiontest.Follow, flags, m, p).send
 		}
 		user := filepath.Join(t.TempDir(), "user.json")
-		if len(opt.Used) > 0 {
+		if len(opt.Used) > 0 || opt.Saved {
 			if err := os.WriteFile(user, opt.UserJSON(), 0600); err != nil {
 				t.Fatal(err)
 			}

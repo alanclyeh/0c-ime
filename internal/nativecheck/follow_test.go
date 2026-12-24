@@ -4,6 +4,7 @@ package nativecheck
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -23,11 +24,19 @@ func compareFollow(t *testing.T, args []string, m *personal.Model, texts []strin
 	for _, pair := range learned {
 		m.LearnFollow(pair[0], pair[1])
 		commands, want = append(commands, "F\t"+pair[0]+"\t"+pair[1]), append(want, "0")
+		// 倉頡接連送出的另外一份紀錄，有些配對與上面重複。
+		m.LearnSend(pair[0], pair[1], "")
+		m.LearnSend(pair[0], "好", "")
+		commands, want = append(commands, "send\t"+pair[0]+"\t"+pair[1], "send\t"+pair[0]+"\t好"), append(want, "0", "0")
+	}
+	prob, pairs := m.Follow()
+	predict := func(text string, start bool) string {
+		return follow.Predict(m.LM.(follow.Words), prob, pairs, text, start)
 	}
 	for _, text := range texts {
 		for _, start := range []bool{false, true} {
 			commands = append(commands, "follow\t"+text+"\t"+string('0'+rune(btoi(start))))
-			want = append(want, follow.Predict(m.LM.(follow.Words), m.Prob, text, start))
+			want = append(want, predict(text, start))
 		}
 	}
 	got := decodeLines(t, args, commands)[1:]
@@ -58,7 +67,8 @@ func TestFollow(t *testing.T) {
 	// 個人學到的配對兩邊算法相同。
 	var learned [][2]string
 	for range 20 {
-		learned = append(learned, [2]string{"今天", "氣"}, [2]string{"他", "們"})
+		// 系統沒有的配對也要成為候選。
+		learned = append(learned, [2]string{"今天", "氣"}, [2]string{"他", "們"}, [2]string{"的", "龘"}, [2]string{"氣", "輸入"})
 	}
 	compareFollow(t, modelFiles(t, t.TempDir()), personal.NewModel(lex, sys), texts, learned...)
 }
@@ -148,5 +158,24 @@ func TestFollowPack(t *testing.T) {
 	}
 	if compareFollow(t, []string{"--data", dir}, personal.NewModel(pack.Lex, pack.LM), texts) == 0 {
 		t.Fatal("沒有任何提示，測不出東西")
+	}
+}
+
+// 倉頡配對在兩個引擎寫出的個人資料相同。
+func TestCangjiePairsSaved(t *testing.T) {
+	lex, sys := testModel(t)
+	m := personal.NewModel(lex, sys)
+	var commands []string
+	for _, pair := range [][2]string{{"好", "中"}, {"好", "中"}, {"中", "輸入"}} {
+		m.LearnSend(pair[0], pair[1], "")
+		commands = append(commands, "send\t"+pair[0]+"\t"+pair[1])
+	}
+	got := decodeLines(t, modelFiles(t, t.TempDir()), append(commands, "w\t\t"))
+	saved, err := personal.LoadStore(strings.NewReader(got[len(got)-1]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !maps.Equal(saved.CangjiePairs, m.Store.CangjiePairs) || len(saved.Bi) != 0 {
+		t.Fatalf("C %v %v，Go %v", saved.CangjiePairs, saved.Bi, m.Store.CangjiePairs)
 	}
 }

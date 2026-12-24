@@ -65,6 +65,7 @@ enum { ZC_PREDICTIONS=8, ZC_CONTEXT_WORD=8 };
 typedef struct {
     char word[4*ZC_CONTEXT_WORD+1];
     char recent[4*ZC_SEQ_CONTEXT+1]; // 最近送出的文字，給需要前文的評分器與倉頡聯想
+    char sent[ZC_FOLLOW_BYTES]; // recent 最後一次倉頡送出的那一段，下一次跟它配成一組；太長或不是倉頡送出時是空的
 } zc_document;
 
 enum { ZC_TAIL_BYTES=48, ZC_TAIL_HISTORY=16 };

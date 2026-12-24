@@ -48,7 +48,7 @@ func run(data, text string, out io.Writer) error {
 	// 沒有個人資料時 personal.Model.Prob 就是這個內插（系統配對佔七成）；命令不能連入個人學習。
 	prob := func(left, w string) float64 { return 0.7*sys.Bi(left, w) + 0.3*sys.Uni(w) }
 	r := measure(string(b), codeLengths(), func(text string, start bool) string {
-		return follow.Predict(words, prob, text, start)
+		return follow.Predict(words, prob, nil, text, start)
 	})
 	if r.places == 0 {
 		return fmt.Errorf("%s：沒有中文字", text)

@@ -247,6 +247,7 @@ func TestCangjieFollow(t *testing.T) {
 		s := New(model)
 		s.SetLayout(layout.Cangjie)
 		s.CangjieFollow, s.CangjieGuess, s.DocumentContextOff = !opt.Off, opt.Guess, opt.ContextOff
+		s.NoLearning = opt.NoLearning
 		if opt.Neural {
 			s.Rerank = rerank.Options{ContextRunes: rerank.MaxContextRunes}
 		}

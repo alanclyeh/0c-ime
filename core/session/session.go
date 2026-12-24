@@ -230,7 +230,9 @@ type Session struct {
 	predictions        []string // 剛列出的聯想詞；只在下一個請求之前有效（predict.go）
 	predictedLeft      string   // predictions 接在哪個前詞之後；開頭詞是句首
 	recentText         string   // 外殼確認後的自身提交文字（最多 rerank.MaxContextRunes 字），給需要前文的評分器與倉頡聯想
+	lastSent           string   // recentText 最後一次送出的那一段，下一次倉頡送出跟它配成一組（learnCangjie）
 	pendingRecent      string
+	pendingSent        string                 // 待確認的 lastSent
 	digitLeft          bool                   // 游標前一個字是阿拉伯數字（#337，digit_before.go）；只在記憶體
 	rerankCache        map[string]rerankEntry // 分段神經決策快取；提交／取消時清空
 	rerankMemo         map[int]segMemo        // 段級輸入摘要：輸入全同的段整段跳過（含 N-best）；提交／取消時清空
@@ -597,15 +599,17 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 		s.paletteCommit = false
 		s.refresh()
 		commit = s.snapshot().Text() // direct palette output is exact; no punctuation/model rewrite.
-		recent, quiet := "", s.codeShown
+		sent, recent, quiet := commit, "", s.codeShown
 		if done && r.Type != proto.Toggle && r.Type != proto.Mode && r.Type != proto.CapsLock {
 			// 倉頡逐字送出，每次都要接上前文。切換模式時送出的是英文模式留下的字，不算。
-			recent = s.recentCommit(commit)
+			recent = s.recentCommit(sent)
+			s.learnCangjie(sent, recent) // 學的是轉簡體之前的繁體
 		}
 		commit = s.output(commit, commit, s.readingPins(commit))
 		s.reset()
 		if recent != "" {
-			s.pendingRecent, s.pendingContextID, s.pendingQuiet = recent, uint64(s.rev+1), quiet
+			s.pendingRecent, s.pendingSent = recent, sent
+			s.pendingContextID, s.pendingQuiet = uint64(s.rev+1), quiet
 		}
 	}
 	if commit != "" && (s.CJKLatinSpace || s.CJKDigitSpace) && !private {

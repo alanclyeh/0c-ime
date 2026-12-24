@@ -223,6 +223,8 @@ static bool remove_all(zc_personal *p, const word_set *set, const char *const *w
         drop(p,BI,x->key);
         drop(p,BI_RD,x->key);
     }
+    for (node *x = p->fields[CANGJIE_PAIRS].head; x; x = x->next)
+        if (x->v && set_matches(set,x->key,PAIR)) drop(p,CANGJIE_PAIRS,x->key);
     for (size_t i=0; i<count; ++i) drop_uni(p,words[i]);
     for (node *x = p->fields[PICKED].head; x; x = x->next)
         if (!filter_list(p,PICKED,x->key,set)) return false;
