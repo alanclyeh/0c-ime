@@ -59,6 +59,25 @@ func TestCangjieTableMatchesGo(t *testing.T) {
 	}
 }
 
+// 由字找碼：碼表裡每個字的碼與順序兩邊相同，表外的字沒有碼。
+func TestCangjieCodesMatchGo(t *testing.T) {
+	var commands, want []string
+	for _, char := range append(cangjie.Chars(), "a", "😀", "我們") {
+		commands = append(commands, "cangjie_codes\t"+char+"\t")
+		line := ""
+		for _, code := range cangjie.CodesOf(char) {
+			line += code + " "
+		}
+		want = append(want, line)
+	}
+	got := decodeLines(t, modelFiles(t, t.TempDir()), commands)[1:]
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("%s C %q，Go %q", commands[i], got[i], want[i])
+		}
+	}
+}
+
 // 兩個引擎對同一批打錯的碼猜到的字、碼、分數與順序都相同。
 func TestCangjieNearMatchesGo(t *testing.T) {
 	keys := map[string]bool{"x": true, "zzzzzz": true}
@@ -102,6 +121,10 @@ func TestCangjie(t *testing.T) {
 		}
 		return openProbe(t, sessiontest.Pinyin, fmt.Sprintf("%s\t5\t%d,0,%d,%s", open, flags, opt.Columns, opt.SelectionKeys)).send
 	})
+}
+
+func TestCangjieLookupWords(t *testing.T) {
+	sessiontest.RunCangjieLookup(t, openProbe(t, sessiontest.CangjieLookupWords, "s\t5\t0,0,0,1234567890").send)
 }
 
 // 整張碼表的每個碼，猜字開或關時 C 引擎每一鍵的畫面都相同。

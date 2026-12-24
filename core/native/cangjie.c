@@ -148,6 +148,25 @@ bool zc_cangjie_viable(const char *code) {
     return *code && i<ROWS && !strncmp(table[i].code,code,strlen(code));
 }
 
+// 好打的在前：難字鍵 x 開頭的排最後，再來短的在前。
+static size_t code_rank(size_t i) {
+    return strlen(table[i].code)+(*table[i].code=='x' ? ZC_CANGJIE_CODE : 0);
+}
+
+size_t zc_cangjie_codes(const char *text, size_t rows[ZC_CANGJIE_CODES]) {
+    char key[sizeof(table[0].text)]={0}; // 補滿 0，整欄一起比，查碼時同音字多也不會慢
+    size_t n=0, bytes=strlen(text);
+    if (bytes>=sizeof(key)) return 0;
+    memcpy(key,text,bytes);
+    for (size_t i=0; i<ROWS && n<ZC_CANGJIE_CODES; ++i) {
+        if (memcmp(table[i].text,key,sizeof(key))) continue;
+        size_t at=n++;
+        for (; at && code_rank(rows[at-1])>code_rank(i); --at) rows[at]=rows[at-1];
+        rows[at]=i;
+    }
+    return n;
+}
+
 void zc_cangjie_radicals(const char *code, char out[ZC_CANGJIE_TEXT]) {
     static const char radicals[]="日月金木水火土竹戈十大中一弓人心手口尸廿山女田難卜重";
     size_t n=0;
