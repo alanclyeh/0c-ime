@@ -58,6 +58,25 @@ func TestCangjieTableMatchesGo(t *testing.T) {
 	}
 }
 
+// 由字找碼：碼表裡每個字的碼與順序兩邊相同，表外的字沒有碼。
+func TestCangjieCodesMatchGo(t *testing.T) {
+	var commands, want []string
+	for _, char := range append(cangjie.Chars(), "a", "😀", "我們") {
+		commands = append(commands, "cangjie_codes\t"+char+"\t")
+		line := ""
+		for _, code := range cangjie.CodesOf(char) {
+			line += code + " "
+		}
+		want = append(want, line)
+	}
+	got := decodeLines(t, modelFiles(t, t.TempDir()), commands)[1:]
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("%s C %q，Go %q", commands[i], got[i], want[i])
+		}
+	}
+}
+
 // C 引擎跑 Go 引擎的同一份案例，每一步的畫面都要相同。
 func TestCangjie(t *testing.T) {
 	sessiontest.RunCangjie(t, func(t *testing.T, opt sessiontest.CangjieOptions) func(proto.Request) proto.Snapshot {

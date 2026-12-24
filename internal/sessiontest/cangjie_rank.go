@@ -16,7 +16,7 @@ type CangjieRank struct {
 }
 
 // CangjieRankChars 是評分器字表裡案例會用到的字，其他字都評不了分。
-const CangjieRankChars = "自己已㔾我牫么䇝你，ぁか"
+const CangjieRankChars = "自己已㔾我牫么䇝你，ぁか是世"
 
 type cangjieRankCase struct {
 	name     string
@@ -82,6 +82,10 @@ func RunCangjieRank(t *testing.T, open func(*testing.T, CangjieRank) (func(proto
 		}, "自 自牫"},
 		{"萬用字元找到很多字時只重排前 16 個", prefer("牫", 9), []cangjieStep{
 			{"h b u Space", "自⏎"}, {"@confirm h * i", "竹＊戈 [1牫] 2我 3么 4的 5鬼 6私 7丢 8箋 9凡 0筏 1/15"},
+		}, "自"},
+		{"查碼重排", prefer("世", 9), []cangjieStep{
+			{"* * g 4", "查ㄕˋ [1是（日一卜人 amyo）] 2世（心廿 pt）"}, {"Escape", ""},
+			{"h b u Space", "自⏎"}, {"@confirm * * g 4", "查ㄕˋ [1世（心廿 pt）] 2是（日一卜人 amyo）"}, {"Space", "世⏎ 世：心廿 pt"},
 		}, "自"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

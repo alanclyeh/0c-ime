@@ -1227,7 +1227,7 @@ func (s Settings) valueHints(goos, key string) map[string]string {
 			LayoutHsu:      "只用字母鍵，聲調是 d f j s，一聲按空白；這時沒有中英混打。",
 			LayoutPinyin:   "ni3hao3 是「你好」，1–4 是四聲、5 是輕聲，ü 打 v；這時沒有中英混打。",
 			LayoutXiaohe:   "每兩鍵一個音節，nihc 是「你好」；這時沒有中英混打。",
-			LayoutCangjie:  "直接打倉頡碼，hqi 是「我」，忘了的字根用 * 代替（h*i）；這時沒有中英混打。",
+			LayoutCangjie:  "直接打倉頡碼，hqi 是「我」，忘了的字根用 * 代替（h*i），整個字都忘了就按 ** 再用標準（大千）注音查；這時沒有中英混打。",
 		}
 	case "shift-symbol-halfwidth":
 		if s.KeyboardLayout == LayoutCangjie {

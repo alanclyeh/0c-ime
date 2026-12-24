@@ -2,6 +2,7 @@ package cangjie
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -153,5 +154,36 @@ func BenchmarkMatch(b *testing.B) {
 				Match(pattern)
 			}
 		})
+	}
+}
+
+// 由字找到的每個碼打回去都有那個字，難字鍵 x 開頭的排最後，其餘短的在前。
+func TestCodesOf(t *testing.T) {
+	total := 0
+	for _, char := range Chars() {
+		list := CodesOf(char)
+		total += len(list)
+		for i, code := range list {
+			if !slices.Contains(Lookup(code), char) {
+				t.Errorf("%s 的碼 %s 查不到它", char, code)
+			}
+			if i > 0 && list[i-1][0] == 'x' && code[0] != 'x' {
+				t.Errorf("%s：%v 的 x 開頭沒有排最後", char, list)
+			}
+		}
+	}
+	rows := 0
+	for _, code := range Codes() {
+		rows += len(Lookup(code))
+	}
+	if total != rows {
+		t.Errorf("由字找到 %d 個碼，碼表有 %d 筆", total, rows)
+	}
+	for char, want := range map[string]string{
+		"我": "hqi", "的": "hapi hapm", "鬼": "hi xhi", "於": "ysoy ysoim", "枦": "dhs dis dms xdhs xdms", "a": "",
+	} {
+		if got := strings.Join(CodesOf(char), " "); got != want {
+			t.Errorf("%s：%s，應為 %s", char, got, want)
+		}
 	}
 }

@@ -25,6 +25,7 @@ import (
 //   - * 是萬用字元，代表零到多個字根。只有 * 時不列候選；選了字就提示它的碼（「我：竹手戈 hqi」），
 //     下次可以直接打。只有 * 時接著打數字或標點，* 就是字面的星號，先放進組字再照一般規則處理那一鍵（5*3）；
 //     只要一個 * 時按空白或 Enter，或用數字鍵盤的 *。
+//   - ** 用注音查碼（cangjie_lookup.go）。
 //   - Backspace 刪一碼、Esc 清掉碼、Enter 照字面送出字母（同漢語拼音）。
 //   - 倉頡沒有整句組字：每個請求結束時，選好的字、標點與符號都直接送出（cangjieDone）。
 
@@ -34,16 +35,22 @@ func (s *Session) cangjiePending() bool { return s.cjCode != "" }
 // setCangjie 把碼換成 code 並開它的候選，空字串表示結束打碼。
 func (s *Session) setCangjie(code string) {
 	s.cjCode, s.cand = code, nil
-	chars, highlight := cangjie.Lookup(code), 0
-	if strings.Contains(code, cangjie.Wildcard) {
+	var chars, notes []string
+	highlight := 0
+	switch {
+	case code == cangjieLookup:
+		chars = s.cangjieSort(s.lookupChars())
+		notes = lookupNotes(chars)
+	case strings.Contains(code, cangjie.Wildcard):
 		chars, _ = cangjie.Match(code)
 		chars = s.cangjieSort(chars)
-	} else {
+	default:
+		chars = cangjie.Lookup(code)
 		highlight = s.cangjieHighlight(chars)
 	}
 	if chars != nil {
 		s.openSymbols(chars, s.cursor, 0, false)
-		s.cand.cursor = highlight
+		s.cand.cursor, s.cand.notes = highlight, notes
 	}
 }
 
@@ -127,12 +134,23 @@ func descending(chars []string, score map[string]float64) {
 	slices.SortStableFunc(chars, func(a, b string) int { return cmp.Compare(score[b], score[a]) })
 }
 
-// endCangjie 在選了候選 char 後結束打碼。用萬用字元找到的字提示符合的碼。
+// eraseCangjie 刪一碼。查碼時刪注音。
+func (s *Session) eraseCangjie() {
+	if s.cjCode == cangjieLookup {
+		s.eraseLookup()
+		return
+	}
+	s.setCangjie(s.cjCode[:len(s.cjCode)-1])
+}
+
+// endCangjie 在選了候選 char 後結束打碼。用萬用字元找到的字提示符合的碼，查碼的字提示所有的碼。
 func (s *Session) endCangjie(char string) {
-	if strings.Contains(s.cjCode, cangjie.Wildcard) {
+	if s.cjCode == cangjieLookup {
+		s.notices = append(s.notices, char+"："+codeText(cangjie.CodesOf(char)...))
+	} else if strings.Contains(s.cjCode, cangjie.Wildcard) {
 		chars, codes := cangjie.Match(s.cjCode)
 		if i := slices.Index(chars, char); i >= 0 {
-			s.notices = append(s.notices, char+"："+cangjie.Radicals(codes[i])+" "+codes[i])
+			s.notices = append(s.notices, char+"："+codeText(codes[i]))
 		}
 	}
 	s.cjCode = ""
@@ -151,16 +169,21 @@ func (s *Session) cangjieKey(k string) bool {
 	if s.cand == nil {
 		s.setCangjie(s.cjCode) // 宿主關過候選窗（proto.Close）時重開
 	}
+	if s.cjCode == cangjieLookup {
+		return s.lookupKey(k)
+	}
 	_, keypad := proto.KeypadChar(k)
 	switch {
 	case letter:
-		if code := s.cjCode + k; cangjie.Viable(code) {
+		if code := s.cjCode + k; code == cangjieLookup {
+			s.startLookup()
+		} else if cangjie.Viable(code) {
 			s.setCangjie(code)
 		} else {
 			s.bell = s.ZhuyinErrorHint
 		}
 	case k == proto.KeyBackspace, k == proto.KeyShiftBackspace:
-		s.setCangjie(s.cjCode[:len(s.cjCode)-1])
+		s.eraseCangjie()
 	case k == proto.KeyEscape:
 		s.setCangjie("")
 	case k == proto.KeyEnter:

@@ -172,6 +172,45 @@ func Codes() []string {
 // radicals 是 a 到 z 的字根。x 是難字鍵，z 是重複字與符號的開頭。
 var radicals = strings.Split("日月金木水火土竹戈十大中一弓人心手口尸廿山女田難卜重", "")
 
+// Chars 依碼表順序回傳所有的字，不重複，供測試比對兩個引擎的碼表。
+func Chars() []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, e := range table() {
+		for _, char := range e.chars {
+			if !seen[char] {
+				seen[char] = true
+				out = append(out, char)
+			}
+		}
+	}
+	return out
+}
+
+// codes 是每個字的所有碼，好打的在前：難字鍵 x 開頭的排最後，再來短的在前，一樣長時照碼的位元組順序。
+var codes = sync.OnceValue(func() map[string][]string {
+	out := map[string][]string{}
+	for _, e := range table() {
+		for _, char := range e.chars {
+			out[char] = append(out[char], e.code)
+		}
+	}
+	for _, list := range out {
+		slices.SortStableFunc(list, func(a, b string) int { return codeRank(a) - codeRank(b) })
+	}
+	return out
+})
+
+func codeRank(code string) int {
+	if code[0] == 'x' {
+		return len(code) + MaxCode
+	}
+	return len(code)
+}
+
+// CodesOf 回傳 char 的所有碼，好打的在前；碼表沒有這個字時回傳 nil。回傳的切片不可修改。
+func CodesOf(char string) []string { return codes()[char] }
+
 // Radicals 把碼換成組字區顯示的字根，hqi 是「竹手戈」，h*i 是「竹＊戈」。
 func Radicals(code string) string {
 	var b strings.Builder

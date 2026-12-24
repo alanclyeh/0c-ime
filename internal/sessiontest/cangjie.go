@@ -29,7 +29,7 @@ type cangjieCase struct {
 	steps []cangjieStep
 }
 
-// cangjieView 把一段按鍵的結果寫成一行：送出的文字加 ⏎、組字區、這一頁的候選（反白的加中括號）、頁碼（超過一頁時）、
+// cangjieView 把一段按鍵的結果寫成一行：送出的文字加 ⏎、組字區、這一頁的候選（附註加括號，反白的加中括號）、頁碼（超過一頁時）、
 // 響鈴 ♪、提示，以及最後一鍵交還應用程式時的 ↩。
 func cangjieView(commit string, s proto.Snapshot) string {
 	var out []string
@@ -42,6 +42,9 @@ func cangjieView(commit string, s proto.Snapshot) string {
 	if c := s.Candidates; c != nil {
 		for i, it := range c.Items {
 			item := it.Key + it.Text
+			if it.Note != "" {
+				item += "（" + it.Note + "）"
+			}
 			if i == c.Highlight {
 				item = "[" + item + "]"
 			}
@@ -175,8 +178,43 @@ var cangjieCases = []cangjieCase{
 		{"h q i Space", "我⏎"}, // 直接打碼不提示
 	}},
 	{name: "只有萬用字元", steps: []cangjieStep{
-		{"*", "＊"}, {"*", "＊ ♪"}, {"q i", "＊手戈 [1我] 2找 3払 4扩 5牫 6螣 7鋨 8涐 9俄 0哦 1/4"}, {"Escape", ""},
+		{"* q i", "＊手戈 [1我] 2找 3払 4扩 5牫 6螣 7鋨 8涐 9俄 0哦 1/4"}, {"Escape", ""},
 		{"* Backspace", ""}, {"* Enter", "*⏎"}, {"h * i Enter", "h*i⏎"}, {"KP*", "↩"},
+	}},
+	{name: "用注音查碼", steps: []cangjieStep{
+		{"*", "＊"}, {"*", "查"}, {"j i", "查ㄨㄛ"}, {"3", "查ㄨㄛˇ [1我（竹手戈 hqi）]"}, {"1", "我⏎ 我：竹手戈 hqi"},
+		{"* * 2 k 7 Space", "的⏎ 的：竹日心戈 hapi、竹日心一 hapm"},
+		{"* * v u Space", "查ㄒㄧ [1西（一金田 mcw）]"}, {"Enter", "西⏎ 西：一金田 mcw"}, // 一聲是空白
+		{"* * i j 3 @select:0", "我⏎ 我：竹手戈 hqi"}, {"* * j i 3 KP1", "我⏎ 我：竹手戈 hqi"},
+		{"h q i Space", "我⏎"}, // 之後照常打碼，不提示
+	}},
+	{name: "查碼的同音字", steps: []cangjieStep{
+		{"* * g 4", "查ㄕˋ [1是（日一卜人 amyo）] 2世（心廿 pt）"}, {"Down", "查ㄕˋ 1是（日一卜人 amyo） [2世（心廿 pt）]"},
+		{"Space", "世⏎ 世：心廿 pt"},
+		{"* * g 4 @close", "查ㄕˋ"}, {"2", "世⏎ 世：心廿 pt"}, // 宿主關過候選窗時重開
+	}},
+	{name: "查碼的編輯", steps: []cangjieStep{
+		{"* * j i 3 Backspace", "查ㄨㄛ"}, {"@backspace", "查ㄨ"}, {"ShiftBackspace", "查"}, {"Backspace", ""}, {"Backspace", "↩"},
+		{"* * g 4 Backspace Backspace j i 3 Space", "我⏎ 我：竹手戈 hqi"},
+		{"* * j i 3 Escape", ""}, {"* * j Escape", ""}, {"* * Escape", ""}, {"Escape", "↩"},
+		{"* * j i 3 Backspace Escape * *", "查"}, {"Escape", ""}, // 上次的注音不留下來
+		{"* * j Delete", "查ㄨ"}, {"Escape", ""},
+	}},
+	{name: "查碼不收的按鍵", steps: []cangjieStep{
+		{"* *", "查"}, {"3", "查 ♪"}, {"Space", "查 ♪"}, {"*", "查 ♪"}, {"A", "查 ♪"}, {"Enter", "查 ♪"}, {"Tab", "查 ♪"}, {"Down", "查 ♪"}, {"KP1", "查 ♪"}, {"=", "查 ♪"}, {"`", "查 ♪"},
+		{"j i 4", "查ㄨㄛ ♪"}, {"3", "查ㄨㄛˇ [1我（竹手戈 hqi）]"}, // 沒有字的讀音不收聲調
+		{"j", "查ㄨㄛˇ [1我（竹手戈 hqi）] ♪"}, {",", "查ㄨㄛˇ [1我（竹手戈 hqi）] ♪"}, {"5", "查ㄨㄛˇ [1我（竹手戈 hqi）]"},
+		{"Delete", "查ㄨㄛˇ [1我（竹手戈 hqi）]"}, {"Tab", "查ㄨㄛˇ [1我（竹手戈 hqi）]"}, {"KP*", "查ㄨㄛˇ [1我（竹手戈 hqi）]"},
+	}},
+	{name: "查碼時切換與失焦", steps: []cangjieStep{
+		{"* * j i @toggle", ""}, {"a", "↩"}, {"@toggle", ""}, {"* * j i 3 @commit", ""}, {"* * j i 3 @cancel", ""},
+		{"* * j @capslock:on", ""}, {"@capslock:off", ""}, {"h q i Space", "我⏎"},
+	}},
+	{name: "查碼：每頁九個、選字鍵是字母", opt: CangjieOptions{PageSize9: true, SelectionKeys: "asdfghjkl"}, steps: []cangjieStep{
+		{"* * g 4 a", "查ㄕˋ [1是（日一卜人 amyo）] 2世（心廿 pt） ♪"}, {"0", "查ㄕˋ [1是（日一卜人 amyo）] 2世（心廿 pt） ♪"}, {"2", "世⏎ 世：心廿 pt"},
+	}},
+	{name: "查碼：輸出簡體字", opt: CangjieOptions{Simplified: true}, steps: []cangjieStep{
+		{"* * e j i 6", "查ㄍㄨㄛˊ [1國（田戈口一 wirm）]"}, {"Space", "国⏎ 國：田戈口一 wirm"},
 	}},
 	{name: "字面的星號", steps: []cangjieStep{
 		{"* 3", "*3⏎"}, {"* 1 0", "*1⏎ ↩"}, {"* Space", "*⏎"}, {"* ,", "*，⏎"}, {"* (", "*（⏎"}, {"* /", "*/⏎"}, {"* A", "*A⏎"},
