@@ -56,8 +56,8 @@ func (s *Session) decodeAroundUnreadable() map[int]string {
 	}
 	// 只是顯示用的解碼，不能改掉候選查詢沿用的前文、證據與更正設定；神經選字借用 path 逐段送出，
 	// 完成後還原（保底狀態沒有路徑，也不留神經次佳提示）。
-	saved, path, hint, left := *s.dec, s.path, s.hint, s.neuralLeft
-	defer func() { *s.dec, s.path, s.hint, s.neuralLeft = saved, path, hint, left }()
+	saved, path, hint, left := *s.dec, s.path, s.hint, s.recentText
+	defer func() { *s.dec, s.path, s.hint, s.recentText = saved, path, hint, left }()
 	var segs []decode.Seg // 字面符號與各段解出的詞，依位置排列
 	var runs [][2]int
 	for start := 0; start < len(lat); {
@@ -100,9 +100,9 @@ func (s *Session) decodeAroundUnreadable() map[int]string {
 					break
 				}
 			}
-			s.neuralLeft = left
+			s.recentText = left
 			if from > 0 {
-				s.neuralLeft = ""
+				s.recentText = ""
 			}
 			s.path = slices.DeleteFunc(slices.Clone(segs), func(g decode.Seg) bool { return g.Start < from || g.End > r[1] })
 			s.rerankSegment(lat, r[0], r[1])

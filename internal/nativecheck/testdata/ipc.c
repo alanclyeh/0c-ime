@@ -308,6 +308,7 @@ int run_driver(int argc, char **argv) {
         rank.model.vocab=scorer.vocab;
         opts.document_context_off=style&(1<<22);
         opts.cangjie_guess=style&(1<<24);
+        opts.chinese_completion_off=style&(1<<25);
     }
     const char *error=NULL;
     zc_service *service=zc_service_open((zc_service_config){
