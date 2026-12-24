@@ -225,11 +225,14 @@ bool zc_personal_follow(zc_personal *p, const char *left, const char *w) {
 bool zc_personal_send(zc_personal *p, const char *left, const char *w, const char *recent, zc_undo **out) {
     if (out) *out = NULL;
     p->writing = true;
-    if (*left && !zc_personal_forgotten(p,w)) {
+    char *whole = join(left,"",w); // 分兩次打出忘記過的詞也不再記
+    if (!whole) p->failed = true;
+    else if (*left && !zc_personal_forgotten(p,w) && !zc_personal_forgotten(p,whole)) {
         char *k = join(left,"\t",w);
         if (!k || !addnum(p,CANGJIE_PAIRS,k,0.25)) p->failed = true;
         free(k);
     }
+    free(whole);
     size_t chars = 0;
     for (const char *c=recent; *c; ++c) chars += (*c&0xc0)!=0x80;
     for (const char *c=recent; *c && !p->failed; ++c) {

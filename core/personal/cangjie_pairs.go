@@ -17,7 +17,7 @@ const cangjiePairLimit = 20000
 func (m *Model) LearnSend(left, sent, recent string) {
 	s := m.Store
 	r := m.recording()
-	if left != "" && !s.Tombstones[sent] {
+	if left != "" && !s.Tombstones[sent] && !s.Tombstones[left+sent] { // 分兩次打出忘記過的詞也不再記
 		k := pair(left, sent)
 		m.Gen++
 		noteFloat(r.cangjiePairs, s.CangjiePairs, k)

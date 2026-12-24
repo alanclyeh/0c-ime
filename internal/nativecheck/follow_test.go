@@ -208,6 +208,8 @@ func TestCangjiePairsSaved(t *testing.T) {
 	save()
 	u = undoable("X+\t好中\t1", func() { m.Forget("好中") })
 	save()
+	send("好", "中") // 忘記過的詞分兩次打出也不再記
+	save()
 	restore(u)
 	u = undoable("send+\t天\t氣", func() { m.LearnSend("天", "氣", "") })
 	advance(3200)
