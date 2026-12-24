@@ -84,7 +84,7 @@ pub fn find_updater(
     if let Some(dir) = system_libexec {
         candidates.push(dir.join(updater_name()));
     }
-    candidates.into_iter().find(|p| usable(p)).ok_or_else(|| "找不到 0c-update；請重新安裝靈犀注音".to_string())
+    candidates.into_iter().find(|p| usable(p)).ok_or_else(|| format!("找不到 0c-update；請重新安裝{}", if cfg!(target_os = "macos") { " 0cj" } else { "靈犀注音" }))
 }
 
 fn valid_key(key: &str) -> bool {
@@ -253,7 +253,13 @@ pub fn browser_url(url: &str) -> Result<&str, String> {
     const HUGGING_FACE: &str = "https://huggingface.co/";
     const GUIDE: &str = "https://0c.biggo.com/guide/";
     const UPDATES: &str = "https://0c.biggo.com/updates/";
-    if url == UPDATES {
+    // macOS 版（0cj）的說明、回報與更新紀錄在自己的 repo（ui/brand.js），只放行這三個網址本身。
+    const REPO_PAGES: [&str; 3] = [
+        "https://github.com/alanclyeh/0cj-ime",
+        "https://github.com/alanclyeh/0cj-ime/issues",
+        "https://github.com/alanclyeh/0cj-ime/releases",
+    ];
+    if url == UPDATES || REPO_PAGES.contains(&url) {
         return Ok(url);
     }
     let path_ok = |path: &str| {
@@ -268,7 +274,11 @@ pub fn browser_url(url: &str) -> Result<&str, String> {
                 None => path_ok(rest),
             }
         } else {
-            return Err("只能開啟 Hugging Face、靈犀注音說明文件或更新紀錄的網址".to_string());
+            return Err(if cfg!(target_os = "macos") {
+                "只能開啟 Hugging Face 或 0cj 的 GitHub 頁面".to_string()
+            } else {
+                "只能開啟 Hugging Face、靈犀注音說明文件或更新紀錄的網址".to_string()
+            });
         };
     if ok {
         Ok(url)
@@ -903,6 +913,32 @@ mod tests {
             "https://0c.biggo.com/download/",
             "https://evil.example/updates/",
             "https://0c.biggo.com/updates/ --flag",
+        ] {
+            assert!(browser_url(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn browser_url_allows_only_the_listed_repo_pages() {
+        for ok in [
+            "https://github.com/alanclyeh/0cj-ime",
+            "https://github.com/alanclyeh/0cj-ime/issues",
+            "https://github.com/alanclyeh/0cj-ime/releases",
+        ] {
+            assert_eq!(browser_url(ok), Ok(ok));
+        }
+        for bad in [
+            "http://github.com/alanclyeh/0cj-ime",
+            "https://github.com/alanclyeh/0cj-ime/",
+            "https://github.com/alanclyeh/0cj-ime/issues/new",
+            "https://github.com/alanclyeh/0cj-ime/issues?q=1",
+            "https://github.com/alanclyeh/0cj-ime/releases/download/x/y.pkg",
+            "https://github.com/alanclyeh/0cj-ime/#readme",
+            "https://github.com/alanclyeh/0cj-ime-evil",
+            "https://github.com/alanclyeh",
+            "https://github.com/evil/0cj-ime",
+            "https://github.com.evil.example/alanclyeh/0cj-ime",
+            "https://github.com/alanclyeh/0cj-ime --flag",
         ] {
             assert!(browser_url(bad).is_err(), "{bad:?}");
         }
