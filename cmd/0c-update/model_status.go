@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/0c-biggo/0c-ime/internal/autoupdate"
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
 // modelStatus 只查詢已執行的引擎，不為了查看狀態啟動引擎或模型。
@@ -64,7 +65,7 @@ func modelStateLabel(value any, fallback string) string {
 	case "not_installed":
 		return "未附模型，使用" + fallback
 	case "runtime_missing": // 找到模型，但安裝裡沒有推論程式 0c-neural（隨套件出貨，不見了只能重新安裝）
-		return "缺少推論程式（請重新安裝靈犀注音），使用" + fallback
+		return "缺少推論程式（請重新安裝" + product.Title + "），使用" + fallback
 	case "closed":
 		return "已停止，使用" + fallback
 	default:

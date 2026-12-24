@@ -3,6 +3,8 @@ package autoupdate
 import (
 	"testing"
 	"time"
+
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
 // 設定程式「更新方式」選「下載後詢問」（ask，#340）：已經下載好、等閒置的那一版改成等你按「立即安裝」，並且照樣通知有新版本；
@@ -47,7 +49,7 @@ func TestTurningAutoUpdateOffStillNotifiesNewVersion(t *testing.T) {
 			t.Fatalf("通知時間 %v，要 %v", at, want)
 		}
 	}
-	if p.notices[0] != "靈犀注音有新版本" {
+	if p.notices[0] != product.Title+"有新版本" {
 		t.Fatalf("通知標題 %q", p.notices[0])
 	}
 	if n := notice(s); n.Action != "finish" || n.TargetVersion != "0.1.0-dev.18" {

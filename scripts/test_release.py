@@ -378,7 +378,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(build_settings_macos.APP_NAME, package_macos.SETTINGS_BUNDLE)
         self.assertEqual(plist["CFBundleShortVersionString"], "0.1.0")
         self.assertEqual(plist["CFBundleVersion"], "100.1.3043000")
-        self.assertEqual(plist["CFBundleIdentifier"], "com.biggo.0c.settings")
+        self.assertEqual(plist["CFBundleIdentifier"], "io.github.alanclyeh.0cj.settings")
         self.assertTrue(plist["LSMultipleInstancesProhibited"])
         self.assertNotIn("LSUIElement", plist)  # 設定程式是一般視窗程式，要出現在 Dock
         with self.assertRaises(ValueError):
@@ -406,10 +406,10 @@ class ReleaseTests(unittest.TestCase):
         xml.dom.minidom.parseString(text.encode("utf-8"))
         self.assertIn('<installation-check script="checkInstalledVersion()"/>', text)
         self.assertIn(f'"{macos_version.bundle_version("0.2.0")}"', text)
-        self.assertIn("/Library/Input Methods/0c.app", text)
+        self.assertIn("/Library/Input Methods/0cj.app", text)
         self.assertIn("這個安裝檔是 0.2.0", text)
-        self.assertIn('\\"$HOME/Library/Application Support/0c/bin/0c-update\\" rollback', text)
-        self.assertIn("<title>靈犀注音 0.2.0</title>", text)
+        self.assertIn('\\"$HOME/Library/Application Support/0cj/bin/0c-update\\" rollback', text)
+        self.assertIn("<title>0cj 0.2.0</title>", text)
 
     def test_macos_pkg_pages_do_not_ask_upgraders_to_log_out(self):
         # #170：安裝時已結束舊的輸入法程式，升級不必登出；第一次安裝找不到輸入來源時才請使用者重新登入。
@@ -432,8 +432,8 @@ class ReleaseTests(unittest.TestCase):
                 macos_version.bundle_version(bad)
 
     def test_macos_signing_seals_nested_apps_before_the_outer_app(self):
-        outer = self.root / "0c.app"
-        files = ["Contents/MacOS/0c", "Contents/MacOS/0c-update", "Contents/MacOS/0c-mcp", "Contents/Resources/data/lexicon.bin",
+        outer = self.root / "0cj.app"
+        files = ["Contents/MacOS/0cj", "Contents/MacOS/0c-update", "Contents/MacOS/0c-mcp", "Contents/Resources/data/lexicon.bin",
                  "Contents/Helpers/0c-settings.app/Contents/MacOS/0c-settings",
                  "Contents/Helpers/0c-settings.app/Contents/Info.plist",
                  package_macos.SETTINGS_LAUNCHER + "/Contents/MacOS/0c-settings-launcher",
@@ -444,7 +444,7 @@ class ReleaseTests(unittest.TestCase):
             path.write_bytes(b"x")
         nested = outer / "Contents/Helpers/0c-settings.app"
         launcher = outer / package_macos.SETTINGS_LAUNCHER
-        machos = {outer / "Contents/MacOS/0c", outer / "Contents/MacOS/0c-update", outer / "Contents/MacOS/0c-mcp", nested / "Contents/MacOS/0c-settings",
+        machos = {outer / "Contents/MacOS/0cj", outer / "Contents/MacOS/0c-update", outer / "Contents/MacOS/0c-mcp", nested / "Contents/MacOS/0c-settings",
                   launcher / "Contents/MacOS/0c-settings-launcher"}
         order = package_macos.signing_order(outer, lambda p: p in machos)
         self.assertEqual(order[-1], outer)
@@ -460,18 +460,17 @@ class ReleaseTests(unittest.TestCase):
     def test_macos_launcher_has_independent_identity_and_searchable_names(self):
         self.assertEqual(package_macos.SETTINGS_LAUNCHER, "Contents/Helpers/0c-settings-launcher.app", "must use a standard nested-code location so stapling does not break the outer seal")
         info = plistlib.loads((packager.ROOT / "platforms/macos/SettingsLauncher/Info.plist").read_bytes())
-        self.assertEqual(info["CFBundleIdentifier"], "com.biggo.0c.settings-launcher")
+        self.assertEqual(info["CFBundleIdentifier"], "io.github.alanclyeh.0cj.settings-launcher")
         self.assertNotEqual(info["CFBundleIdentifier"], build_settings_macos.info_plist("0.1.0-dev.55")["CFBundleIdentifier"])
         self.assertEqual(info["CFBundleExecutable"], "0c-settings-launcher")
-        self.assertIn("靈犀注音", info["CFBundleDisplayName"])
-        self.assertIn("0c", info["CFBundleDisplayName"])
+        self.assertEqual(info["CFBundleDisplayName"], build_settings_macos.NAME)
         self.assertTrue(info["LSUIElement"])
         self.assertTrue(info["0cManagedSettingsLauncher"])
         self.assertEqual(info["LSMinimumSystemVersion"], "13.0")
 
     def test_macos_notarization_staples_and_assesses_the_launcher_and_outer_app(self):
         stage, temp = self.root / "stage", self.root / "notary"
-        (stage / "0c.app" / package_macos.SETTINGS_LAUNCHER).mkdir(parents=True)
+        (stage / "0cj.app" / package_macos.SETTINGS_LAUNCHER).mkdir(parents=True)
         def run(args, **kwargs):
             if "submit" in args:
                 return subprocess.CompletedProcess(args, 0, '{"id":"test-ticket","status":"Accepted"}', "")
@@ -479,11 +478,11 @@ class ReleaseTests(unittest.TestCase):
         with patch.object(package_macos.subprocess, "run", side_effect=run) as mocked:
             package_macos.notarize(stage, temp, "test-profile")
         calls = [c.args[0] for c in mocked.call_args_list]
-        for app in (stage / "0c.app" / package_macos.SETTINGS_LAUNCHER, stage / "0c.app"):
+        for app in (stage / "0cj.app" / package_macos.SETTINGS_LAUNCHER, stage / "0cj.app"):
             for action in ("staple", "validate"):
                 self.assertIn(["xcrun", "stapler", action, str(app)], calls)
             self.assertIn(["spctl", "--assess", "--type", "execute", "-vv", str(app)], calls)
-        self.assertIn(["codesign", "--verify", "--deep", "--strict", str(stage / "0c.app")], calls)
+        self.assertIn(["codesign", "--verify", "--deep", "--strict", str(stage / "0cj.app")], calls)
 
     def test_windows_binary_architecture_validation(self):
         import struct

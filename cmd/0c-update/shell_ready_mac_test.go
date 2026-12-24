@@ -54,15 +54,15 @@ func TestMacShellReadyRequiresNewLogin(t *testing.T) {
 }
 
 func TestMacShellMappedInode(t *testing.T) {
-	path := "/Users/test/Library/Input Methods/0c.app/Contents/MacOS/0c"
+	path := "/Users/test/Library/Input Methods/0cj.app/Contents/MacOS/0cj"
 	for _, tc := range []struct {
 		name, output string
 		want         bool
 	}{
 		{"current", "p20\nftxt\ni123\nn" + path + "\n", true},
 		{"old-mapping-at-same-path", "p20\nftxt\ni122\nn" + path + "\n", false},
-		{"other-path", "p20\nftxt\ni123\nn/backup/0c\n", false},
-		{"different-records", "p20\nftxt\ni123\nn/backup/0c\nftxt\ni122\nn" + path + "\n", false},
+		{"other-path", "p20\nftxt\ni123\nn/backup/0cj\n", false},
+		{"different-records", "p20\nftxt\ni123\nn/backup/0cj\nftxt\ni122\nn" + path + "\n", false},
 		{"not-txt", "p20\nf1\ni123\nn" + path + "\n", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -77,16 +77,16 @@ func TestMacShellMappedInode(t *testing.T) {
 // 備份裡的舊副本或換掉前的舊執行檔在執行，才繼續要求重新登入。
 func TestStaleMacShells(t *testing.T) {
 	const home = "/Users/test-user/Library"
-	installed := home + "/Input Methods/0c.app/Contents/MacOS/0c"
-	backup := home + "/Application Support/0c/backups/macos-20261014-090000-1/0c.app"
+	installed := home + "/Input Methods/0cj.app/Contents/MacOS/0cj"
+	backup := home + "/Application Support/0cj/backups/macos-20261014-090000-1/0cj.app"
 	ps := "  101 /usr/libexec/trustd\n" +
 		"  202 " + installed + "\n" +
-		"  303 " + backup + "/Contents/MacOS/0c\n" +
-		"  404 " + home + "/Input Methods/Zuin.app/Contents/MacOS/Zuin\n" +
+		"  303 " + backup + "/Contents/MacOS/0cj\n" +
+		"  404 " + home + "/Input Methods/0c.app/Contents/MacOS/0c\n" +
 		"  505 /Applications/0c Settings.app/Contents/MacOS/0c-settings\n" +
 		"garbage\n"
 	procs := macShellProcesses(ps)
-	if len(procs) != 3 || procs[0].PID != "202" || procs[1].App != backup || procs[2].App != home+"/Input Methods/Zuin.app" {
+	if len(procs) != 2 || procs[0].PID != "202" || procs[1].App != backup {
 		t.Fatalf("processes: %+v", procs)
 	}
 	current := func(ok bool, err error) func(string) (bool, error) {
@@ -102,10 +102,10 @@ func TestStaleMacShells(t *testing.T) {
 		{"nothing-loaded-yet", "  101 /usr/libexec/trustd\n", current(false, errors.New("unused")), nil, false},
 		{"new-shell", "  202 " + installed + "\n", current(true, nil), nil, false},
 		{"two-new-shells", "  202 " + installed + "\n  203 " + installed + "\n", current(true, nil), nil, false},
-		{"backup-copy", "  303 " + backup + "/Contents/MacOS/0c\n", current(true, nil), []string{backup}, false},
-		{"new-and-backup", "  202 " + installed + "\n  303 " + backup + "/Contents/MacOS/0c\n", current(true, nil), []string{backup}, false},
-		{"replaced-executable", "  202 " + installed + "\n", current(false, nil), []string{home + "/Input Methods/0c.app"}, false},
-		{"legacy-zuin-ignored", "  404 " + home + "/Input Methods/Zuin.app/Contents/MacOS/Zuin\n", current(true, nil), nil, false},
+		{"backup-copy", "  303 " + backup + "/Contents/MacOS/0cj\n", current(true, nil), []string{backup}, false},
+		{"new-and-backup", "  202 " + installed + "\n  303 " + backup + "/Contents/MacOS/0cj\n", current(true, nil), []string{backup}, false},
+		{"replaced-executable", "  202 " + installed + "\n", current(false, nil), []string{home + "/Input Methods/0cj.app"}, false},
+		{"official-app-ignored", "  404 " + home + "/Input Methods/0c.app/Contents/MacOS/0c\n", current(true, nil), nil, false},
 		{"lsof-failed", "  202 " + installed + "\n", current(false, errors.New("lsof")), nil, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

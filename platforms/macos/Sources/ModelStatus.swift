@@ -47,8 +47,7 @@ final class ModelStatusMonitor {
     func refresh() {
         guard !querying else { return }
         querying = true
-        let path = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Caches/0c/engine.sock").path
+        let path = Product.runtime().appendingPathComponent("engine.sock").path
         DispatchQueue.global(qos: .utility).async {
             let connection = EngineConnection(path: path, timeout: 0.5)
             var runtime = "not_running"

@@ -1,5 +1,7 @@
 # 靈犀注音設定（Tauri）
 
+macOS 版屬於修改版 [0cj](../macos/independent-app.md)，程式與視窗名稱是「0cj 設定」，bundle ID 是 `io.github.alanclyeh.0cj.settings`。Linux 與 Windows 沿用官方的名稱、路徑與更新來源。畫面內文仍寫「靈犀注音」，「說明」與更新紀錄連結仍開官方官網。
+
 獨立的設定程式（#47）：Rust 外殼＋系統 WebView，畫面是純 HTML／CSS／JS，沒有 npm、沒有打包器。設定邏輯與更新驗證都在 Go；這個程式只呼叫 `0c-update` 的 JSON 契約（[JSON 契約實作](../../cmd/0c-update/contract.go)），沒有網路、登入或機密。
 
 ## 結構
@@ -12,7 +14,8 @@
 | `ui/` | `index.html`、`app.css`、`app.js`；設定項目依契約動態產生。`input-controls.js` 與 `input-controls.css` 負責四個輸入設定頁的選項、滑桿和預覽。`vocab.js` 是「我的詞彙」頁，`models.js` 是「模型」頁，`personal-reset.js` 是「我的詞彙」頁「靈犀學到的」底下的「清除學習紀錄」，`input-styles.js` 是「輸入習慣」頁，`update-mode.js` 是更新方式的顯示名稱、下拉選單的選項與說明（#244、#340），`item-help.js` 是設定項目的選項提示與「說明」連結的判斷（#362），`search.js` 是設定搜尋的比對、分組與標示（#363；畫面與鍵盤操作在 `app.js`） |
 | `test/` | `smoke.sh`（容器 Xvfb 冒煙測試）、`vocab.sh`（我的詞彙）、`models.sh`（模型）、`styles.sh`（輸入習慣）、`scroll.sh`（背景更新保留捲動位置，#268）、`personal.sh`（清除學習紀錄，#301）、`update-mode.sh`（更新頁的更新方式下拉選單，#340）、`help.sh`（選項提示與「說明」連結，#362）、`search.sh`（設定搜尋，#363）、`fake-update.py`（測試用的 0c-update 替身，只模擬 vocab、api 與 models）、`*_test.js`（`node --test`，不碰畫面的判斷）、`scroll_position_test.py`、`item_help_page_test.py`、`search_page_test.py`（Playwright 在 Chromium 與 WebKit 跑真的頁面，各缺一個就跳過） |
 | `build.rs`、`capabilities/main.json` | 只有 `build.rs` 列出的指令能被前端呼叫，capability 只授權這些指令與事件監聽 |
-| `tauri.linux.conf.json` | Linux 的 identifier 改為 `com.biggo.zc.settings`：外掛用它組 D-Bus 服務名，而服務名的每一段不能以數字開頭，`com.biggo.0c.settings` 會讓程式一啟動就 panic。macOS 與 Windows 維持 `com.biggo.0c.settings` |
+| `tauri.linux.conf.json` | Linux 的 identifier 改為 `com.biggo.zc.settings`：外掛用它組 D-Bus 服務名，而服務名的每一段不能以數字開頭，`com.biggo.0c.settings` 會讓程式一啟動就 panic。Windows 維持 `com.biggo.0c.settings` |
+| `tauri.macos.conf.json` | macOS 的名稱改為「0cj 設定」、identifier 改為 `io.github.alanclyeh.0cj.settings` |
 | `tauri.conf.json` | CSP：`default-src 'none'; script-src 'self'; style-src 'self'`；不載入任何遠端內容 |
 
 ## 輸入習慣（#225）
@@ -128,7 +131,7 @@ python3 scripts/build_settings_linux.py --version <版本> --test
 python3 scripts/build_settings_macos.py --version <版本> --test    # 在 Apple Silicon 的 Mac 上
 ```
 
-把 Rust 裝在 `--out` 旁的快取（rustup 以 `--no-modify-path` 安裝，不改任何 shell 設定檔），輸出 `build/settings/macos-arm64/0c-settings.app`（ad-hoc 簽章）與 `NOTICES.txt`；`scripts/package_macos.py --settings` 把 App 放進 `0c.app/Contents/Helpers/`，先以 bundle 簽章再簽外層並公證。直接用 `cargo build` 時**必須**加 `--features tauri/custom-protocol`，否則會編成開發模式並嘗試載入 `devUrl`。`Cargo.lock` 納入版本控制，建置一律 `--locked`。
+把 Rust 裝在 `--out` 旁的快取（rustup 以 `--no-modify-path` 安裝，不改任何 shell 設定檔），輸出 `build/settings/macos-arm64/0c-settings.app`（ad-hoc 簽章）與 `NOTICES.txt`；`scripts/package_macos.py --settings` 把 App 放進 `0cj.app/Contents/Helpers/`，先以 bundle 簽章再簽外層並公證。直接用 `cargo build` 時**必須**加 `--features tauri/custom-protocol`，否則會編成開發模式並嘗試載入 `devUrl`。`Cargo.lock` 納入版本控制，建置一律 `--locked`。
 
 Windows（在 Windows x64 建置機上，用機器上已安裝的 MSVC 工具鏈 Rust，需要 1.90 以上；不安裝或修改工具鏈）：
 
@@ -150,12 +153,12 @@ python scripts\build_settings_windows.py --version <版本> --test
 - 桌面項目的檔名：GTK 在 Wayland 上向合成器宣告的 app id 是**程式名稱** `0c-settings`（用 `WAYLAND_DEBUG=client` 在 GNOME 50 實測 `xdg_toplevel.set_app_id("0c-settings")`），不是 Tauri 的 identifier；所以應用程式項目必須叫 `0c-settings.desktop`，GNOME 才會把視窗對到它，顯示正確的圖示與分組。
 
 - Linux 需要 WebKitGTK 4.1（`libwebkit2gtk-4.1`）與 GTK 3；缺少時載入器會在程式開始前以 exit 127 結束，所以由 `0c-update open-settings` 在啟動前偵測並說明。
-- macOS 用系統內建的 WKWebView，沒有額外相依，hardened runtime 不需要 entitlement（以 Developer ID 簽章並通過公證、在 macOS 26 執行驗證）。bundle ID 是 `com.biggo.0c.settings`，`LSMultipleInstancesProhibited` 讓重複啟動由 LaunchServices 把既有視窗帶到前面（單一實例外掛在這個情況下不會被觸發），`open` 的參數也到不了既有的行程。切頁改走 Darwin 通知（#125）：啟動時以 `notify_register_file_descriptor` 為每個頁面登記 `user.uid.<uid>.com.biggo.0c.settings.page.<頁面>`（名稱由 `updater::navigate_notification` 產生，與 Go 端 `settingsapp.NavigateNotification` 相同），`0c-update open-settings` 在 `open` 之後以 `notifyutil -p` 送出，收到就聚焦視窗並發出 `navigate` 事件（`src/navigate_mac.rs`）。`user.uid.<uid>.` 名稱空間只有同一個使用者能送，通知不帶資料，只認白名單內的頁面。
+- macOS 用系統內建的 WKWebView，沒有額外相依，hardened runtime 不需要 entitlement（上游版本以 Developer ID 簽章並通過公證、在 macOS 26 執行驗證；0cj 目前只有 ad-hoc 簽章）。bundle ID 是 `io.github.alanclyeh.0cj.settings`，`LSMultipleInstancesProhibited` 讓重複啟動由 LaunchServices 把既有視窗帶到前面（單一實例外掛在這個情況下不會被觸發），`open` 的參數也到不了既有的行程。切頁改走 Darwin 通知（#125）：啟動時以 `notify_register_file_descriptor` 為每個頁面登記 `user.uid.<uid>.io.github.alanclyeh.0cj.settings.page.<頁面>`（名稱由 `updater::navigate_notification` 產生，與 Go 端 `settingsapp.NavigateNotification` 相同），`0c-update open-settings` 在 `open` 之後以 `notifyutil -p` 送出，收到就聚焦視窗並發出 `navigate` 事件（`src/navigate_mac.rs`）。`user.uid.<uid>.` 名稱空間只有同一個使用者能送，通知不帶資料，只認白名單內的頁面。
 - Windows 用 WebView2 Runtime（Windows 11 與近年的 Windows 10 內建，Evergreen 版）；缺少時由 `0c-update open-settings` 在啟動前偵測並說明。WebView2 的使用者資料夾放在 `%LOCALAPPDATA%\Zuin\settings-webview`，不另外建立以 identifier 命名的目錄。找不到 `0c-update` 時依序試 `ZC_UPDATER`、同資料夾（版本目錄）、`%LOCALAPPDATA%\Zuin\bin`（穩定副本）。匯出的狀態摘要把家目錄換成 `~`，連同 JSON 跳脫後的反斜線與正斜線寫法一起換。
 - 偵測到 NVIDIA 私有驅動（`/proc/driver/nvidia`）時自動設 `WEBKIT_DISABLE_DMABUF_RENDERER=1`，避開 Wayland 下 WebKitGTK 白畫面與 Error 71（Tauri 文件列為已知問題，不無條件關閉）。
 - 單一實例：已開著就聚焦既有視窗並切到要求的頁面；Linux 沒有 D-Bus session 時這個機制不生效，兩個實例各自執行。在 Wayland 上合成器不准程式自己置頂（沒有 xdg-activation token，在 GNOME 50 實測 `set_focus` 不會把被蓋住的視窗拉到前面），所以第二次啟動改成開新視窗再關掉舊的，新視窗會正常出現在最前面。
 
-更新頁提供檢查更新、立即下載、背景下載加速及立即安裝，按鈕下方是「更新方式」下拉選單（#340）：自動更新（建議）＝`0c-update mode auto`、下載後詢問＝`ask`（在背景下載並通知新版本，按「立即安裝」才更新）、手動更新＝`manual`（照排程檢查並通知新版本，不自己下載；按「立即下載」再按「立即安裝」），選到的那項底下一句說明。Rust 指令 `set_update_mode` 只接受 auto／ask／manual，對應 `0c-update mode <值> -json`；`status -json` 的 `features.update_mode` 為真（0.2.15 起）才顯示選單，舊版 0c-update 照舊只列「更新方式」。更新頁每秒重畫，選單有焦點時先不重畫（離開時補畫），免得打開的選單被換掉。說明文字在 `ui/update-mode.js`（`test/update_mode_test.js`），UI 測試 `test/update-mode.sh`（`--only update`）在真的 WebView 用鍵盤在三個選項間切換、打開選單等 3 秒再選，並核對狀態檔。下載顯示實際百分比與已收到／總大小，每秒重讀執行狀態；核對和安裝顯示處理中的進度條。總覽與關於頁分開標示已安裝版本、目前執行的引擎及設定視窗版本，Windows 新外殼已安裝但尚未重新登入時明確提示。後端命令及進度格式見 [JSON 契約實作](../../cmd/0c-update/contract.go)。
+更新頁提供檢查更新、立即下載、背景下載加速及立即安裝，按鈕下方是「更新方式」下拉選單（#340）：自動更新（建議）＝`0c-update mode auto`、下載後詢問＝`ask`（在背景下載並通知新版本，按「立即安裝」才更新）、手動更新＝`manual`（照排程檢查並通知新版本，不自己下載；按「立即下載」再按「立即安裝」），選到的那項底下一句說明。Rust 指令 `set_update_mode` 只接受 auto／ask／manual，對應 `0c-update mode <值> -json`；`status -json` 的 `features.update_mode` 為真（0.2.15 起）才顯示選單，舊版 0c-update 照舊只列「更新方式」。更新頁每秒重畫，選單有焦點時先不重畫（離開時補畫），免得打開的選單被換掉。說明文字在 `ui/update-mode.js`（`test/update_mode_test.js`），UI 測試 `test/update-mode.sh`（`--only update`）在真的 WebView 用鍵盤在三個選項間切換、打開選單等 3 秒再選，並核對狀態檔。下載顯示實際百分比與已收到／總大小，每秒重讀執行狀態；核對和安裝顯示處理中的進度條。總覽與關於頁分開標示已安裝版本、目前執行的引擎及設定視窗版本，Windows 新外殼已安裝但尚未重新登入時明確提示。後端命令及進度格式見 [JSON 契約實作](../../cmd/0c-update/contract.go)。macOS（0cj）目前沒有更新來源，檢查後更新狀態顯示「這個版本目前沒有更新來源，要手動安裝新版。」。
 
 當 `features.update_notes` 啟用，更新頁透過 `update_notes` 呼叫 `0c-update notes -json`。有新版時列出目前版本到新版之間的變更，已是最新版時列出本版內容。每版分成所有系統與本機系統兩組。內容以純文字顯示，每秒更新進度時保留捲動位置與文字選取。取不到資料時仍可開啟官網完整更新紀錄。
 

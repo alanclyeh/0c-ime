@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	testParent = "com.biggo.inputmethod.0c"
-	testMode   = "com.biggo.inputmethod.0c.Bopomofo"
+	testParent = "io.github.alanclyeh.inputmethod.0cj"
+	testMode   = "io.github.alanclyeh.inputmethod.0cj.Cangjie"
 )
 
 func healthy() inputSourceHealth {
@@ -23,8 +23,8 @@ func healthy() inputSourceHealth {
 
 func TestParseInputSourceHealth(t *testing.T) {
 	// 0c --inspect-input-source 的輸出（InputSource.swift 的 inspect，JSONSerialization 排序過的鍵）。
-	out := `{"sources":[{"enabled":true,"id":"com.biggo.inputmethod.0c","present":true,"select_capable":false,"selected":false},` +
-		`{"enabled":true,"id":"com.biggo.inputmethod.0c.Bopomofo","present":true,"select_capable":true,"selected":true}]}` + "\n"
+	out := `{"sources":[{"enabled":true,"id":"io.github.alanclyeh.inputmethod.0cj","present":true,"select_capable":false,"selected":false},` +
+		`{"enabled":true,"id":"io.github.alanclyeh.inputmethod.0cj.Cangjie","present":true,"select_capable":true,"selected":true}]}` + "\n"
 	h, err := parseInputSourceHealth([]byte(out))
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestParseInputSourceHealth(t *testing.T) {
 	if p := h.problem(); p != "" {
 		t.Fatalf("父項不可選取是正常的（只有模式可選）：%q", p)
 	}
-	for _, bad := range []string{"", "{}", `{"sources":[]}`, "com.biggo.inputmethod.0c enabled"} {
+	for _, bad := range []string{"", "{}", `{"sources":[]}`, "io.github.alanclyeh.inputmethod.0cj enabled"} {
 		if _, err := parseInputSourceHealth([]byte(bad)); err == nil {
 			t.Errorf("%q 應該看不懂", bad)
 		}
@@ -277,8 +277,8 @@ func TestInputSourceCheckFile(t *testing.T) {
 
 func TestInputSourceNotListed(t *testing.T) {
 	// 0.2.15 起的 0c --inspect-input-source 另回報 listed（在 com.apple.inputsources 的啟用清單裡），enabled 已經考慮它（#348）。
-	out := `{"sources":[{"enabled":true,"id":"com.biggo.inputmethod.0c","listed":true,"present":true,"select_capable":false,"selected":false},` +
-		`{"enabled":false,"id":"com.biggo.inputmethod.0c.Bopomofo","listed":false,"present":true,"select_capable":true,"selected":false}]}` + "\n"
+	out := `{"sources":[{"enabled":true,"id":"io.github.alanclyeh.inputmethod.0cj","listed":true,"present":true,"select_capable":false,"selected":false},` +
+		`{"enabled":false,"id":"io.github.alanclyeh.inputmethod.0cj.Cangjie","listed":false,"present":true,"select_capable":true,"selected":false}]}` + "\n"
 	h, err := parseInputSourceHealth([]byte(out))
 	if err != nil {
 		t.Fatal(err)

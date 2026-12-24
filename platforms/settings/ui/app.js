@@ -171,6 +171,7 @@
     switch (update.state) {
       case 'never_checked': return { text: '尚未檢查更新。', tone: 'muted' };
       case 'update_available': return { text: '有新版 ' + update.target.version + '。', tone: 'warn' };
+      case 'no_source': return { text: update.error + '。', tone: 'muted' };
       case 'check_failed': return { text: '目前無法連線更新伺服器，目前版本仍可使用。', tone: 'warn' };
       default: {
         let text = '已是目前可用的最新版本。';

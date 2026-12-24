@@ -5,11 +5,10 @@ import Foundation
 /// 安全輸入卡住（#349）只記次數與時間，不記是哪個程式。
 /// 主執行緒停頓（#391）：系統叫輸入法做的事（按鍵、選單、切換欄位）或輸入法自己的計時工作在主執行緒上做了 0.3 秒以上的次數、
 /// 最長多久與發生在哪一類工作（來源是固定的幾個名稱，見 noteStall）。主執行緒卡住時系統把按鍵原樣交給 App、組字從 App 消失。
-/// 寫進 ~/Library/Application Support/0c/input-method-stats.json，由 0c-update status -json -diagnostics
+/// 寫進 ~/Library/Application Support/0cj/input-method-stats.json，由 0c-update status -json -diagnostics
 /// 附在「匯出狀態」的 shell.input_method_stats。合併寫入：有變化後最多每 writeDelay 秒寫一次。
 final class ShellStats {
-    static let shared = ShellStats(path: FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/0c/input-method-stats.json"))
+    static let shared = ShellStats(path: Product.support().appendingPathComponent("input-method-stats.json"))
     static let fileName = "input-method-stats.json"
     static let maxApps = 20
 
@@ -48,7 +47,7 @@ final class ShellStats {
     private let uptime: () -> TimeInterval
     private var pending: Timer?
     // 原子寫檔會等 fsync。依序寫入，避免阻塞 IMKit 主執行緒或讓舊計數蓋過新計數。
-    let writer = DispatchQueue(label: "com.biggo.0c.shell-stats", qos: .utility)
+    let writer = DispatchQueue(label: Product.bundleID + ".shell-stats", qos: .utility)
 
     init(path: URL, now: @escaping () -> Date = Date.init, writeDelay: TimeInterval = 5,
          uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
