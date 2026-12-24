@@ -15,3 +15,5 @@
 ```sh
 go run scripts/cangjie_table.go cj3-30000.txt > core/cangjie/cj3.tsv
 ```
+
+依前文選字在一般文字上的效果與重跑方法見[評測記錄](evaluation.md)。
