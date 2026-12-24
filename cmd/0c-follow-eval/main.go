@@ -13,7 +13,6 @@ import (
 
 	"github.com/0c-biggo/0c-ime/core/cangjie"
 	"github.com/0c-biggo/0c-ime/core/follow"
-	"github.com/0c-biggo/0c-ime/core/personal"
 	"github.com/0c-biggo/0c-ime/core/zhuyin"
 	"github.com/0c-biggo/0c-ime/internal/datapack"
 )
@@ -38,7 +37,7 @@ func run(data, text string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	lex, sys, err := datapack.OpenCompact(data)
+	_, sys, err := datapack.OpenCompact(data)
 	if err != nil {
 		return err
 	}
@@ -46,9 +45,10 @@ func run(data, text string, out io.Writer) error {
 	if !ok {
 		return fmt.Errorf("%s：語言模型不能列出詞", data)
 	}
-	model := personal.NewModel(lex, sys)
+	// 沒有個人資料時 personal.Model.Prob 就是這個內插（系統配對佔七成）；命令不能連入個人學習。
+	prob := func(left, w string) float64 { return 0.7*sys.Bi(left, w) + 0.3*sys.Uni(w) }
 	r := measure(string(b), codeLengths(), func(text string, start bool) string {
-		return follow.Predict(words, model.Prob, text, start)
+		return follow.Predict(words, prob, text, start)
 	})
 	if r.places == 0 {
 		return fmt.Errorf("%s：沒有中文字", text)

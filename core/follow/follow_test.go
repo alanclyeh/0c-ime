@@ -12,12 +12,14 @@ func toy(t *testing.T) (*lm.Mem, func(left, w string) float64) {
 	for w, p := range map[string]float64{
 		"輸": .001, "入": .002, "法": .002, "輸入": .01, "輸入法": .02, "輸入法則": .001, "輸出": .004,
 		"我": .02, "們": .001, "我們": .02, "今天": .01, "天": .002, "的": .05, "台": .001, "台A": .05,
+		"甲乙丙丁戊己庚辛壬": .01, "甲乙丙丁戊己庚辛癸": .001,
 	} {
 		m.SetUni(w, p)
 	}
 	m.SetBi("我們", "今天", .8)
 	m.SetBi("今天", "的", .2)
 	m.SetBi(lm.BOS, "輸出", .9)
+	m.SetBi(lm.BOS, "甲乙丙丁戊己庚辛癸", .9)
 	return m, func(left, w string) float64 { return .7*m.Bi(left, w) + .3*m.Uni(w) }
 }
 
@@ -41,6 +43,10 @@ func TestPredict(t *testing.T) {
 		{"接著的不是漢字", "台", false, ""},
 		{"沒有前文", "", true, ""},
 		{"只看最後八個字", "我我我我我我我輸入", true, "法"},
+		{"八個字以內能補完長詞", "甲乙丙丁戊己庚辛", false, "壬"},
+		{"超過八個字的詞看不到開頭", "甲乙丙丁戊己庚辛壬", false, ""},
+		{"句首的配對", "甲乙丙丁戊己庚辛", true, "癸"},
+		{"截掉開頭後不算句首", "子甲乙丙丁戊己庚辛", true, "壬"},
 	} {
 		if got := Predict(m, prob, c.text, c.start); got != c.want {
 			t.Errorf("%s：%q 之後是 %q，應為 %q", c.name, c.text, got, c.want)

@@ -1,7 +1,10 @@
 #include "follow.h"
+#include "custom.h"
+#include "store.h"
 #include "scalar.h"
 #include "search.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -33,8 +36,17 @@ typedef struct {
     bool failed;
 } follow;
 
+static size_t characters(zc_entry w) {
+    size_t n=0;
+    for (size_t i=0; i<w.bytes; ++i) n+=(w.surface[i]&0xc0)!=0x80;
+    return n;
+}
+
+// 同 Go 的 personal.Model.Prob：自訂詞彙裡的詞，詞頻至少是同字數的下限。
 static double probability(const follow *f, const ending *left, zc_entry w, uint32_t id, double bi) {
-    return zc_probability(f->model,left->word,w,zc_lm_uni(f->lm,id),bi,false,NULL);
+    double uni=zc_lm_uni(f->lm,id);
+    if (zc_custom_has(f->model->custom,w)) uni=fmax(uni,zc_lm_custom_floor(f->lm,characters(w)));
+    return zc_probability(f->model,left->word,w,uni,bi,false,NULL);
 }
 
 static double reach(const follow *f, const endings *lefts, zc_entry w, uint32_t id) {
