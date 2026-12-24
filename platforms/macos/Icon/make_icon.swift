@@ -92,7 +92,8 @@ let image = NSImage(size: NSSize(width: 22, height: 16))
 reps.forEach { image.addRepresentation($0) }
 try! image.tiffRepresentation(using: .lzw, factor: 0)!.write(to: URL(fileURLWithPath: args[1]))
 if args.count > 2 {
-    // 預覽：放大 16 倍，左邊白底黑圖、右邊深底白圖（模擬淺色與深色選單列）
+    // 預覽：放大 16 倍，左邊白底黑圖、右邊深底白圖（模擬淺色與深色選單列）。
+    // 只畫 2x 的筆畫；改 1x 的筆畫時，要直接放大 tiff 裡 22×16 那張來看。
     let W: CGFloat = 352, H: CGFloat = 256
     let big = NSImage(size: NSSize(width: W, height: H))
     big.addRepresentation(draw(scale: 16))
