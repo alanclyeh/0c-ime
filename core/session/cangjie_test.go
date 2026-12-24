@@ -32,6 +32,7 @@ func openCangjie(t *testing.T, opt sessiontest.CangjieOptions) func(proto.Reques
 		}
 		s.Simplified = conv
 	}
+	s.CangjieGuess = opt.Guess
 	s.ShiftSymbolHalfwidth, s.AllSymbolsHalfwidth = opt.ShiftHalfwidth, opt.AllHalfwidth
 	return s.Handle
 }
@@ -70,6 +71,7 @@ func TestCangjieRank(t *testing.T) {
 		s := New(personal.NewModel(lex, sys))
 		s.SetLayout(layout.Cangjie)
 		s.DocumentContextOff = rank.ContextOff
+		s.CangjieGuess = rank.Guess
 		s.EnglishAutocomplete, s.CapsLockEnglish = rank.English, true
 		chars := map[rune]bool{}
 		for _, r := range sessiontest.CangjieRankChars {

@@ -17,6 +17,7 @@ type CangjieOptions struct {
 	Simplified     bool
 	ShiftHalfwidth bool // Shift＋符號打半形
 	AllHalfwidth   bool // 所有符號鍵打半形
+	Guess          bool // 打錯碼時猜字
 }
 
 // cangjieStep 依序送出 keys（空白分開），再比對畫面。keys 是一般字元、按鍵名稱（Space 是空白鍵）或 @ 開頭的請求
@@ -188,6 +189,32 @@ var cangjieCases = []cangjieCase{
 		{"h q i * z", "竹手戈＊ [1我] 2牫 3犙 4牻 5犥 6犏 7㸻 8㹑 ♪"}, // 碼最多五鍵，之後不會再有字
 		{"Backspace Backspace", "竹手 [1牛] 2牜 3龵"}, {"Escape", ""},
 		{"m m m m * m", "一一一一＊ [1亖] 2㠭 ♪"},
+	}},
+	{name: "打錯碼時猜字：有鍵不收", opt: CangjieOptions{Guess: true}, steps: []cangjieStep{
+		{"o n f", "人弓火 [1你]"}, // 打對的碼不猜
+		{"z", "人弓火 [1你] 2㲵 3氣 4氮 ♪"}, {"2", "㲵⏎ 㲵：人弓火月 onfb"},
+		{"o n f z Space", "你⏎"}, {"o n f z ,", "你，⏎"}, // 碼本身的字在前，選它不提示
+		{"o n f z Down ,", "㲵，⏎ 㲵：人弓火月 onfb"},
+		{"h q x i", "竹手戈 [1我] 2牫 3㦼 4筹"}, {"Space", "我⏎"}, // 響鈴後補對的鍵
+		{"m m m m m m m", "一一一一 [1㠭] 2亖 ♪"}, {"Escape", ""},
+		{"o n f z q", "人弓火 [1你] ♪"}, {"Escape", ""}, // 錯兩鍵就猜不到
+	}},
+	{name: "打錯碼時猜字：編輯", opt: CangjieOptions{Guess: true}, steps: []cangjieStep{
+		{"o n f z Backspace", "人弓 [1乞] 2亿 3亇 4㐈"}, {"f", "人弓火 [1你]"}, // 刪一碼就忘掉不收的鍵
+		{"z @backspace f", "人弓火 [1你]"}, {"Escape", ""}, {"o n f", "人弓火 [1你]"},
+		{"z Enter", "onf⏎"}, {"o n f", "人弓火 [1你]"},
+		{"z @close", "人弓火"}, {"Down", "人弓火 1你 [2㲵] 3氣 4氮"}, {"Escape", ""},
+		{"o n f z @toggle @toggle o n f", "人弓火 [1你]"}, {"z @commit", ""}, {"o n f", "人弓火 [1你]"},
+	}},
+	{name: "打錯碼時猜字：碼沒有字", opt: CangjieOptions{Guess: true}, steps: []cangjieStep{
+		{"x", "難"}, {",", "難 ♪"}, {"Down", "難 ♪"}, // 只有空白列出猜測
+		{"Space", "難 [1中] 2女 3金 4木 5尸 6曰 7丿 8臼 9、 0乂 1/4 ♪"}, {"Space", "中⏎ 中：中 l"},
+		{"x Space q", "難手"}, {"Escape", ""}, // 接著打字母就照新的碼
+		{"x Space Down Space", "女⏎ 女：女 v"},
+	}},
+	{name: "打錯碼時猜字：萬用字元不猜", opt: CangjieOptions{Guess: true}, steps: []cangjieStep{
+		{"h q i * z", "竹手戈＊ [1我] 2牫 3犙 4牻 5犥 6犏 7㸻 8㹑 ♪"}, {"Escape", ""},
+		{"o n f z *", "人弓火＊ [1你] 2氣 3氮 4㲵"}, {"Escape", ""}, {"* Down", "＊ ♪"},
 	}},
 	{name: "標點", steps: []cangjieStep{
 		{",", "，⏎"}, {".", "。⏎"}, {";", "；⏎"}, {"<", "，⏎"}, {"?", "？⏎"}, {"[", "「⏎"}, {"'", "、⏎"},

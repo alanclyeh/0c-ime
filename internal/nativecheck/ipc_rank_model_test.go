@@ -43,6 +43,7 @@ type rankModel struct {
 	PunctAfter   int                `json:"punctAfter"`
 	PunctFail    bool               `json:"punctFail"`
 	ContextOff   bool               `json:"-"`
+	CangjieGuess bool               `json:"-"`
 }
 
 func modelBox(t *testing.T, words sessionWords, flags int, m rankModel) *sessionBox {
@@ -80,6 +81,9 @@ func styledModelBox(t *testing.T, words sessionWords, flags int, m rankModel, p 
 	bits := styleBits(p.Behavior, flags) | ipcBoundaryScorer | packedTrace | m.FuzzySelect<<12 | m.FuzzyAuto<<16
 	if m.ContextOff {
 		bits |= ipcDocumentContextOff
+	}
+	if m.CangjieGuess {
+		bits |= ipcCangjieGuess
 	}
 	e := connectEngine(t, startStyledIPC(t, sessionData(t, words), flags|ipcNoErrorHint, user, p, bits))
 	return &sessionBox{engine: e, id: e.open(proto.ModeZhuyin)}

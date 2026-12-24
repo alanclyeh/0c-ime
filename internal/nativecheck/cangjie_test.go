@@ -58,10 +58,47 @@ func TestCangjieTableMatchesGo(t *testing.T) {
 	}
 }
 
+// 兩個引擎對同一批打錯的碼猜到的字、碼、分數與順序都相同。
+func TestCangjieNearMatchesGo(t *testing.T) {
+	keys := map[string]bool{"x": true, "zzzzzz": true}
+	for i, code := range cangjie.Codes() {
+		if i%40 != 0 {
+			continue
+		}
+		at, letter := i/40%len(code), string(rune('a'+i%26))
+		keys[code] = true
+		keys[code[:at]+letter+code[at+1:]] = true
+		keys[code[:at]+letter+code[at:]] = true
+		if len(code) > 1 {
+			keys[code[:at]+code[at+1:]] = true
+			keys[code[1:2]+code[:1]+code[2:]] = true
+		}
+	}
+	var commands, want []string
+	for typed := range keys {
+		commands = append(commands, "cangjie_near\t"+typed+"\t")
+		var found strings.Builder
+		for _, g := range cangjie.Near(typed) {
+			fmt.Fprintf(&found, "%s%s%g", g.Char, g.Code, g.Slip)
+		}
+		want = append(want, found.String())
+	}
+	got := decodeLines(t, modelFiles(t, t.TempDir()), commands)[1:]
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("%s C %q，Go %q", commands[i], got[i], want[i])
+		}
+	}
+}
+
 // C 引擎跑 Go 引擎的同一份案例，每一步的畫面都要相同。
 func TestCangjie(t *testing.T) {
 	sessiontest.RunCangjie(t, func(t *testing.T, opt sessiontest.CangjieOptions) func(proto.Request) proto.Snapshot {
 		flags := btoi(opt.PageSize9)<<3 | btoi(opt.ShiftHalfwidth)<<21 | btoi(opt.AllHalfwidth)<<22 | btoi(opt.Simplified)<<30
-		return openProbe(t, sessiontest.Pinyin, fmt.Sprintf("s\t5\t%d,0,%d,%s", flags, opt.Columns, opt.SelectionKeys)).send
+		open := "s"
+		if opt.Guess {
+			open = "s-guess"
+		}
+		return openProbe(t, sessiontest.Pinyin, fmt.Sprintf("%s\t5\t%d,0,%d,%s", open, flags, opt.Columns, opt.SelectionKeys)).send
 	})
 }

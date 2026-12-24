@@ -3421,7 +3421,7 @@ static bool pinyin_key(zc_session *s, const char *k, zc_snapshot *out, bool *use
 // 有已確認的前文時，同一個碼移動反白，萬用字元重排前 16 個字。
 typedef struct {
     const char *text;
-    double score;
+    double uni, slip, score; // 單字頻率、手誤的分數（只有猜字用），以及排序用的總分
     size_t at;
 } cangjie_row;
 
@@ -3431,23 +3431,67 @@ static int cangjie_order(const void *a, const void *b) {
     return (x->at>y->at)-(x->at<y->at);
 }
 
-// score 原為單字頻率，成功時換成加上前文評分的總分，字表外的字是負無限大。沒有前文或評分失敗時不動。
+// 成功時 score 換成手誤、單字頻率與前文評分的總分，字表外的字是負無限大。沒有前文或評分失敗時不動。
 static bool cangjie_rank(zc_session *s, cangjie_row *rows, size_t n) {
     const char *chars[ZC_SEQ_CANDIDATES]={0};
     double scores[ZC_SEQ_CANDIDATES];
     if (!s->document_enabled || s->privacy || s->paused || s->english) return false;
     for (size_t i=0; i<n; ++i) chars[i]=rows[i].text;
     if (!zc_rank_chars(&s->ranking,s->opt.rerank,s->confirmed.neural,chars,n,scores)) return false;
-    for (size_t i=0; i<n; ++i) rows[i].score=log(rows[i].score)+s->opt.rerank->text_weight*scores[i];
+    for (size_t i=0; i<n; ++i) rows[i].score=rows[i].slip+(log(rows[i].uni)+s->opt.rerank->text_weight*scores[i]);
     return true;
 }
 
 // 反白離開第一個字要領先的分數，同 Go 的 cangjieMargin。
 enum { CANGJIE_MARGIN=3 };
 
+// 依 score 排列，前 16 個再依前文重排，然後列成候選，反白第一個。
+static bool cangjie_offer_sorted(zc_session *s, cangjie_row *rows, size_t n) {
+    size_t top=n<ZC_SEQ_CANDIDATES ? n : ZC_SEQ_CANDIDATES;
+    if (n) qsort(rows,n,sizeof(*rows),cangjie_order);
+    for (size_t i=0; i<n; ++i) rows[i].at=i;
+    if (cangjie_rank(s,rows,top)) qsort(rows,top,sizeof(*rows),cangjie_order);
+    for (size_t i=0; i<n; ++i) if (!zc_offer(s,text(rows[i].text),s->cursor,0,true)) return false;
+    s->highlight=0;
+    return true;
+}
+
+static cangjie_row cangjie_char(zc_session *s, size_t row, size_t at) {
+    const char *w=zc_cangjie_char(row);
+    double uni=zc_lm_uni(s->d->lm,zc_lm_find(s->d->lm,w,strlen(w)));
+    return (cangjie_row){.text=w,.uni=uni,.score=uni,.at=at};
+}
+
+// 列出碼本身的字與由 cj_typed 猜到的字，規則同 Go 的 cangjieGuess。
+static bool cangjie_guess_menu(zc_session *s) {
+    zc_cangjie_guess *near;
+    size_t found, first, own=zc_cangjie_lookup(s->cj,&first), n=own;
+    if (!zc_cangjie_near(s->cj_typed,&near,&found)) return false;
+    cangjie_row *rows=own+found ? malloc((own+found)*sizeof(*rows)) : NULL;
+    if (own+found && !rows) { free(near); return false; }
+    for (size_t i=0; i<own; ++i) {
+        rows[i]=cangjie_char(s,first+i,i);
+        rows[i].slip=ZC_CANGJIE_SLIP_EXTRA; // 不收的鍵是多按的
+    }
+    for (size_t i=0; i<found; ++i) {
+        cangjie_row r=cangjie_char(s,near[i].row,n);
+        bool listed=false;
+        for (size_t j=0; j<own && !listed; ++j) listed=!strcmp(rows[j].text,r.text);
+        if (listed) continue;
+        r.slip=near[i].slip;
+        rows[n++]=r;
+    }
+    free(near);
+    for (size_t i=0; i<n; ++i) rows[i].score=rows[i].slip+log(rows[i].uni);
+    bool ok=cangjie_offer_sorted(s,rows,n);
+    free(rows);
+    return ok;
+}
+
 static bool cangjie_menu(zc_session *s) {
     zc_close_menu(s);
     if (!*s->cj) return true;
+    if (*s->cj_typed) return cangjie_guess_menu(s);
     bool wild=zc_cangjie_wild(s->cj), ok=true;
     uint16_t *found=NULL;
     size_t at=0, n=0, best=0;
@@ -3455,23 +3499,19 @@ static bool cangjie_menu(zc_session *s) {
     else n=zc_cangjie_lookup(s->cj,&at);
     cangjie_row *rows=n ? malloc(n*sizeof(*rows)) : NULL;
     if (n && !rows) { free(found); return false; }
-    for (size_t i=0; i<n; ++i) {
-        const char *w=zc_cangjie_char(found ? found[i] : at+i);
-        rows[i]=(cangjie_row){w,zc_lm_uni(s->d->lm,zc_lm_find(s->d->lm,w,strlen(w))),i};
-    }
+    for (size_t i=0; i<n; ++i) rows[i]=cangjie_char(s,found ? found[i] : at+i,i);
     free(found);
+    if (wild) {
+        ok=cangjie_offer_sorted(s,rows,n);
+        free(rows);
+        return ok;
+    }
+    // 同一個碼的字順序不變，選字鍵永遠是同一個字，只移動反白。只在第一頁裡選。
     size_t top=n<ZC_SEQ_CANDIDATES ? n : ZC_SEQ_CANDIDATES;
-    if (wild && n) {
-        qsort(rows,n,sizeof(*rows),cangjie_order);
-        for (size_t i=0; i<n; ++i) rows[i].at=i;
-        if (cangjie_rank(s,rows,top)) qsort(rows,top,sizeof(*rows),cangjie_order);
-    } else {
-        // 同一個碼的字順序不變，選字鍵永遠是同一個字，只移動反白。只在第一頁裡選。
-        if (top>s->opt.candidate_page_size) top=s->opt.candidate_page_size;
-        if (cangjie_rank(s,rows,top)) {
-            for (size_t i=1; i<top; ++i) if (rows[i].score>rows[best].score) best=i;
-            if (!isfinite(rows[0].score) || rows[best].score-rows[0].score<=CANGJIE_MARGIN) best=0;
-        }
+    if (top>s->opt.candidate_page_size) top=s->opt.candidate_page_size;
+    if (cangjie_rank(s,rows,top)) {
+        for (size_t i=1; i<top; ++i) if (rows[i].score>rows[best].score) best=i;
+        if (!isfinite(rows[0].score) || rows[best].score-rows[0].score<=CANGJIE_MARGIN) best=0;
     }
     for (size_t i=0; ok && i<n; ++i) ok=zc_offer(s,text(rows[i].text),s->cursor,0,true);
     free(rows);
@@ -3479,8 +3519,32 @@ static bool cangjie_menu(zc_session *s) {
     return ok;
 }
 
-// 選了 word 就結束打碼。用萬用字元找到的字記下位置，請求結束時提示它的碼。
+// 照打的鍵加上 k，taken 表示 k 收進了碼，規則同 Go 的 cangjieTyped。要在 k 加進 cj 之前呼叫。
+static void cangjie_typed(zc_session *s, char k, bool taken) {
+    size_t n=strlen(s->cj_typed);
+    bool wrong=*s->cj && n && strcmp(s->cj_typed,s->cj) && n<=ZC_CANGJIE_CODE; // 還記得先前不收的鍵
+    if (!s->opt.cangjie_guess || k=='*' || zc_cangjie_wild(s->cj) || (taken && !wrong)) {
+        *s->cj_typed=0;
+        return;
+    }
+    if (!wrong) strcpy(s->cj_typed,s->cj);
+    n=strlen(s->cj_typed);
+    s->cj_typed[n]=k;
+    s->cj_typed[n+1]=0;
+}
+
+// 選了 word 就結束打碼。用萬用字元找到或猜到的字記下位置，請求結束時提示它的碼。
 static bool cangjie_end(zc_session *s, const char *word) {
+    if (*s->cj && *s->cj_typed) {
+        zc_cangjie_guess *near;
+        size_t n, first, own=zc_cangjie_lookup(s->cj,&first);
+        bool listed=false;
+        for (size_t i=0; i<own && !listed; ++i) listed=!strcmp(zc_cangjie_char(first+i),word);
+        if (!zc_cangjie_near(s->cj_typed,&near,&n)) return false;
+        for (size_t i=0; i<n && !listed && !s->cj_found; ++i)
+            if (!strcmp(zc_cangjie_char(near[i].row),word)) s->cj_found=(size_t)near[i].row+1;
+        free(near);
+    }
     if (zc_cangjie_wild(s->cj)) {
         uint16_t *rows;
         size_t n;
@@ -3511,16 +3575,23 @@ static bool cangjie_key(zc_session *s, const char *k, zc_snapshot *out, bool *us
     *used=true;
     if (letter) {
         if (n<ZC_CANGJIE_CODE) {
-            s->cj[n]=*k;
-            s->cj[n+1]=0;
-            if (zc_cangjie_viable(s->cj)) return cangjie_menu(s);
-            s->cj[n]=0;
+            char code[sizeof(s->cj)];
+            strcpy(code,s->cj);
+            code[n]=*k;
+            code[n+1]=0;
+            if (zc_cangjie_viable(code)) {
+                cangjie_typed(s,*k,true);
+                strcpy(s->cj,code);
+                return cangjie_menu(s);
+            }
         }
         out->bell=s->opt.error_hint;
-        return true;
+        cangjie_typed(s,*k,false);
+        return !*s->cj_typed || cangjie_menu(s);
     }
     if (!strcmp(k,"Backspace") || !strcmp(k,"ShiftBackspace") || !strcmp(k,"Escape")) {
         s->cj[*k=='E' ? 0 : n-1]=0;
+        *s->cj_typed=0;
         return cangjie_menu(s);
     }
     if (!strcmp(k,"Enter")) {
@@ -3537,7 +3608,12 @@ static bool cangjie_key(zc_session *s, const char *k, zc_snapshot *out, bool *us
         zc_close_menu(s);
         return insert_text(s,"*") && refresh(s);
     }
-    if (!s->options) { out->bell=s->opt.error_hint; return true; }
+    if (!s->options) {
+        out->bell=s->opt.error_hint;
+        if (*k!=' ' || !s->opt.cangjie_guess || zc_cangjie_wild(s->cj)) return true;
+        strcpy(s->cj_typed,s->cj); // 列出猜測，再按一次空白才送出
+        return cangjie_menu(s);
+    }
     if (!strcmp(k," ")) return choose(s,s->highlight);
     *used=false;
     // 標點先送出反白的字，再照一般規則打標點。其他按鍵交給選單。
