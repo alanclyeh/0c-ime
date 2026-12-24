@@ -203,12 +203,14 @@ final class CandidatePanel: NSPanel {
             if candidates.stepKeys == true {
                 keys += " · J\u{00A0}K\u{00A0}換\u{2060}字" // 窄的候選窗換行時「J K 換字」整段移到下一行
             }
-            // 直排的寬度由候選撐開，單字候選時窄到頁尾折成「翻」「頁」兩行；直排頁尾不折行、自己撐開寬度。多排寬度固定，照舊折行。
-            let footerText = "\(candidates.page + 1) / \(candidates.pages)　\(keys)"
-            let footer = columns > 1 ? NSTextField(wrappingLabelWithString: footerText) : NSTextField(labelWithString: footerText)
+            // 直排的寬度由候選撐開，候選只有一個字時（倉頡 hqi →「我」「牫」）窄到「翻頁」折成兩行。沒有 J K 提示的直排頁尾
+            // 不折行、自己撐開寬度；多排與有 J K 提示的照舊折行。
+            let text = "\(candidates.page + 1) / \(candidates.pages)　\(keys)"
+            let oneLine = columns == 1 && candidates.stepKeys != true
+            let footer = oneLine ? NSTextField(labelWithString: text) : NSTextField(wrappingLabelWithString: text)
             footer.font = .systemFont(ofSize: 12 * scale)
             stack.addArrangedSubview(footer)
-            if columns == 1 { footer.trailingAnchor.constraint(lessThanOrEqualTo: stack.trailingAnchor, constant: -inset.right).isActive = true }
+            if oneLine { footer.trailingAnchor.constraint(lessThanOrEqualTo: stack.trailingAnchor, constant: -inset.right).isActive = true }
         }
         if let suggestion = snapshot.suggestion, !suggestion.isEmpty {
             // Tab 補全提示（長詞補全、近音修正、神經次佳、英文補全共用）跟候選同字級（#118），⇥ 用次要文字色。

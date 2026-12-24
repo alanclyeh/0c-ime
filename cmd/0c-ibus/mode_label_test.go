@@ -62,14 +62,14 @@ func TestModeLabelFollowsKeyboardLayout(t *testing.T) {
 	}
 }
 
-// 倉頡三代：選單的模式文字寫「倉頡」，英文模式的說明寫切換回倉頡。
+// 倉頡三代：選單的模式文字寫「倉頡」，英文模式寫切換回倉頡。
 func TestModeLabelForCangjie(t *testing.T) {
 	e, _, _ := newTestEngine(t)
 	e.session.info = map[string]string{"keyboard_layout": "cangjie", "toggle_key": "right"} // open 回覆的資訊
 	if p := e.modeProperty(); p.symbol != "中" || p.label != "倉頡（右 Shift 切換英文）" {
-		t.Fatalf("倉頡排列：%+v", p)
+		t.Fatalf("倉頡：%+v", p)
 	}
-	e.english = true // 英文模式
+	e.english = true
 	if p := e.modeProperty(); p.symbol != "英" || p.label != "英文（右 Shift 切換倉頡）" {
 		t.Fatalf("倉頡排列的英文模式：%+v", p)
 	}

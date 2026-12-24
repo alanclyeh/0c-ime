@@ -114,6 +114,7 @@ static bool input_options(console *c, field *obj, zc_options *out) {
         .esc_keep_composition=enabled(obj,"EscKeepComposition"),
         .space_inserts_space=enabled(obj,"SpaceInsertsSpace"),
         .advance_after_select=enabled(obj,"AdvanceAfterSelect"),
+        .chinese_completion_off=enabled(obj,"ChineseCompletionOff"),
         .right_accepts_rewrite=enabled(obj,"RightAcceptsRewrite"),
         .ctrl_punct=enabled(obj,"CtrlPunct"),
         .shift_symbol_halfwidth=enabled(obj,"ShiftSymbolHalfwidth"),
@@ -202,7 +203,7 @@ static bool fresh(console *c, field *obj) {
     if (keyboard) {
         if (!input_options(c,keyboard,&options)) return false;
         // 字頻表只讀取同一份系統詞庫和語言模型。逐句重建輸入框時可重用。
-        if (options.toneless || zc_pinyin_layout(options.layout)) {
+        if (options.toneless || zc_pinyin_family(options.layout)) {
             if (!c->chars) c->chars=zc_charfreq_new(zc_data_lexicon(c->data),zc_data_lm(c->data));
             if (!c->chars) return false;
             options.chars=c->chars;

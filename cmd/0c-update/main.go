@@ -86,6 +86,7 @@ func listSettings(w io.Writer, r settings.Report, path string) {
 	fmt.Fprintf(w, "mixed-input=%s（中英混打，試用；off 使用手動中英切換）\n", onOff(s.MixedInput))
 	fmt.Fprintf(w, "candidate-cursor=%s（修改游標前方／後方字詞）\n", s.CandidateCursor)
 	fmt.Fprintf(w, "advance-after-select=%s（選字後游標移到下一個字）\n", onOff(s.AdvanceAfterSelect))
+	fmt.Fprintf(w, "chinese-completion=%s（顯示中文補全提示）\n", onOff(s.ChineseCompletion))
 	fmt.Fprintf(w, "right-accepts-rewrite=%s（游標在組字最後時 → 也接受會改已打文字的建議，同 Tab；off 只有 Tab 能接受）\n", onOff(s.RightAcceptsRewrite))
 	fmt.Fprintf(w, "candidate-layout=%s（選字排列）\nemoji-shortcut=%s（表情自選快捷鍵）\n", s.CandidateLayout, s.EmojiShortcut)
 	fmt.Fprintf(w, "emoji-equals-first=%s（將 = 放在 Emoji 第一項）\n", onOff(s.EmojiEqualsFirst))
@@ -109,7 +110,7 @@ func listSettings(w io.Writer, r settings.Report, path string) {
 		fmt.Fprintf(w, "candidate-size=%s（候選字大小：standard 標準 18 點；large 大 24 點；extra-large 特大 32 點。選字鍵、附註、頁碼與提示一起放大）\n", s.CandidateSize)
 	}
 	fmt.Fprintf(w, "toneless=%s（不打聲調也能選字：沒打聲調的字依前後文決定，有打的照聲調，組字中的 ' 切字；在標準排列、漢語拼音與小鶴雙拼有效，小鶴雙拼每兩鍵就換成字、音節後可打 1–5 補聲調；開啟時中英混打停用）\n", onOff(s.Toneless))
-	fmt.Fprintf(w, "keyboard-layout=%s（鍵盤排列：standard 標準；eten 倚天 41 鍵，這時不提供 Emoji 選單與中英混打；hsu 許氏，這時不提供中英混打；pinyin 漢語拼音，數字標調、這時不提供中英混打；xiaohe 小鶴雙拼，每兩鍵一個音節、聲調同漢語拼音，這時不提供中英混打；cangjie 倉頡三代，直接打倉頡碼，這時不提供中英混打與不打聲調）\n", s.KeyboardLayout)
+	fmt.Fprintf(w, "keyboard-layout=%s（鍵盤排列：standard 標準；eten 倚天 41 鍵，這時不提供 Emoji 選單與中英混打；hsu 許氏，這時不提供中英混打；pinyin 漢語拼音，數字標調、這時不提供中英混打；xiaohe 小鶴雙拼，每兩鍵一個音節、聲調同漢語拼音，這時不提供中英混打；cangjie 倉頡三代，字母是倉頡碼、選好就送出，這時不提供中英混打與不打聲調）\n", s.KeyboardLayout)
 	for _, it := range s.Items() {
 		if strings.HasPrefix(it.Key, "style-") {
 			fmt.Fprintf(w, "%s=%s（%s）\n", it.Key, it.Value, it.Label)

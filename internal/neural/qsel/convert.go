@@ -1,11 +1,11 @@
 // Package qsel 把桌面的兩個模型（選字 sequence-v2 decoder、補標點雙向 encoder，fp32 的 model.onnx）
-// 轉成 qsel v2 檔，交給原生推論 platforms/neural/qsel（0c-neural）以唯讀 mmap 執行。
+// 選字預設轉成 qsel v3，補標點使用 qsel v2，交給原生推論 platforms/neural/qsel（0c-neural）以唯讀 mmap 執行。
 //
 // 只接受認得的圖：整張圖的運算子數量、每層的接法、常數（eps、注意力縮放、√2、遮罩填值）都要相符，
-// 不認得就拒絕，不猜。權重原樣搬過去（fp32，不量化）；線性層從 ONNX MatMul 的 [K,N] 轉成 qsel 的 [N][K]。
+// 不認得就拒絕，不猜。v2 保留 fp32 權重，v3 的轉換見 compact.go。線性層從 ONNX MatMul 的 [K,N] 轉成 qsel 的 [N][K]。
 // 選字的輸出層與輸入嵌入共用同一份（tied），檔案裡只放一次。
 //
-// 檔案格式見 platforms/neural/qsel/README.md（qsel v2）。轉檔是確定性的：同一個 model.onnx 永遠得到
+// 檔案格式見 platforms/neural/qsel/README.md。同一個 model.onnx 以相同格式轉檔會得到
 // 相同的位元組，打包與本機下載後轉出的檔案可以直接比對雜湊。
 package qsel
 
@@ -637,7 +637,17 @@ type header struct {
 }
 
 // Convert 讀 model.onnx 的內容，把 qsel 檔寫到 w：先留檔頭的位置，資料段逐個張量寫出並算雜湊，最後回頭寫檔頭。
-func Convert(model []byte, w io.WriteSeeker) (info Info, err error) {
+func Convert(model []byte, w io.WriteSeeker) (Info, error) { return convert(model, w, nil) }
+
+// 未指定格式時依計算圖決定，與來源檔名和所在目錄無關。
+func useCompact(kind int, override *bool) bool {
+	if override != nil {
+		return *override
+	}
+	return kind == KindSelect
+}
+
+func convert(model []byte, w io.WriteSeeker, compact *bool) (info Info, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			e, ok := r.(refused)
@@ -662,6 +672,11 @@ func Convert(model []byte, w io.WriteSeeker) (info Info, err error) {
 		}
 	}
 	cfg := c.convert()
+	fileVersion := version
+	if useCompact(cfg.kind, compact) {
+		c.out = compactTensors(cfg.kind, c.out)
+		fileVersion = versionCompact
+	}
 
 	// 資料段：照 slot 排，每個張量對齊一頁；共用的 slot 指向同一段
 	slices.SortFunc(c.out, func(a, b tensorOut) int { return a.slot - b.slot })
@@ -716,7 +731,7 @@ func Convert(model []byte, w io.WriteSeeker) (info Info, err error) {
 	h := make([]byte, size)
 	copy(h, magic)
 	le := binary.LittleEndian
-	le.PutUint32(h[8:], version)
+	le.PutUint32(h[8:], uint32(fileVersion))
 	le.PutUint32(h[12:], uint32(size))
 	le.PutUint32(h[20:], uint32(cfg.kind))
 	le.PutUint64(h[24:], dataAlign)

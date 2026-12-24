@@ -108,10 +108,8 @@ struct zc_session {
     size_t english_left_cap;
     char *py, *py_preview, sp_keys[2];
     size_t py_n, py_cap, py_preview_cap, sp_at;
-    // 倉頡三代打到一半的碼、它的字（借用碼表）與反白；cj_page 放這一頁候選的字（cangjie_snapshot）。
-    char cj[ZC_CANGJIE_MAX+1], cj_radicals[ZC_CANGJIE_RADICALS], cj_page[10][5];
-    const char *cj_chars;
-    size_t cj_count, cj_cursor;
+    char cj[ZC_CANGJIE_CODE+1]; // 倉頡打到一半的碼，它的字放在 menu
+    size_t cj_found; // 這個請求用萬用字元選到的字：碼表的位置加一，0 是沒有
     char latin[65], accepted[65], suffix[120];
     // 聲調選填不開混打，只需保留可能構成自訂英文詞的最近 32 鍵。
     char run_keys[ZC_CUSTOM_LENGTH+1];

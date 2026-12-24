@@ -566,10 +566,59 @@ digitCases = ["after_digit": afterDigit, "composing": composingKey, "after_click
               "selection": withSelection, "unreadable": unreadable, "caps_english": capsEnglish, "caps_not_read": capsNotRead,
               "shift_not_read": shiftNotRead, "shift_back_read": shiftBackRead, "reads": caret.reads]
 
+// 倉頡三代：設定檔選了排列，真正的控制器與引擎從按鍵打到送出字，右 Shift 與 Caps Lock 切換後仍是倉頡。
+ControllerTestHost.socketPath = CommandLine.arguments[7]
+client = TextClient()
+controller = LingxiInputController(client: client)
+capsHeld = false
+func cangjieKey(_ characters: String, code: UInt16, shift: Bool = false) -> Bool {
+    let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: shift ? [.shift] : [], timestamp: 0,
+                                 windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                                 isARepeat: false, keyCode: code)!
+    return controller.handle(event, client: client)
+}
+/// 打 hqi 再按空白，回傳組字區、第一個候選與送出的字。
+func typeHQI() -> [String] {
+    client.inserted = []
+    for (key, code) in [("h", 4), ("q", 12), ("i", 34)] as [(String, UInt16)] { _ = cangjieKey(key, code: code) }
+    let shown = [client.marked, CandidatePanel.items.first?.text ?? ""]
+    _ = cangjieKey(" ", code: 49)
+    return shown + [client.inserted.joined(), client.marked]
+}
+let cangjieWant = ["竹手戈", "我", "我", ""]
+let cangjieTyped = typeHQI()
+CandidatePanel.hints = []
+shiftTap()
+let cangjieEnglish = !cangjieKey("h", code: 4) && client.marked.isEmpty
+shiftTap()
+let cangjieAfterShift = typeHQI()
+capsChanged(true)
+capsChanged(false)
+let cangjieAfterCaps = typeHQI()
+let cangjieHints = CandidatePanel.hints
+// 萬用字元：* 是 Shift＋8；h*i 列出「我」，按它的選字鍵送出後提示完整的碼。
+client.inserted = []
+_ = cangjieKey("h", code: 4)
+_ = cangjieKey("*", code: 28, shift: true)
+_ = cangjieKey("i", code: 34)
+let wildcardMarked = client.marked
+let wildcardKey = CandidatePanel.items.first { $0.text == "我" }?.key ?? ""
+CandidatePanel.notices = []
+if !wildcardKey.isEmpty { _ = cangjieKey(wildcardKey, code: 28) }
+let wildcardNotices = CandidatePanel.notices
+let wildcardOK = wildcardMarked == "竹＊戈" && client.inserted == ["我"] && client.marked.isEmpty && wildcardNotices == ["我：竹手戈 hqi"]
+controller.inputControllerWillClose()
+let cangjieOK = cangjieTyped == cangjieWant && cangjieEnglish && cangjieAfterShift == cangjieWant && cangjieAfterCaps == cangjieWant &&
+    cangjieHints == ["英", "中", "英", "中"] && wildcardOK
+let cangjieResult: [String: Any] = ["typed": cangjieTyped, "english": cangjieEnglish, "after_shift": cangjieAfterShift,
+                                    "after_caps": cangjieAfterCaps, "hints": cangjieHints,
+                                    "wildcard": [wildcardMarked, wildcardKey, client.inserted.joined()], "wildcard_notices": wildcardNotices]
+
 let passed = capsOK && compositionOK && coldOK && englishHintOK && chineseHintOK && coldHintOK && nativeOK && floatingOK && officeOK &&
-    simplifiedSwitchOK && digitBeforeOK
+    simplifiedSwitchOK && digitBeforeOK && cangjieOK
 let output: [String: Any] = ["passed": passed, "floating": floatingOK, "floating_cases": floatingResult,
                           "digit_before": digitBeforeOK, "digit_before_cases": digitCases,
+                          "cangjie": cangjieOK, "cangjie_cases": cangjieResult,
                           "simplified_switch_composing": simplifiedSwitchOK, "simplified_switch_cases": simplifiedSwitchResult,
                           "symbol_menu_office": officeOK, "symbol_menu_cases": officeResult,
                           "caps_recovery": capsOK, "composition_preserved_once": compositionOK,

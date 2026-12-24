@@ -349,7 +349,7 @@ public:
         }
     }
 
-    // 切換提示「靈犀（注音）」的括號裡（#357）：中文模式照鍵盤排列寫「注音」或「拼音」（#324），簡體輸出（#169）時加「・簡體輸出」。
+    // 切換提示「靈犀（注音）」的括號裡（#357）：中文模式照鍵盤排列寫「注音」、「拼音」（#324）或「倉頡」，簡體輸出（#169）時加「・簡體輸出」。
     std::string subMode(const fcitx::InputMethodEntry &, fcitx::InputContext &ic) override {
         auto &session = state(&ic)->session;
         if (session.english()) { return "英文"; }

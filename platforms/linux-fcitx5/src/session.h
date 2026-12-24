@@ -130,7 +130,7 @@ public:
         const std::string l = serverInfo_.value("keyboard_layout", "");
         return l == "pinyin" || l == "xiaohe"; // 雙拼也是拼音
     }
-    // 引擎目前的鍵盤排列是倉頡三代：子模式文字寫「倉頡」。快取方式同 pinyin()。
+    // 引擎目前的鍵盤排列是倉頡三代：同一處文字寫「倉頡」。快取方式同 pinyin()。
     bool cangjie() const { return serverInfo_.value("keyboard_layout", "") == "cangjie"; }
     // 引擎目前載入的中英切換鍵設定（toggle-key，#117）。每次向引擎查詢，設定套用（引擎重啟）後立即生效。
     ShiftKeys shiftKeys();

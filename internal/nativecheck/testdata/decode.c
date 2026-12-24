@@ -8,6 +8,7 @@
 #include "engine.h"
 #include "store.h"
 #include "search.h"
+#include "cangjie.h"
 #include "session_internal.h"
 #include "tokens.h"
 #include "package.h"
@@ -25,7 +26,7 @@ static double char_uni(zc_decoder *d, zc_entry e, const zc_syllable *bases, size
     d->lone_bases=n ? bases : NULL;
     d->lone_count=n>1 ? n : 0;
     if (n) d->lone=bases[0];
-    uint32_t id=zc_lm_find(d->lm,e.surface,e.bytes);
+    uint32_t id=zc_lm_entry_id(d->lm,e);
     return zc_char_uni(d,e,zc_prior(d,e,id));
 }
 
@@ -563,7 +564,7 @@ int run_driver(int argc, char **argv) {
             zc_entry e, left=text(first);
             assert(zc_lex_entry(lex,strtoull(second,NULL,10),&e));
             zc_adjust(personal,&e);
-            uint32_t a=zc_lm_find(lm,left.surface,left.bytes), b=zc_lm_find(lm,e.surface,e.bytes);
+            uint32_t a=zc_lm_entry_id(lm,left), b=zc_lm_entry_id(lm,e);
             double uni=zc_lm_uni(lm,b), bi=zc_lm_bi(lm,a,b), prior;
             double arc=zc_probability(personal,left,e,uni,bi,true,&prior);
             printf("%.17g\t%.17g\t%.17g\n",arc,zc_probability(personal,left,e,uni,bi,false,NULL),prior);
@@ -716,9 +717,19 @@ int run_driver(int argc, char **argv) {
         } else if (!strcmp(line,"calls")) {
             printf("%d\n",calls);
         } else if (!strcmp(line,"cangjie")) {
-            // 倉頡三代碼表：碼的字與是否有碼以它開頭，同 Go 的 cangjie.Lookup、HasPrefix。
-            const char *chars=zc_cangjie_lookup(first);
-            printf("%s\t%d\n",chars ? chars : "",zc_cangjie_prefix(first));
+            printf("%d\t",zc_cangjie_viable(first));
+            if (zc_cangjie_wild(first)) {
+                uint16_t *rows;
+                size_t count;
+                if (!zc_cangjie_match(first,&rows,&count)) return 3;
+                for (size_t i=0; i<count; ++i) printf("%s%s",zc_cangjie_char(rows[i]),zc_cangjie_code(rows[i]));
+                free(rows);
+                puts("");
+                continue;
+            }
+            size_t at, n=zc_cangjie_lookup(first,&at);
+            for (size_t i=0; i<n; ++i) fputs(zc_cangjie_char(at+i),stdout);
+            puts("");
         } else if (!strcmp(line,"nine_rank")) {
             printf("%d,%d\n",nine_ranker.preferred_mi,nine_ranker.reading_ok);
         } else if (*line == 's') {

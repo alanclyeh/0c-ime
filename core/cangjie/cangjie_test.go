@@ -2,80 +2,156 @@ package cangjie
 
 import (
 	"slices"
-	"strings"
 	"testing"
 )
 
-func TestLookupCommonCharacters(t *testing.T) {
-	// 倉頡三代常用字的碼（與第五代相同的字照舊；三代與五代不同的字見下一個測試）。
+func TestLookup(t *testing.T) {
 	for code, want := range map[string]string{
-		"onf":  "你",
-		"hqi":  "我",
-		"hapi": "的",
-		"a":    "日",
-		"oh":   "入",
+		"a": "日", "oh": "入", "onf": "你", "hqi": "我", "hapi": "的", "yrcru": "說",
 	} {
-		got := Lookup(code)
-		if want == "" {
-			continue
-		}
-		if len(got) == 0 || got[0] != want {
-			t.Errorf("Lookup(%q) = %v，第一個要是 %q", code, got, want)
+		if got := Lookup(code); len(got) == 0 || got[0] != want {
+			t.Errorf("Lookup(%q) = %v，第一個字應為 %s", code, got, want)
 		}
 	}
-}
-
-func TestOrderPrefersCommonCharacter(t *testing.T) {
-	// 同碼的字依詞頻排序：日比曰常用，昌比昍常用。
-	for code, first := range map[string]string{"a": "日", "aa": "昌"} {
-		if got := Lookup(code); len(got) < 2 || got[0] != first {
-			t.Errorf("Lookup(%q) = %v，第一個要是 %q", code, got, first)
+	for _, code := range []string{"", "qqqqq", "HQI", "hqi ", "hqiaaa", "日"} {
+		if got := Lookup(code); got != nil {
+			t.Errorf("Lookup(%q) = %v，應該沒有字", code, got)
 		}
 	}
 }
 
-func TestPrefix(t *testing.T) {
-	for _, c := range []struct {
-		prefix string
-		want   bool
-	}{{"o", true}, {"on", true}, {"onf", true}, {"hap", true}, {"", false}, {"abcdef", false}, {"A", false}, {"zzzzz", false}} {
-		if got := HasPrefix(c.prefix); got != c.want {
-			t.Errorf("HasPrefix(%q) = %v，要 %v", c.prefix, got, c.want)
-		}
-	}
-	if Lookup("hap") != nil && slices.Contains(Lookup("hap"), "的") {
-		t.Error("hap 不是「的」的完整碼")
+// 「面」的第三代碼是 mwyl，第五代是 mwsl。查得到 mwsl 表示拿錯了碼表。
+func TestThirdGenerationCodes(t *testing.T) {
+	if !slices.Contains(Lookup("mwyl"), "面") || slices.Contains(Lookup("mwsl"), "面") {
+		t.Errorf("mwyl = %v、mwsl = %v", Lookup("mwyl"), Lookup("mwsl"))
 	}
 }
 
-func TestEveryCodeIsValidAndUnique(t *testing.T) {
-	once.Do(load)
-	seen := map[string]bool{}
+// 同一個碼的字依字頻排列，不是上游的順序。
+func TestCommonCharacterFirst(t *testing.T) {
+	for code, want := range map[string][]string{"a": {"日", "曰"}, "hqi": {"我", "牫"}} {
+		if got := Lookup(code); !slices.Equal(got, want) {
+			t.Errorf("Lookup(%q) = %v，應為 %v", code, got, want)
+		}
+	}
+}
+
+func TestViable(t *testing.T) {
+	for code, want := range map[string]bool{
+		"h": true, "hq": true, "hqi": true, "yrcr": true,
+		"": false, "onfz": false, "hqiaaa": false, "H": false, "1": false,
+	} {
+		if got := Viable(code); got != want {
+			t.Errorf("Viable(%q) = %v", code, got)
+		}
+	}
+}
+
+func TestTableIsComplete(t *testing.T) {
 	total := 0
-	for _, code := range codes {
-		if !Valid(code) || seen[code] {
-			t.Fatalf("碼 %q 重複或不合法", code)
-		}
-		seen[code] = true
-		list := chars[code]
-		total += len(list)
-		for i, c := range list {
-			if slices.Contains(list[:i], c) {
-				t.Fatalf("碼 %q 的字 %q 重複", code, c)
+	for _, e := range table() {
+		total += len(e.chars)
+		for i, ch := range e.chars {
+			if slices.Contains(e.chars[:i], ch) {
+				t.Errorf("碼 %s 的 %s 重複", e.code, ch)
 			}
 		}
 	}
-	// 上游 cj3-30000.txt 有 33,675 筆，去掉同碼同字的重複後仍應大致相同。
-	if len(codes) < 30000 || total < 33000 {
-		t.Fatalf("碼表太小：%d 個碼、%d 個字", len(codes), total)
+	if len(table()) != 30364 || total != 33675 {
+		t.Errorf("碼表有 %d 個碼、%d 筆字，應為 30364、33675", len(table()), total)
+	}
+}
+
+func TestParseRejectsBadLines(t *testing.T) {
+	for _, text := range []string{"a", "a\t", "a\t日曰", "A\t日", "abcdef\t日", "b\t月\na\t日"} {
+		if _, err := parse(text); err == nil {
+			t.Errorf("parse(%q) 應回報錯誤", text)
+		}
 	}
 }
 
 func TestRadicals(t *testing.T) {
+	if len(radicals) != 26 {
+		t.Fatalf("字根有 %d 個", len(radicals))
+	}
 	if got := Radicals("hqi"); got != "竹手戈" {
 		t.Errorf("Radicals(hqi) = %q", got)
 	}
-	if got := Radicals(strings.Repeat("z", 2)); got != "重重" {
-		t.Errorf("Radicals(zz) = %q", got)
+}
+
+func TestMatch(t *testing.T) {
+	for _, pattern := range []string{"h*i", "*qi", "hq*", "h*q*i", "hqi*", "*hqi"} {
+		chars, codes := Match(pattern)
+		i := slices.Index(chars, "我")
+		if i < 0 || codes[i] != "hqi" {
+			t.Errorf("Match(%q) 應找到 hqi 的「我」", pattern)
+		}
+		for i := range chars {
+			if !slices.Contains(Lookup(codes[i]), chars[i]) || !matches(pattern, codes[i]) {
+				t.Fatalf("Match(%q)：%s 的碼 %s 不符", pattern, chars[i], codes[i])
+			}
+			if slices.Contains(chars[:i], chars[i]) {
+				t.Fatalf("Match(%q)：%s 重複", pattern, chars[i])
+			}
+		}
+	}
+	for _, pattern := range []string{"*", "", "xxx*z"} {
+		if chars, _ := Match(pattern); chars != nil {
+			t.Errorf("Match(%q) 有 %d 個字", pattern, len(chars))
+		}
+	}
+}
+
+// 氐有 hpm 與 hvpi 兩個碼，列出的是符合的那一個，兩個都符合時列短的。
+func TestMatchGivesTheMatchingCode(t *testing.T) {
+	for pattern, want := range map[string]string{"hp*": "hpm", "hv*": "hvpi", "h*": "hpm"} {
+		chars, codes := Match(pattern)
+		if i := slices.Index(chars, "氐"); i < 0 || codes[i] != want {
+			t.Errorf("Match(%q)：氐應為 %s", pattern, want)
+		}
+	}
+}
+
+// 碼短的在前，擴充 A 在最後。
+func TestMatchOrder(t *testing.T) {
+	chars, codes := Match("h*i")
+	rare := false
+	for i := range chars {
+		r := []rune(chars[i])[0]
+		ext := r >= 0x3400 && r <= 0x4DBF
+		if rare && !ext {
+			t.Fatalf("擴充 A 之後還有 %s", chars[i])
+		}
+		if i > 0 && rare == ext && len(codes[i]) < len(codes[i-1]) {
+			t.Fatalf("%s 的碼 %s 比前一個短", chars[i], codes[i])
+		}
+		rare = ext
+	}
+	if !rare {
+		t.Fatal("這個例子應含擴充 A")
+	}
+}
+
+func TestViableWithWildcard(t *testing.T) {
+	for code, want := range map[string]bool{
+		"*": true, "h*": true, "*q": true, "h*i": true, "hq*i": true, "abac*": true,
+		"**": false, "h**": false, "h*i**": false, "*zzzz": false, "hqi*aa": false,
+	} {
+		if got := Viable(code); got != want {
+			t.Errorf("Viable(%q) = %v", code, got)
+		}
+	}
+	if got := Radicals("h*i"); got != "竹＊戈" {
+		t.Errorf("Radicals(h*i) = %q", got)
+	}
+}
+
+func BenchmarkMatch(b *testing.B) {
+	for _, pattern := range []string{"h*i", "*i"} {
+		b.Run(pattern, func(b *testing.B) {
+			for b.Loop() {
+				Match(pattern)
+			}
+		})
 	}
 }

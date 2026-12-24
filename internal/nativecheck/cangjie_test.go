@@ -1,79 +1,67 @@
-//go:build (nativecheck || nativegolden) && (linux || darwin || windows)
+//go:build nativecheck || nativegolden
 
 package nativecheck
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/0c-biggo/0c-ime/core/cangjie"
-	"github.com/0c-biggo/0c-ime/internal/cangjietest"
+	"github.com/0c-biggo/0c-ime/core/proto"
 	"github.com/0c-biggo/0c-ime/internal/sessiontest"
 )
 
-// 倉頡三代在 C 引擎（macOS、Linux 的 0c-server）跑 Go 引擎產生的同一份情境（internal/cangjietest），
-// 每一步的送出文字、組字區、游標、候選、響鈴與提示都要相同。
-func TestCangjieScenarios(t *testing.T) {
-	cases, err := cangjietest.Cases()
-	if err != nil || len(cases) == 0 {
-		t.Fatalf("sessions.json：%v", err)
+// 編進 C 引擎的碼表與 Go 的 core/cangjie 相同：每個碼、碼的每個開頭、表外的碼，以及含萬用字元的碼，
+// 查到的字與能不能再打都一樣。
+func TestCangjieTableMatchesGo(t *testing.T) {
+	codes := map[string]bool{"zzzzz": true, "hqiaa": true, "abcdef": true}
+	for _, code := range cangjie.Codes() {
+		for n := range len(code) {
+			codes[code[:n+1]] = true
+		}
+		codes[code+"x"] = true
 	}
-	_, sys, words := sessiontest.GoldenSession()
-	data, _ := engineTestPack(t, words, sys)
-	steps := 0
-	for _, c := range cases {
-		setup := fmt.Sprintf("s\t5\t%d,0,%d,%s", c.Setup.Flags, c.Setup.Columns, c.Setup.Keys)
-		p := openDataProbe(t, data, setup)
-		for i, step := range c.Steps {
-			got, _ := json.Marshal(cangjietest.ViewOf(p.send(step.Req)))
-			want, _ := json.Marshal(step.Want)
-			if string(got) != string(want) {
-				t.Fatalf("%s 第 %d 步 %+v：\nC  %s\nGo %s", c.Name, i+1, step.Req, got, want)
+	// 最多兩個字根的所有寫法、每個字根組合的頭尾，再加上連續兩個 *。
+	letters := "abcdefghijklmnopqrstuvwxyz"
+	for _, a := range letters {
+		for _, b := range letters {
+			for _, form := range []string{"*%c", "%c*", "*%c*", "%c*%c", "*%c%c", "%c%c*", "*%c*%c", "%c*%c*", "%c**%c"} {
+				codes[fmt.Sprintf(form, []any{a, b}[:strings.Count(form, "%")]...)] = true
 			}
-			steps++
 		}
 	}
-	t.Logf("%d 個情境、%d 步與 Go 引擎相同", len(cases), steps)
+	for _, code := range []string{"*", "**", "h*q*i", "hq*ia", "abac*", "abcde*"} {
+		codes[code] = true
+	}
+	var commands, want []string
+	for code := range codes {
+		commands = append(commands, "cangjie\t"+code+"\t")
+		viable := "0"
+		if cangjie.Viable(code) {
+			viable = "1"
+		}
+		found := strings.Join(cangjie.Lookup(code), "")
+		if strings.Contains(code, cangjie.Wildcard) {
+			chars, hits := cangjie.Match(code)
+			for i := range chars {
+				found += chars[i] + hits[i]
+			}
+		}
+		want = append(want, viable+"\t"+found)
+	}
+	got := decodeLines(t, modelFiles(t, t.TempDir()), commands)[1:]
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("%s C %q，Go %q", commands[i], got[i], want[i])
+		}
+	}
 }
 
-// C 引擎編進去的碼表（Makefile 從 core/cangjie/cj3.tsv 產生 cangjie.inc）與 Go 的 core/cangjie 逐碼相同，
-// 不在表裡的碼查不到，前綴判斷也相同。
-func TestCangjieTableMatchesGo(t *testing.T) {
-	_, sys, words := sessiontest.GoldenSession()
-	data, _ := engineTestPack(t, words, sys)
-	p := openDataProbe(t, data, "s\t5\t0")
-	check := func(code string) {
-		t.Helper()
-		got := p.query("cangjie\t" + code + "\t")
-		prefix := "0"
-		if cangjie.HasPrefix(code) {
-			prefix = "1"
-		}
-		if want := strings.Join(cangjie.Lookup(code), "") + "\t" + prefix; got != want {
-			t.Fatalf("%q：C %q，Go %q", code, got, want)
-		}
-	}
-	codes := cangjie.Codes()
-	if len(codes) < 30000 {
-		t.Fatalf("只有 %d 個碼", len(codes))
-	}
-	prefixes := map[string]bool{}
-	for _, code := range codes {
-		check(code)
-		for n := 1; n < len(code); n++ {
-			prefixes[code[:n]] = true
-		}
-		for _, k := range "az" {
-			prefixes[code+string(k)] = true // 第六碼與表外的碼
-		}
-	}
-	for code := range prefixes {
-		check(code)
-	}
-	for _, code := range []string{"A", "a1", "", "abcdefg", "日"} {
-		check(code)
-	}
-	t.Logf("%d 個碼、%d 個前綴與表外的碼相同", len(codes), len(prefixes))
+// C 引擎跑 Go 引擎的同一份案例，每一步的畫面都要相同。
+func TestCangjie(t *testing.T) {
+	sessiontest.RunCangjie(t, func(t *testing.T, opt sessiontest.CangjieOptions) func(proto.Request) proto.Snapshot {
+		flags := btoi(opt.PageSize9)<<3 | btoi(opt.ShiftHalfwidth)<<21 | btoi(opt.AllHalfwidth)<<22 | btoi(opt.Simplified)<<30
+		return openProbe(t, sessiontest.Pinyin, fmt.Sprintf("s\t5\t%d,0,%d,%s", flags, opt.Columns, opt.SelectionKeys)).send
+	})
 }

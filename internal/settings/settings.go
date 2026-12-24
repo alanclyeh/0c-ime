@@ -37,7 +37,7 @@ const (
 	LayoutHsu      = "hsu"      // 許氏（#183）
 	LayoutPinyin   = "pinyin"   // 漢語拼音（#324）
 	LayoutXiaohe   = "xiaohe"   // 小鶴雙拼
-	LayoutCangjie  = "cangjie"  // 倉頡三代：字母是倉頡碼，直接打字
+	LayoutCangjie  = "cangjie"  // 倉頡三代
 )
 
 // 讀取結果的檔案狀態。
@@ -84,6 +84,7 @@ type Settings struct {
 	EscClear           bool   `json:"esc_clear"`            // 按 Esc 清除整段組字（多數注音輸入法的預設）；false 時只清未打完的注音
 	SpaceSelects       bool   `json:"space_selects"`        // 注音打完後空白開候選（預設）；false 時空白輸入空格、↓ 選字（#107、#110）
 	AdvanceAfterSelect bool   `json:"advance_after_select"` // 從候選窗選字後游標移到所選詞後面；預設 false 游標留在原處（#133）
+	ChineseCompletion  bool   `json:"chinese_completion"`   // 中文組字時提示可接在後面的字，預設開啟
 	// RightAcceptsRewrite：游標在組字最後時，→ 也接受會改已打文字的建議（同音替換、次佳提示、拼字修正），同 Tab；
 	// 預設 false，這些建議只有 Tab 能接受，→ 只接受往後補的補全。
 	RightAcceptsRewrite bool   `json:"right_accepts_rewrite"`
@@ -283,7 +284,7 @@ func (s Settings) FuzzyConfig() fuzzy.Config {
 }
 
 func Default() Settings {
-	s := Settings{Selection: Neural, Punctuation: false, DocumentContext: true, CandidateCursor: defaultCandidateCursor(runtime.GOOS), CandidateLayout: "vertical", CandidateSize: SizeStandard, EmojiShortcut: "equals", EmojiEqualsFirst: true, EscClear: true, SpaceSelects: true, KeyboardLayout: LayoutStandard, SelectionKeys: SelectDigits, CtrlPunctuation: true, ZhuyinErrorHint: true, PersonalLearning: true, ModeSwitchHint: true,
+	s := Settings{Selection: Neural, Punctuation: false, DocumentContext: true, ChineseCompletion: true, CandidateCursor: defaultCandidateCursor(runtime.GOOS), CandidateLayout: "vertical", CandidateSize: SizeStandard, EmojiShortcut: "equals", EmojiEqualsFirst: true, EscClear: true, SpaceSelects: true, KeyboardLayout: LayoutStandard, SelectionKeys: SelectDigits, CtrlPunctuation: true, ZhuyinErrorHint: true, PersonalLearning: true, ModeSwitchHint: true,
 		ToggleKey: defaultToggleKey(runtime.GOOS), ShiftTapMS: DefaultShiftTapMS, ModeMemory: defaultModeMemory(runtime.GOOS), StartMode: StartZhuyin}
 	s.LeftShift = s.TogglesLeft() // 舊欄位跟著切換鍵：Windows 預設左右 Shift 時是 true（#206）
 	return s
@@ -417,7 +418,7 @@ func (s *Settings) UnmarshalJSON(b []byte) error {
 	for _, field := range []struct {
 		key string
 		dst *bool
-	}{{"punctuation", &s.Punctuation}, {"document_context", &s.DocumentContext}, {"mixed_input", &s.MixedInput}, {"english_autocomplete", &s.EnglishAutocomplete}, {"left_shift", &s.LeftShift}, {"esc_clear", &s.EscClear}, {"space_selects", &s.SpaceSelects}, {"advance_after_select", &s.AdvanceAfterSelect}, {"right_accepts_rewrite", &s.RightAcceptsRewrite}, {"emoji_equals_first", &s.EmojiEqualsFirst}, {"output_simplified", &s.OutputSimplified}, {"simplified_hotkey", &s.SimplifiedHotkey}, {"ctrl_punctuation", &s.CtrlPunctuation}, {"shift_symbol_halfwidth", &s.ShiftSymbolHalfwidth}, {"all_symbols_halfwidth", &s.AllSymbolsHalfwidth}, {"cjk_latin_space", &s.CJKLatinSpace}, {"cjk_digit_space", &s.CJKDigitSpace}, {"zhuyin_error_hint", &s.ZhuyinErrorHint}, {"personal_learning", &s.PersonalLearning}, {"caps_lock_english", &s.CapsLockEnglish}, {"mode_switch_hint", &s.ModeSwitchHint}, {"toneless", &s.Toneless}} {
+	}{{"punctuation", &s.Punctuation}, {"document_context", &s.DocumentContext}, {"mixed_input", &s.MixedInput}, {"english_autocomplete", &s.EnglishAutocomplete}, {"left_shift", &s.LeftShift}, {"esc_clear", &s.EscClear}, {"space_selects", &s.SpaceSelects}, {"advance_after_select", &s.AdvanceAfterSelect}, {"chinese_completion", &s.ChineseCompletion}, {"right_accepts_rewrite", &s.RightAcceptsRewrite}, {"emoji_equals_first", &s.EmojiEqualsFirst}, {"output_simplified", &s.OutputSimplified}, {"simplified_hotkey", &s.SimplifiedHotkey}, {"ctrl_punctuation", &s.CtrlPunctuation}, {"shift_symbol_halfwidth", &s.ShiftSymbolHalfwidth}, {"all_symbols_halfwidth", &s.AllSymbolsHalfwidth}, {"cjk_latin_space", &s.CJKLatinSpace}, {"cjk_digit_space", &s.CJKDigitSpace}, {"zhuyin_error_hint", &s.ZhuyinErrorHint}, {"personal_learning", &s.PersonalLearning}, {"caps_lock_english", &s.CapsLockEnglish}, {"mode_switch_hint", &s.ModeSwitchHint}, {"toneless", &s.Toneless}} {
 		if raw, ok := take(field.key); ok {
 			var v bool
 			if json.Unmarshal(raw, &v) == nil {
@@ -532,7 +533,7 @@ func (s Settings) MarshalJSON() ([]byte, error) {
 	for _, field := range []struct {
 		key   string
 		value any
-	}{{"selection", s.Selection}, {"punctuation", s.Punctuation}, {"document_context", s.DocumentContext}, {"mixed_input", s.MixedInput}, {"english_autocomplete", s.EnglishAutocomplete}, {"left_shift", s.LeftShift}, {"esc_clear", s.EscClear}, {"space_selects", s.SpaceSelects}, {"candidate_cursor", s.CandidateCursor}, {"advance_after_select", s.AdvanceAfterSelect}, {"right_accepts_rewrite", s.RightAcceptsRewrite}, {"candidate_layout", s.CandidateLayout}, {"candidate_size", s.CandidateSize}, {"emoji_shortcut", s.EmojiShortcut}, {"emoji_equals_first", s.EmojiEqualsFirst}, {"keyboard_layout", s.KeyboardLayout}, {"selection_keys", s.SelectionKeys}, {"toggle_key", s.ToggleKey}, {"shift_tap_ms", s.ShiftTapMillis()}, {"mode_memory", s.ModeMemory}, {"start_mode", s.StartMode}, {"output_simplified", s.OutputSimplified}, {"simplified_hotkey", s.SimplifiedHotkey}, {"ctrl_punctuation", s.CtrlPunctuation}, {"shift_symbol_halfwidth", s.ShiftSymbolHalfwidth}, {"all_symbols_halfwidth", s.AllSymbolsHalfwidth}, {"cjk_latin_space", s.CJKLatinSpace}, {"cjk_digit_space", s.CJKDigitSpace}, {"zhuyin_error_hint", s.ZhuyinErrorHint}, {"personal_learning", s.PersonalLearning}, {"caps_lock_english", s.CapsLockEnglish}, {"mode_switch_hint", s.ModeSwitchHint}, {"toneless", s.Toneless}} {
+	}{{"selection", s.Selection}, {"punctuation", s.Punctuation}, {"document_context", s.DocumentContext}, {"mixed_input", s.MixedInput}, {"english_autocomplete", s.EnglishAutocomplete}, {"left_shift", s.LeftShift}, {"esc_clear", s.EscClear}, {"space_selects", s.SpaceSelects}, {"candidate_cursor", s.CandidateCursor}, {"advance_after_select", s.AdvanceAfterSelect}, {"chinese_completion", s.ChineseCompletion}, {"right_accepts_rewrite", s.RightAcceptsRewrite}, {"candidate_layout", s.CandidateLayout}, {"candidate_size", s.CandidateSize}, {"emoji_shortcut", s.EmojiShortcut}, {"emoji_equals_first", s.EmojiEqualsFirst}, {"keyboard_layout", s.KeyboardLayout}, {"selection_keys", s.SelectionKeys}, {"toggle_key", s.ToggleKey}, {"shift_tap_ms", s.ShiftTapMillis()}, {"mode_memory", s.ModeMemory}, {"start_mode", s.StartMode}, {"output_simplified", s.OutputSimplified}, {"simplified_hotkey", s.SimplifiedHotkey}, {"ctrl_punctuation", s.CtrlPunctuation}, {"shift_symbol_halfwidth", s.ShiftSymbolHalfwidth}, {"all_symbols_halfwidth", s.AllSymbolsHalfwidth}, {"cjk_latin_space", s.CJKLatinSpace}, {"cjk_digit_space", s.CJKDigitSpace}, {"zhuyin_error_hint", s.ZhuyinErrorHint}, {"personal_learning", s.PersonalLearning}, {"caps_lock_english", s.CapsLockEnglish}, {"mode_switch_hint", s.ModeSwitchHint}, {"toneless", s.Toneless}} {
 		if err := typed(field.key, field.value); err != nil {
 			return nil, err
 		}
@@ -587,7 +588,7 @@ func (s Settings) notes() []string {
 	if s.extra != "" {
 		_ = json.Unmarshal([]byte(s.extra), &kept)
 	}
-	for _, key := range []string{"selection", "punctuation", "document_context", "mixed_input", "english_autocomplete", "left_shift", "esc_clear", "space_selects", "candidate_cursor", "advance_after_select", "right_accepts_rewrite", "candidate_layout", "candidate_size", "emoji_shortcut", "emoji_equals_first", "keyboard_layout", "selection_keys", "toggle_key", "shift_tap_ms", "mode_memory", "start_mode", "output_simplified", "simplified_hotkey", "ctrl_punctuation", "shift_symbol_halfwidth", "all_symbols_halfwidth", "cjk_latin_space", "cjk_digit_space", "zhuyin_error_hint", "personal_learning", "caps_lock_english", "mode_switch_hint", "toneless"} {
+	for _, key := range []string{"selection", "punctuation", "document_context", "mixed_input", "english_autocomplete", "left_shift", "esc_clear", "space_selects", "candidate_cursor", "advance_after_select", "chinese_completion", "right_accepts_rewrite", "candidate_layout", "candidate_size", "emoji_shortcut", "emoji_equals_first", "keyboard_layout", "selection_keys", "toggle_key", "shift_tap_ms", "mode_memory", "start_mode", "output_simplified", "simplified_hotkey", "ctrl_punctuation", "shift_symbol_halfwidth", "all_symbols_halfwidth", "cjk_latin_space", "cjk_digit_space", "zhuyin_error_hint", "personal_learning", "caps_lock_english", "mode_switch_hint", "toneless"} {
 		if raw, ok := kept[key]; ok {
 			out = append(out, fmt.Sprintf("%s：本版不認得 %s，暫用預設值，存檔時保留原值", strings.ReplaceAll(key, "_", "-"), raw))
 			delete(kept, key)
@@ -868,6 +869,9 @@ func (s Settings) disabledReasonOn(goos, key string) string {
 	if reason := s.styleConflictReason(key); reason != "" {
 		return reason
 	}
+	if s.KeyboardLayout == LayoutCangjie && cangjieUnused(key) {
+		return cangjieReason
+	}
 	switch key {
 	case "mixed-input", "emoji-shortcut", "emoji-equals-first":
 		if s.KeyboardLayout == LayoutETen {
@@ -881,9 +885,6 @@ func (s Settings) disabledReasonOn(goos, key string) string {
 		}
 		if s.KeyboardLayout == LayoutXiaohe && key == "mixed-input" {
 			return shuangpinMixedReason // 字母都是雙拼鍵
-		}
-		if s.KeyboardLayout == LayoutCangjie && key == "mixed-input" {
-			return cangjieReason // 字母都是倉頡碼
 		}
 		if key == "mixed-input" && s.EffectiveToneless() {
 			return "不打聲調時關閉" // 聲調選填與混打二選一（#150）
@@ -902,8 +903,6 @@ func (s Settings) disabledReasonOn(goos, key string) string {
 			return "倚天 41 鍵時關閉"
 		case LayoutHsu:
 			return "許氏排列時關閉"
-		case LayoutCangjie:
-			return cangjieReason // 倉頡直接打字，沒有聲調
 		}
 	case "space-selects":
 		// 混打實際開著時，注音打完的空白一律是空白、↓ 選字（#78），這一項開或關都沒作用（#288）。
@@ -920,9 +919,6 @@ func (s Settings) disabledReasonOn(goos, key string) string {
 			return shiftTapUnusedReason
 		}
 	case "zhuyin-error-hint":
-		if s.KeyboardLayout == LayoutCangjie {
-			return cangjieReason // 倉頡沒有注音；打不出字的碼一律提示
-		}
 		// 聲調選填（#150）與中英混打（#78）有自己處理沒有字的注音的方式，這一項不作用（#300）。
 		// 兩者本身停用（倚天、許氏、所有符號鍵打半形、輸入習慣衝突）時照常；聲調選填開著時混打也停用，原因寫聲調選填。
 		if s.Toneless && s.disabledReasonOn(goos, "toneless") == "" && !s.pinyinFamily() {
@@ -935,14 +931,26 @@ func (s Settings) disabledReasonOn(goos, key string) string {
 	return ""
 }
 
-// cangjieReason：倉頡三代的字母都是倉頡碼、直接打字，中英混打、不打聲調與打錯注音提示都不作用；英文用 Shift 切換。
-const cangjieReason = "倉頡時關閉"
-
 // pinyinMixedReason：漢語拼音鍵盤（#324）的字母都是拼音，中英混打不作用；英文用 Shift 切換。
 const pinyinMixedReason = "漢語拼音時關閉"
 
 // shuangpinMixedReason：小鶴雙拼（#370）的字母都是拼音鍵，中英混打不作用；英文用 Shift 切換。
 const shuangpinMixedReason = "小鶴雙拼時關閉"
+
+// cangjieReason：倉頡（倉頡三代）的字查到就直接送出，沒有注音、整句選字與組字，靠它們的設定都不作用。
+// 「依前文選字」照常作用在同碼的字與萬用字元。
+const cangjieReason = "倉頡時關閉"
+
+// cangjieUnused 列出倉頡時不作用的設定。「打錯注音時提示」不在內：打不出字的碼照它決定要不要響鈴。
+func cangjieUnused(key string) bool {
+	switch key {
+	case "mixed-input", "toneless", "space-selects", // 字母都是倉頡碼，空白一律選字
+		"punctuation", "chinese-completion", "right-accepts-rewrite", // 整句選字
+		"candidate-cursor", "advance-after-select", "esc-clear": // 組字：字選好就送出，沒有整段組字
+		return true
+	}
+	return strings.HasPrefix(key, "fuzzy-") // 近音的字
+}
 
 // zhuyinHintMixedReason：中英混打開著時「打錯注音時提示」不作用（#300）。
 const zhuyinHintMixedReason = "中英混打時關閉"
@@ -963,7 +971,7 @@ func disabledBy(reason string) string {
 		return rule // 輸入習慣的規則（#233）
 	}
 	switch reason {
-	case "倚天 41 鍵時關閉", "許氏排列時關閉", pinyinMixedReason, shuangpinMixedReason:
+	case "倚天 41 鍵時關閉", "許氏排列時關閉", pinyinMixedReason, shuangpinMixedReason, cangjieReason:
 		return "keyboard-layout"
 	case startModeLockedReason, shiftTapUnusedReason:
 		return "toggle-key"
@@ -1012,6 +1020,8 @@ func specsOn(goos string) []spec {
 		{"candidate-cursor", "修改字詞的位置", "開候選窗時，修改游標前方還是後方的字詞。", Default().CandidateCursor, []string{"before", "after"}, func(s Settings) string { return s.CandidateCursor }},
 		{"advance-after-select", "選字後游標移到下一個字", "選好字後游標跳到那個詞後面，可以接著改下一個字。", "off", []string{"on", "off"},
 			func(s Settings) string { return onOff(s.AdvanceAfterSelect) }},
+		{"chinese-completion", "顯示中文補全提示", "打「我現」時提示可補上「在」，關閉後仍能自動選字、按 ↓ 開啟候選窗。", "on", []string{"on", "off"},
+			func(s Settings) string { return onOff(s.ChineseCompletion) }},
 		{"right-accepts-rewrite", "→ 也接受改字建議", "句尾按 → 也接受會改字的建議（例如「在做 → 再做」），跟 Tab 一樣。", "off", []string{"on", "off"},
 			func(s Settings) string { return onOff(s.RightAcceptsRewrite) }},
 		{"candidate-layout", "選字排列", "候選字的排列方式。", "vertical", []string{"vertical", "grid", "horizontal"}, func(s Settings) string { return s.CandidateLayout }},
@@ -1217,9 +1227,15 @@ func (s Settings) valueHints(goos, key string) map[string]string {
 			LayoutHsu:      "只用字母鍵，聲調是 d f j s，一聲按空白；這時沒有中英混打。",
 			LayoutPinyin:   "ni3hao3 是「你好」，1–4 是四聲、5 是輕聲，ü 打 v；這時沒有中英混打。",
 			LayoutXiaohe:   "每兩鍵一個音節，nihc 是「你好」；這時沒有中英混打。",
-			LayoutCangjie:  "直接打倉頡碼，hqi 是「我」，空白送出第一個字；這時沒有中英混打與不打聲調。",
+			LayoutCangjie:  "直接打倉頡碼，hqi 是「我」，忘了的字根用 * 代替（h*i）；這時沒有中英混打。",
 		}
 	case "shift-symbol-halfwidth":
+		if s.KeyboardLayout == LayoutCangjie {
+			return map[string]string{
+				"on":  "Shift＋, 打 <、Shift＋. 打 >、Shift＋' 打雙引號。",
+				"all": "符號鍵都打鍵盤上印的字；這時 " + ctrl + "標點固定開啟。",
+			}
+		}
 		if s.pinyinFamily() {
 			return map[string]string{
 				"on":  "Shift＋, 打 <、Shift＋. 打 >、Shift＋' 打雙引號。",
@@ -1502,6 +1518,9 @@ func (s *Settings) set(key, value string) error {
 	case "advance-after-select":
 		s.AdvanceAfterSelect = value == "on"
 		s.forget("advance_after_select")
+	case "chinese-completion":
+		s.ChineseCompletion = value == "on"
+		s.forget("chinese_completion")
 	case "right-accepts-rewrite":
 		s.RightAcceptsRewrite = value == "on"
 		s.forget("right_accepts_rewrite")

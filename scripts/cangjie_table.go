@@ -5,7 +5,7 @@
 //	go run scripts/cangjie_table.go <Cangjie3-Plus 的 cj3-30000.txt> > core/cangjie/cj3.tsv
 //
 // 碼表照上游收錄，只重排同一個碼的字：依 data/lm/unigram.tsv 各來源詞頻加總後的單字頻率由高到低，
-// 頻率相同時保留上游的順序（z 開頭的符號碼都沒有頻率，順序不變）。一個碼一行：碼、Tab、依序排好的字。
+// 頻率相同時保留上游的順序（z 開頭的符號碼都沒有頻率，順序不變）。一行一個字：碼、Tab、字，依碼排序。
 package main
 
 import (
@@ -26,11 +26,13 @@ func main() {
 	freq := charFrequency("data/lm/unigram.tsv")
 	codes, chars := readTable(os.Args[1])
 	w := bufio.NewWriter(os.Stdout)
-	fmt.Fprintln(w, "# 倉頡三代碼表：碼<Tab>字（同一個碼依常用程度排序）。由 scripts/cangjie_table.go 產生，不要手改；來源與授權見 README.md。")
+	fmt.Fprintln(w, "# 倉頡三代碼表：碼<Tab>字，同一個碼的常用字在前。由 scripts/cangjie_table.go 產生，不要手改；來源與授權見 README.md。")
 	for _, code := range codes {
 		list := chars[code]
 		slices.SortStableFunc(list, func(a, b string) int { return cmp.Compare(freq[b], freq[a]) })
-		fmt.Fprintf(w, "%s\t%s\n", code, strings.Join(list, ""))
+		for _, char := range list {
+			fmt.Fprintf(w, "%s\t%s\n", code, char)
+		}
 	}
 	if err := w.Flush(); err != nil {
 		panic(err)

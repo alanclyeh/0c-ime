@@ -4,17 +4,22 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "lexicon.h"
 
 typedef struct zc_lm zc_lm;
 #define ZC_UNSEEN_ID UINT32_MAX
 
-// ZUINLM v2。呼叫端保持資料包唯讀且有效，直到 zc_lm_close。
+// ZUINLM v2、v3。呼叫端保持資料包唯讀且有效，直到 zc_lm_close。
 zc_lm *zc_lm_open(const void *data, size_t size);
 // 離線管理自訂詞時可能沒有安裝資料包。空表為唯讀借用，不必關閉。
 const zc_lm *zc_lm_empty(void);
 void zc_lm_close(zc_lm *lm);
 size_t zc_lm_words(const zc_lm *lm);
 size_t zc_lm_bigrams(const zc_lm *lm);
+// 檔尾 CRC32；詞庫檔 v2 內的語言模型詞 ID 只在這個值與詞庫記錄的相同時採用。空表為 0。
+uint32_t zc_lm_crc(const zc_lm *lm);
+// 詞條 e 的詞 ID：e 帶著有效的預建提示就直接用（不碰詞面表），否則等同 zc_lm_find(e.surface, e.bytes)。
+uint32_t zc_lm_entry_id(const zc_lm *lm, zc_entry e);
 
 // 詞面以 UTF-8 位元組長度指定。ID 僅適用於查詢時的模型。
 // 未登錄回傳 ZC_UNSEEN_ID，單詞機率為 1e-8，未觀察到的詞對機率為 0。

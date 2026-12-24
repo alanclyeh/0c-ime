@@ -609,7 +609,7 @@
     ]),
     candidates: inputPage('選字', '候選字怎麼排、怎麼選，以及要不要列出近音的字（模糊音）。', [
       { title: '候選窗', keys: ['candidate-layout', 'candidate-size', 'selection-keys', 'style-page-size'] },
-      { title: '選字與修改', keys: ['selection', 'document-context', 'space-selects', 'candidate-cursor', 'advance-after-select', 'right-accepts-rewrite', 'esc-clear'] },
+      { title: '選字與修改', keys: ['selection', 'document-context', 'space-selects', 'candidate-cursor', 'advance-after-select', 'chinese-completion', 'right-accepts-rewrite', 'esc-clear'] },
       { title: '聲調與學習', keys: ['toneless', 'zhuyin-error-hint', 'personal-learning'] },
       { title: '按鍵操作', keys: ['style-tab', 'style-up', 'style-candidate-tab', 'style-candidate-space', 'style-candidate-enter', 'style-candidate-navigation'] },
     ]),
@@ -701,9 +701,11 @@
     }
     const fuzzy = name === 'candidates' ? items.filter((item) => item.key.startsWith('fuzzy-')) : [];
     if (fuzzy.length) {
-      const enabled = fuzzy.some((item) => item.value !== 'off');
+      const unused = fuzzy.every((item) => item.disabled); // 倉頡三代沒有近音的字；值保留，換回注音排列就照舊
+      const enabled = !unused && fuzzy.some((item) => item.value !== 'off');
       const label = h('span', {}, '模糊音');
-      if (fuzzy.some((item) => item.pending)) label.append(h('span', { class: 'badge' }, '已儲存，尚未套用'));
+      if (unused && fuzzy[0].disabled_reason) label.append(h('span', { class: 'badge muted-badge' }, fuzzy[0].disabled_reason));
+      else if (fuzzy.some((item) => item.pending)) label.append(h('span', { class: 'badge' }, '已儲存，尚未套用'));
       // 四組合成一個開關；「說明」連到第一組的那一節（設定說明頁把四個錨點放在同一節）。
       const fuzzyHelp = window.ZcItemHelp.url(fuzzy[0]);
       const fuzzyRow = row(
@@ -711,7 +713,7 @@
           h('div', { class: 'desc' }, FUZZY_DESCRIPTION, helpLink(fuzzyHelp, '模糊音', 'fuzzy'))),
         h('button', {
           type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(enabled), 'aria-labelledby': 'label-fuzzy',
-          'data-focus': 'fuzzy', disabled: locked || fuzzy.some((item) => state.busy.has(item.key)),
+          'data-focus': 'fuzzy', disabled: locked || unused || fuzzy.some((item) => state.busy.has(item.key)),
           onclick: () => changePairs(fuzzy.map((item) => [item.key, enabled ? 'off' : 'select'])),
         }));
       if (fuzzyHelp) fuzzyRow.addEventListener('keydown', (event) => { if (event.key === 'F1') { event.preventDefault(); openHelp(fuzzyHelp); } });
@@ -934,7 +936,8 @@
         const keywords = [];
         for (const item of fuzzy) for (const word of (Array.isArray(item.keywords) ? item.keywords : [])) if (typeof word === 'string' && word && !keywords.includes(word)) keywords.push(word);
         out.push({ id: 'fuzzy', kind: 'item', page: name, key: 'fuzzy', label: '模糊音', description: FUZZY_DESCRIPTION, options: [], keywords,
-          value: fuzzy.some((item) => item.value !== 'off') ? '開啟' : '關閉', disabled: false, reason: '' });
+          value: fuzzy.some((item) => item.value !== 'off' && !item.disabled) ? '開啟' : '關閉',
+          disabled: fuzzy.every((item) => item.disabled), reason: fuzzy[0].disabled_reason || '' });
       }
       if (name === 'update' && updateModeSelect() && !packageManaged()) {
         // 更新頁的「更新方式」下拉選單不是 settings 的項目（0c-update mode），照一般項目列出：選項是三種方式，提示是各自的說明。

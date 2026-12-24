@@ -3,6 +3,7 @@
 #include "files.h"
 #include "prototype.h"
 #include "scalar.h"
+#include "switches.h"
 #include "unseal.h"
 
 #include <math.h>
@@ -10,7 +11,7 @@
 #include <string.h>
 
 struct zc_data {
-    uint8_t *lex_bytes, *lm_bytes, *english_bytes;
+    zc_dictionary lex_bytes, lm_bytes, english_bytes;
     zc_lexicon *lex;
     zc_lm *lm;
     zc_english *english;
@@ -33,9 +34,9 @@ void zc_data_close(zc_data *p) {
     zc_english_free(p->english);
     zc_lm_close(p->lm);
     zc_lex_close(p->lex);
-    free(p->english_bytes);
-    free(p->lm_bytes);
-    free(p->lex_bytes);
+    zc_dictionary_close(&p->english_bytes);
+    zc_dictionary_close(&p->lm_bytes);
+    zc_dictionary_close(&p->lex_bytes);
     free(p->version);
     free(p);
 }
@@ -58,12 +59,12 @@ static bool runtime_config(zc_data *p, json *m) {
 
 // 兩種格式都對明文取雜湊；英文套件另要求長度符合。保留配置起點供 close 釋放。
 static const uint8_t *read_binary(const char *dir, const char *name, json *files, bool english,
-                                  uint8_t **storage, size_t *size) {
+                                  zc_dictionary *storage, size_t *size) {
     json *entry=yyjson_obj_get(files,name);
     if (!yyjson_is_obj(entry)) return NULL;
-    *storage=zc_pack_read(dir,name,english ? (16u<<20)+64 : SIZE_MAX,english,size);
-    if (!*storage) return NULL;
-    const uint8_t *data=zc_unseal(*storage,size);
+    if (!zc_dictionary_open(storage,dir,name,english ? (16u<<20)+64 : SIZE_MAX,english)) return NULL;
+    *size=storage->bytes;
+    const uint8_t *data=storage->mapping ? storage->mapping : zc_unseal(storage->heap,size);
     if (!data || !*size || (english && yyjson_get_uint(yyjson_obj_get(entry,"size"))!=*size)) return NULL;
     uint8_t digest[32];
     zc_sha256(data,*size,digest);
@@ -98,7 +99,9 @@ static bool chinese(zc_data *p, const char *dir, const char **failed) {
         if (lex && (p->lex=zc_lex_open(lex,size))) {
             *failed="lm.bin";
             const uint8_t *lm=read_binary(dir,*failed,files,false,&p->lm_bytes,&size);
-            if (lm) p->lm=zc_lm_open(lm,size);
+            // ZC_DATA_LMID=0：不配對，詞庫裡的預建詞 ID 不會被用到，照舊用字串查語言模型的詞。
+            if (lm && (p->lm=zc_lm_open(lm,size)) && zc_switch("ZC_DATA_LMID",ZC_LMID_DEFAULT_ON))
+                zc_lex_pair(p->lex,zc_lm_crc(p->lm),zc_lm_words(p->lm));
         }
     }
     yyjson_doc_free(doc);
@@ -200,6 +203,15 @@ done:
     return ok;
 }
 
+#ifdef _WIN32
+void zc_data_trim(zc_data *p) {
+    if (!p || !zc_data_trim_enabled()) return;
+    zc_dictionary_trim(&p->lex_bytes);
+    zc_dictionary_trim(&p->lm_bytes);
+    zc_dictionary_trim(&p->english_bytes);
+}
+#endif
+
 zc_data *zc_data_open(const char *dir, const char **failed) {
     const char *error="manifest.json";
     zc_data *p=calloc(1,sizeof(*p));
@@ -208,6 +220,9 @@ zc_data *zc_data_open(const char *dir, const char **failed) {
         bool ok=english(p,path,&error);
         free(path);
         if (ok) {
+            zc_dictionary_ready(&p->lex_bytes);
+            zc_dictionary_ready(&p->lm_bytes);
+            zc_dictionary_ready(&p->english_bytes);
             if (failed) *failed=NULL;
             return p;
         }

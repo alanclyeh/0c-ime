@@ -169,27 +169,37 @@ class ReleaseTests(unittest.TestCase):
                     packager.prepare_data_manifest(data, neural)
                 self.assertEqual(snapshot(stage), before)
 
-    def test_seal_data_rejects_before_obfuscation_or_metadata_changes(self):
+    def test_rejects_before_desktop_packing_or_metadata_changes(self):
         stage = self.root / "stage"
         self.write_paired_data(stage)
         before = self.data_snapshot(stage)
         with patch.object(packager.subprocess, "run") as run:
             with self.assertRaisesRegex(ValueError, "-public"):
-                packager.seal_data(stage, "go")
+                packager.prepare_shipped_data(stage / "data", stage / "neural", go="go")
         run.assert_not_called()
         self.assertEqual(self.data_snapshot(stage), before)
 
-    def test_seal_data_preserves_provenance_and_pairing(self):
+    def test_desktop_packing_preserves_provenance_and_pairing(self):
         for public in (False, True):
             with self.subTest(public=public):
-                stage = self.root / str(public)
-                self.write_paired_data(stage, public=public)
-                before = self.data_snapshot(stage)
-                with patch.object(packager.subprocess, "run") as run:
-                    packager.seal_data(stage, "go", public=public)
-                run.assert_called_once_with(["go", "run", "./cmd/0c-compile", "-seal", str(stage / "data")],
-                                            cwd=packager.ROOT, check=True)
-                self.assertEqual(self.data_snapshot(stage), before)
+                data, neural, manifest, old = self.write_paired_data(self.root / str(public), public=public)
+                notice = (data / "NOTICE.txt").read_bytes()
+
+                def convert(cmd, *, cwd, stdout, check):
+                    self.assertEqual(cmd, ["go", "run", "./cmd/0c-compile", "-desktop-lm", str(data.resolve())])
+                    self.assertEqual(cwd, packager.ROOT)
+                    self.assertTrue(check)
+                    stdout.write(b"packed lm")
+
+                with patch.object(packager.subprocess, "run", side_effect=convert):
+                    new = packager.prepare_shipped_data(data, neural, go="go", public=public)
+                self.assertNotEqual(new, old)
+                self.assertEqual(new, installer.digest(data / "manifest.json"))
+                manifest["files"]["lm.bin"] = {"sha256": installer.digest(data / "lm.bin"), "size": 9}
+                self.assertEqual(json.loads((data / "manifest.json").read_bytes()), manifest)
+                self.assertEqual((data / "NOTICE.txt").read_bytes(), notice)
+                self.assertEqual(packager.prepare_data_manifest(data, neural), new)
+                self.assertEqual((neural / "pairing.lock.json").read_bytes(), packager.pairing_lock(new))
 
     def test_english_staging_keeps_chinese_hash_and_detects_tampering(self):
         source = self.bundle / "data"
@@ -708,7 +718,7 @@ Successfully verified: 0c-update.exe
         self.assertIn("LICENSE", text)
         self.assertIn("legal/README.md", text)
         self.assertIn("OpenCC ver.1.4.2", text)  # 輸出簡體字的字典編在 0c-server 裡（#118）
-        self.assertIn("Cangjie3-Plus", text)  # 倉頡三代的碼表也編在 0c-server 裡
+        self.assertIn("Cangjie3-Plus", text)  # 倉頡三代碼表也編在 0c-server 裡
         self.assertIn("Apache License", text)
 
     def test_versions_match_updater_constraints(self):
@@ -1397,6 +1407,90 @@ Successfully verified: 0c-update.exe
             subprocess.run([*common, "uninstall"], capture_output=True, text=True, check=True)
             self.assertEqual(personal.read_text(), "#!/bin/sh\n")
 
+    def system_install_fixture(self):
+        if not shutil.which("make"):
+            self.skipTest("沒有 make")
+        if "GNU coreutils" not in subprocess.run(["ln", "--version"], capture_output=True, text=True).stdout:
+            self.skipTest("不是 GNU coreutils")
+        root = Path(__file__).resolve().parents[1]
+        build, data, stage = self.root / "build", self.root / "data", self.root / "stage"
+        for name in ["0c-server", "0c-update", "0c-mcp", "qsel/0c-neural", "fcitx5/lib0c.so"]:
+            (build / name).parent.mkdir(parents=True, exist_ok=True)
+            (build / name).write_text("#!/bin/sh\n")
+            (build / name).chmod(0o755)
+        (data / "english").mkdir(parents=True)
+        command = ["make", "-s", "-C", str(root), "PREFIX=/usr", "VERSION=9.8.7", f"DESTDIR={stage}", f"SYSBUILD={build}",
+                   f"DATA={data}", "PAIRING_LOCK=/nonexistent", "FCITX5=1", "FCITX5_ADDONDIR=/usr/lib/fcitx5",
+                   "IBUS=0", "SETTINGS=0", "install"]
+        files = ["manifest.json", "lm.bin", "english/words.bin"]
+        installed = {name: stage / "usr/share/0c/data" / name for name in files}
+        installed["lib0c.so"] = stage / "usr/lib/fcitx5/lib0c.so"
+
+        def install(content, **env):
+            for name in files:
+                (data / name).write_bytes(content)
+            (build / "fcitx5/lib0c.so").write_bytes(content)
+            return subprocess.run(command, capture_output=True, text=True, env={**os.environ, **env})
+
+        return install, installed, stage
+
+    def test_system_install_replaces_mapped_files_without_touching_the_old_inode(self):
+        # 第二頁在新版結尾之外。先確認 inode 已換，再讀舊映射，以免就地截短時測試本身收到 SIGBUS。
+        import mmap
+        install, installed, stage = self.system_install_fixture()
+        old, new = b"a" * mmap.PAGESIZE + b"old tail", b"new"
+        result = install(old)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        held = {}
+        for name, path in installed.items():
+            with path.open("rb") as stream:
+                mapping = mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ)
+                self.addCleanup(mapping.close)
+                held[name] = os.fstat(stream.fileno()).st_ino, mapping
+        result = install(new)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name, path in installed.items():
+            inode, mapping = held[name]
+            self.assertNotEqual(path.stat().st_ino, inode, name)
+            self.assertEqual(mapping[:], old, name)
+            self.assertEqual(path.read_bytes(), new, name)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o644, name)
+        self.assertEqual(installed["english/words.bin"].parent.stat().st_mode & 0o777, 0o755)
+        self.assertEqual(list(stage.rglob(".0c-install.*")), [])
+
+    def test_system_install_stops_before_replacing_data_if_find_fails(self):
+        install, installed, stage = self.system_install_fixture()
+        result = install(b"old")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # 模擬 find 已輸出檔名才報錯，避免 root 執行時 chmod 000 仍能讀。
+        find = self.root / "find"
+        find.write_text('#!/bin/sh\nif [ "$2" = -type ] && [ "$3" = f ]; then\n'
+                        '  "$REAL_FIND" "$@"\n  echo "failed to list data" >&2\n  exit 1\nfi\n'
+                        'exec "$REAL_FIND" "$@"\n')
+        find.chmod(0o755)
+        scratch = self.root / "tmp"
+        scratch.mkdir()
+        result = install(b"new", PATH=f"{self.root}:{os.environ['PATH']}", REAL_FIND=shutil.which("find"), TMPDIR=str(scratch))
+        self.assertIn("failed to list data", result.stderr)
+        self.assertNotEqual(result.returncode, 0)
+        for name, path in installed.items():
+            self.assertEqual(path.read_bytes(), b"old", name)
+        self.assertEqual(list(scratch.iterdir()), [])
+        self.assertEqual(list(stage.rglob(".0c-install.*")), [])
+
+    def test_system_install_rejects_directory_in_place_of_mapped_file(self):
+        install, installed, stage = self.system_install_fixture()
+        result = install(b"old")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lm = installed["lm.bin"]
+        lm.unlink()
+        lm.mkdir()
+        result = install(b"new")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(installed["manifest.json"].read_bytes(), b"old")
+        self.assertEqual(list(lm.iterdir()), [])
+        self.assertEqual(list(stage.rglob(".0c-install.*")), [])
+
 
 class HFModelsTests(unittest.TestCase):
     """#180：官網套件內建 Hugging Face 公開版模型（scripts/hf_models.py），0.2.2 以前的內部匯出視為等價。"""
@@ -1425,18 +1519,22 @@ class HFModelsTests(unittest.TestCase):
         self.data.mkdir()
         (self.data / "manifest.json").write_bytes(b'{"format": 2, "dictionary": "release"}\n')
         # 假權重不是真的 ONNX：轉檔換成寫一個檔頭雜湊正確的 model.qsel（資料段就是原本的位元組）
-        converter = patch.object(hf_models, "convert", lambda onnx, out, go="go": Path(out).write_bytes(self.qsel(Path(onnx).read_bytes())))
+        def convert(onnx, out, go="go", *, compact=False):
+            role = Path(onnx).parent.name
+            Path(out).write_bytes(self.qsel(Path(onnx).read_bytes(), kind=int(role == "punct"), version=3 if compact else 2))
+
+        converter = patch.object(hf_models, "convert", convert)
         converter.start()
         self.addCleanup(converter.stop)
 
     @staticmethod
-    def qsel(data, source=None):
+    def qsel(data, source=None, *, kind=0, version=2):
         import hashlib
         import struct
         source = source or hashlib.sha256(data).digest()
         header = bytearray(128)
         header[:8] = b"0CQSEL1\0"
-        struct.pack_into("<IIIIQQ", header, 8, 2, 128, 0, 0, 128, len(data))
+        struct.pack_into("<IIIIQQ", header, 8, version, 128, 0, kind, 128, len(data))
         header[40:72] = hashlib.sha256(data).digest()
         header[72:104] = source
         return bytes(header) + data
@@ -1510,7 +1608,8 @@ class HFModelsTests(unittest.TestCase):
         dictionary = installer.digest(self.data / "manifest.json")
         expected = json.loads(self.pairing.pairing_lock(dictionary, self.lock))
         for role in self.hf.ROLES:
-            self.assertEqual((out / role / "model.qsel").read_bytes(), self.qsel((self.weights / role / "model.onnx").read_bytes()))
+            self.assertEqual((out / role / "model.qsel").read_bytes(), self.qsel(
+                (self.weights / role / "model.onnx").read_bytes(), kind=int(role == "punct"), version=3 if role == "select" else 2))
             self.assertEqual(json.loads((out / role / "vocab.json").read_bytes())["dictionary_sha256"], dictionary)
             for name in ("manifest.json", "vocab.json"):
                 self.assertEqual(installer.digest(out / role / name), expected["packages"][role][name]["sha256"], f"{role}/{name}")
@@ -1536,7 +1635,7 @@ class HFModelsTests(unittest.TestCase):
         (out / "0c-neural").write_bytes(worker)
         # 權重不是 models.lock 的 model.onnx 轉出、轉出後壞了、或出貨 model.onnx，都擋下
         good = (out / "select/model.qsel").read_bytes()
-        for bad, message in ((self.qsel(b"other weights"), "不是由 models.lock 的 model.onnx 轉出"),
+        for bad, message in ((self.qsel(b"other weights", version=3), "不是由 models.lock 的 model.onnx 轉出"),
                              (good[:-1] + bytes([good[-1] ^ 1]), "已損毀"), (good + b"x", "大小不符")):
             (out / "select/model.qsel").write_bytes(bad)
             with self.assertRaisesRegex(ValueError, message):
@@ -1545,6 +1644,58 @@ class HFModelsTests(unittest.TestCase):
         shutil.copyfile(self.weights / "select/model.onnx", out / "select/model.onnx")
         with self.assertRaisesRegex(ValueError, "不該出貨"):
             self.hf.check_shipped(out, self.data, self.lock)
+
+    def test_selection_format_options(self):
+        import argparse
+        parser = argparse.ArgumentParser()
+        self.hf.selection_options(parser)
+        self.assertTrue(parser.parse_args([]).compact_select)
+        self.assertTrue(parser.parse_args(["--compact-select"]).compact_select)
+        self.assertFalse(parser.parse_args(["--fp32-select"]).compact_select)
+
+    def test_conversion_rejects_wrong_selection_format(self):
+        weights = self.hf.fetch(self.weights, lock_path=self.lock)
+        convert = self.hf.convert
+
+        def wrong_format(onnx, out, go, *, compact):
+            convert(onnx, out, go, compact=not compact if Path(out).parent.name == "select" else False)
+
+        for compact, version in ((True, 3), (False, 2)):
+            with self.subTest(compact=compact), patch.object(self.hf, "convert", wrong_format), self.assertRaisesRegex(
+                    ValueError, f"預期 qsel v{version}"):
+                self.hf.write_packages(weights, installer.digest(self.data / "manifest.json"), self.root / str(version),
+                                       self.lock, compact_select=compact)
+
+    def test_fp32_selection_requires_explicit_packaging_option(self):
+        out = self.root / "fp32"
+        weights = self.hf.fetch(self.weights, lock_path=self.lock)
+        lock = self.hf.write_packages(weights, installer.digest(self.data / "manifest.json"), out,
+                                      self.lock, compact_select=False)
+        (out / "0c-neural").write_bytes(self.hf.SOURCE_TAG + self.hf.worker_source_sha().encode())
+        with self.assertRaisesRegex(ValueError, "預期 qsel v3"):
+            self.hf.check_shipped(out, self.data, self.lock)
+        self.assertEqual(self.hf.check_shipped(out, self.data, self.lock, compact_select=False), lock)
+        for role in self.hf.ROLES:
+            self.assertEqual(self.hf.qsel_header(out / role / "model.qsel")["version"], 2)
+
+    def test_compact_only_for_selection(self):
+        out = self.root / "neural"
+        weights = self.hf.fetch(self.weights, lock_path=self.lock)
+        lock = self.hf.write_packages(weights, installer.digest(self.data / "manifest.json"), out,
+                                      self.lock)
+        (out / "0c-neural").write_bytes(self.hf.SOURCE_TAG + self.hf.worker_source_sha().encode())
+        self.assertEqual(self.hf.check_shipped(out, self.data, self.lock), lock)
+        for role, version in (("select", 3), ("punct", 2)):
+            self.assertEqual(self.hf.qsel_header(out / role / "model.qsel")["version"], version)
+        for role, kind, version, message in (("select", 0, 4, "不支援"), ("punct", 1, 3, "不支援"),
+                                              ("select", 1, 2, "模型種類"), ("punct", 0, 2, "模型種類")):
+            with self.subTest(role=role, kind=kind, version=version):
+                path = out / role / "model.qsel"
+                good = path.read_bytes()
+                path.write_bytes(self.qsel(weights[role]["model.onnx"].read_bytes(), kind=kind, version=version))
+                with self.assertRaisesRegex(ValueError, message):
+                    self.hf.check_shipped(out, self.data, self.lock)
+                path.write_bytes(good)
 
     def test_shipped_repairing_keeps_the_pairing_lock_consistent(self):
         # 打包時 prepare_data_manifest 拿掉不公開來源、把模型改配對到出貨 manifest：結果仍等於出貨字典的 pairing.lock。

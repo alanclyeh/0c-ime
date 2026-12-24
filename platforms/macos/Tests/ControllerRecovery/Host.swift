@@ -34,7 +34,13 @@ final class CandidatePanel {
     static var compositions: [String] = []
     /// 每次畫出的候選頁與反白（#283）：看方向鍵有沒有真的進到候選窗。
     static var candidates: [(page: Int, highlight: Int)] = []
+    /// 最近一次畫出的候選（倉頡）：看打的碼有沒有列出要的字。
+    static var items: [Snapshot.Candidate] = []
+    /// 最近一次畫出的提示（萬用字元選字後的「我：竹手戈 hqi」）。
+    static var notices: [String] = []
     func show(_ snapshot: Snapshot, at: NSRect, composition: Bool = false) {
+        Self.items = snapshot.candidates?.items ?? []
+        Self.notices = snapshot.visibleNotices
         if composition { Self.compositions.append(snapshot.text) }
         if let list = snapshot.candidates { Self.candidates.append((list.page, list.highlight)) }
     }

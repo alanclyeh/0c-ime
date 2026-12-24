@@ -6,7 +6,10 @@ import (
 )
 
 // ConvertFile 轉 model.onnx，原子地寫出 out（先寫同目錄的暫存檔再改名），檔案權限 0644。
-func ConvertFile(model, out string) (Info, error) {
+func ConvertFile(model, out string) (Info, error) { return ConvertFileCompact(model, out, nil) }
+
+// ConvertFileCompact 在 compact 為 nil 時依模型種類決定，true 指定 v3，false 指定 v2。
+func ConvertFileCompact(model, out string, compact *bool) (Info, error) {
 	b, done, err := readModel(model)
 	if err != nil {
 		return Info{}, err
@@ -18,7 +21,7 @@ func ConvertFile(model, out string) (Info, error) {
 	}
 	tmp := f.Name()
 	defer os.Remove(tmp)
-	info, err := Convert(b, f)
+	info, err := convert(b, f, compact)
 	if err == nil {
 		err = f.Sync()
 	}

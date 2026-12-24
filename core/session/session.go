@@ -13,6 +13,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/0c-biggo/0c-ime/core/cangjie"
 	"github.com/0c-biggo/0c-ime/core/decode"
 	"github.com/0c-biggo/0c-ime/core/english"
 	"github.com/0c-biggo/0c-ime/core/fuzzy"
@@ -160,7 +161,6 @@ type Session struct {
 	toneRefused     *refusedTone // 這次請求擋下的聲調（#300）；下一個請求開始時移到 toneRetry
 	toneRetry       *refusedTone // 上一個請求擋下的聲調：這次在同一處再按同一個聲調就照舊收下
 	bell            bool         // 這次請求擋下了按鍵：快照的 Bell，送出後清掉
-	cj              cangjieState // 倉頡排列打到一半的碼（cangjie.go）
 	// DocumentContextOff 由宿主依使用者設定：外殼送來的前文確認一律忽略，不以前文選字。
 	DocumentContextOff bool
 	// SpaceInsertsSpace 由宿主依使用者設定（關閉「空白鍵選字」）：注音打完後空白插入半形空白、↓ 選字，
@@ -255,6 +255,8 @@ type Session struct {
 	nineKeys []string
 	// pyKeys 是漢語拼音鍵盤（pinyin.go，#324）還沒收成音節的拼音字母與隔音符號 '。
 	pyKeys string
+	// cjCode 是倉頡鍵盤（cangjie.go）打到一半的碼，它的字放在 cand。
+	cjCode string
 	// spTone 是雙拼逐字轉換剛收成的音節（pinyin.go）：緊接著的 1–5 替它標聲調，之後任何請求都清掉。
 	spTone     shuangpinTone
 	nine       map[int][]zhuyin.Syllable
@@ -345,7 +347,7 @@ func (s *Session) emojiEquals() bool {
 }
 
 func (s *Session) composing() bool {
-	return s.symbolPrefix || len(s.syls) > 0 || !s.comp.Empty() || s.mixed.raw != "" || s.keysPending() || s.cangjiePending()
+	return s.symbolPrefix || len(s.syls) > 0 || !s.comp.Empty() || s.mixed.raw != "" || s.keysPending()
 }
 
 // Composing 回報是否有未提交的組字；引擎交接只在沒有組字時進行。
@@ -470,10 +472,6 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 			notices = append(notices, "沒有這個讀音")
 		}
 	case proto.Backspace:
-		if s.cangjiePending() {
-			s.cangjieBackspace()
-			break
-		}
 		s.englishDismissed = false
 		s.cand = nil
 		handled = s.backspace()
@@ -481,23 +479,13 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 		s.flushMixed()
 		s.moveTo(r.To)
 	case proto.Candidates:
-		if !s.cangjiePending() {
-			s.openCandidates(r.Length)
-		}
+		s.openCandidates(r.Length)
 	case proto.Page:
-		if s.cangjiePending() {
-			if r.Index >= 0 && r.Index*s.pageSize() < len(s.cj.items) {
-				s.cj.cursor = r.Index * s.pageSize()
-			}
-		} else if s.cand != nil && r.Index >= 0 && r.Index < s.pages() {
+		if s.cand != nil && r.Index >= 0 && r.Index < s.pages() {
 			s.cand.cursor = r.Index * s.pageSize()
 		}
 	case proto.Select:
-		if s.cangjiePending() {
-			if !s.cangjiePick(r.Index) {
-				notices = append(notices, "沒有這個候選")
-			}
-		} else if predicted != nil && s.cand == nil && !s.composing() {
+		if predicted != nil && s.cand == nil && !s.composing() {
 			if c, ok := s.commitPrediction(predicted, predictedLeft, r.Index); ok {
 				commit = c
 			} else {
@@ -517,7 +505,6 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 			notices = append(notices, "沒有這個候選")
 		}
 	case proto.Close:
-		s.cj = cangjieState{}
 		if s.englishWord {
 			s.englishDismissed = true
 		}
@@ -527,7 +514,6 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 	case proto.Complete:
 		handled = s.acceptCompletion(r.Word)
 	case proto.Commit:
-		s.cj = cangjieState{} // 打到一半的倉頡碼同未打完的注音不送（#322）
 		if r.Word != "" {
 			commit, handled = s.commitShown(r.Word) // 觸控：送出畫面上的這句
 		} else {
@@ -579,15 +565,20 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 		s.clearDocumentContext()
 	}
 	s.noteDigitBefore(r, !handled && (r.Type == proto.Key || r.Type == proto.Backspace))
-	if s.cangjieFlush() {
-		s.paletteCommit = true // 倉頡三代沒有整句組字：選好的字、標點與符號直接送出（cangjie.go）
-	}
-	if s.paletteCommit {
+	if done := s.cangjieDone(); s.paletteCommit || done {
 		s.paletteCommit = false
 		s.refresh()
 		commit = s.snapshot().Text() // direct palette output is exact; no punctuation/model rewrite.
+		neural := ""
+		if done && r.Type != proto.Toggle && r.Type != proto.Mode && r.Type != proto.CapsLock {
+			// 倉頡逐字送出，每次都要接上前文。切換模式時送出的是英文模式留下的字，不算。
+			neural = s.neuralCommitContext(commit)
+		}
 		commit = s.output(commit, commit, s.readingPins(commit))
 		s.reset()
+		if neural != "" {
+			s.pendingNeural, s.pendingContextID = neural, uint64(s.rev+1)
+		}
 	}
 	if commit != "" && (s.CJKLatinSpace || s.CJKDigitSpace) && !private {
 		// #273：整個送出的字串一起補，含 Shift＋字母送出組字再打的字母（commit()+k）與符號表直接送出的組字，
@@ -653,10 +644,9 @@ func (s *Session) status(snap *proto.Snapshot) {
 func (s *Session) setMode(english, restore bool, stash *pendingStash) {
 	s.symbolPrefix = false
 	if english && !s.english {
-		s.finishUntoned()     // 聲調選填：已是完整音節的注音留在組字區，不當成打到一半清掉（#150）
-		s.nineKeys = nil      // 九宮格組不成音節的鍵同未打完的注音清掉
-		s.pyKeys = ""         // 漢語拼音：finishUntoned 已收完，這裡只是保險
-		s.cj = cangjieState{} // 倉頡碼同未打完的注音清掉
+		s.finishUntoned() // 聲調選填：已是完整音節的注音留在組字區，不當成打到一半清掉（#150）
+		s.nineKeys = nil  // 九宮格組不成音節的鍵同未打完的注音清掉
+		s.pyKeys = ""     // 漢語拼音：finishUntoned 已收完，這裡只是保險
 		s.toggleStash = s.clearPendingZhuyin()
 	}
 	s.flushMixed()
@@ -708,7 +698,7 @@ func (s *Session) key(k string) (handled bool, commit string) {
 	run := s.untonedRun // 聲調選填時連續打的注音鍵（#150）：只有緊接著的這一鍵能接續
 	s.untonedRun = nil
 	if s.cangjieKey(k) {
-		return true, "" // 倉頡三代：字母是倉頡碼，選好的字在請求結束時直接送出（cangjie.go）
+		return true, ""
 	}
 	if consumed, commit := s.pinyinKey(k); consumed {
 		return true, commit // 漢語拼音鍵盤（#324）：字母、聲調、隔音符號；其他鍵之前未收的拼音已完成
@@ -1240,6 +1230,10 @@ func (s *Session) backspace() bool {
 	}
 	if s.ninePending() {
 		s.nineKeys = slices.Clip(s.nineKeys[:len(s.nineKeys)-1]) // 九宮格：刪最後一顆鍵
+		return true
+	}
+	if s.cangjiePending() {
+		s.setCangjie(s.cjCode[:len(s.cjCode)-1])
 		return true
 	}
 	if s.pinyinPending() {
@@ -2230,8 +2224,7 @@ func (s *Session) reset() {
 	s.merges, s.mergeSig, s.mergeSearch = nil, "", nil
 	s.keyNear, s.pendingKeys = nil, nil
 	s.nineKeys, s.nine, s.nineStaged = nil, nil, nil
-	s.pyKeys = ""
-	s.cj = cangjieState{}
+	s.pyKeys, s.cjCode = "", ""
 	s.nineSeg, s.nineSearch, s.sylSearch = nil, nil, nil
 	s.literals = nil
 	s.pendingLiterals = nil
@@ -2254,6 +2247,9 @@ func (s *Session) snapshot() proto.Snapshot {
 	}
 	if s.pinyinPending() {
 		pending = s.pinyinPreview() // 漢語拼音：照打的字母（#324）；雙拼換成拼音
+	}
+	if s.cangjiePending() {
+		pending = cangjie.Radicals(s.cjCode)
 	}
 	split := pending != ""
 	// commitComposed 不照畫面送出的未打完注音（#322）：見 proto.Segment.Unfinished。
@@ -2404,7 +2400,6 @@ func (s *Session) snapshot() proto.Snapshot {
 	snap.NineReadings = s.nineSnapshot()
 	snap.NineSegments = s.nineSegments()
 	s.mixedSnapshot(&snap)
-	s.cangjieSnapshot(&snap)
 	return snap
 }
 

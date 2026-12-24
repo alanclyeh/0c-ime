@@ -66,9 +66,7 @@ static void reset(zc_session *s) {
     clear_latin(s);
     if (s->nine) s->nine->count=0;
     s->py_n=s->sp_at=0;
-    s->cj[0]=0;
-    s->cj_chars=NULL;
-    s->cj_count=s->cj_cursor=0;
+    *s->cj=0;
     zc_clear_tails(s);
     zc_forget_repair(s);
     s->repair_length=0;
@@ -113,7 +111,7 @@ zc_session *zc_session_new(zc_personal *p, const zc_lm *lm, zc_options options) 
                    options.selection_keys : "1234567890");
     s->keys[s->opt.candidate_page_size]=0;
     s->opt.selection_keys=s->keys;
-    s->py_toneless=zc_pinyin_layout(options.layout) && options.toneless;
+    s->py_toneless=zc_pinyin_family(options.layout) && options.toneless;
     s->opt.toneless &= options.layout==ZC_STANDARD;
     s->opt.abbreviation &= s->opt.toneless;
     s->opt.mixed_input &= options.layout==ZC_STANDARD && (!s->opt.toneless || options.mixed_with_toneless);
@@ -125,7 +123,7 @@ zc_session *zc_session_new(zc_personal *p, const zc_lm *lm, zc_options options) 
         s->d->tuning=*options.tuning;
         s->opt.tuning=&s->d->tuning;
     }
-    if (options.chars || s->opt.toneless || zc_pinyin_layout(options.layout)) {
+    if (options.chars || s->opt.toneless || zc_pinyin_family(options.layout)) {
         s->d->chars=options.chars ? options.chars : zc_charfreq_new(p->lex,lm);
         if (!zc_charfreq_matches(s->d->chars,p->lex,lm)) { zc_session_free(s); return NULL; }
     }
@@ -482,6 +480,16 @@ static const char *latin_text(zc_session *s) {
     if (!s->english && *s->latin && mixed_show_phonetic(mixed_before(s),s->latin,s->choice,&s->phonetic))
         return s->phonetic.text;
     return s->latin;
+}
+
+// 成對括號、引號裡打字時游標停在右括號前（Q/(4pi eps｜)）。後面只剩右括號或右引號時，
+// → 接受建議的規則同游標在組字最後；建議收下後再按 → 才往右移出括號。
+static bool at_tail(const zc_session *s) {
+    for (size_t i=s->cursor; i<s->n; ++i) {
+        const char *c=s->cells[i].literal;
+        if (!(*c && !c[1] && strchr(")]}>\"'",*c)) && zc_bracket(c,NULL)>=0) return false;
+    }
+    return true;
 }
 
 static bool latin_cell(const cell *c) {
@@ -1226,7 +1234,7 @@ static bool refresh(zc_session *s) {
 }
 
 static bool composing(const zc_session *s) {
-    return s->symbol_prefix || s->n || s->py_n || zc_nine_pending(s->nine) || *s->latin || *zc_pending(&s->comp).text || *s->cj;
+    return s->symbol_prefix || s->n || s->py_n || *s->cj || zc_nine_pending(s->nine) || *s->latin || *zc_pending(&s->comp).text;
 }
 
 bool zc_session_composing(const zc_session *s) {
@@ -1242,11 +1250,14 @@ static void measure(const char *w, size_t bytes, size_t *runes, size_t *utf16) {
     }
 }
 
+// 打倉頡碼時字母不能選字，一律用數字。
+static const char *select_keys(const zc_session *s) { return *s->cj ? "1234567890" : s->keys; }
+
 static unsigned columns(const zc_session *s) {
     unsigned n=s->style_grid ? 5 : s->opt.candidate_columns;
     if (s->menu_kind==PALETTE_MENU) n=s->tab==FACES ? 5 : s->tab==KAOMOJI ? 2 : 1;
     if (n>s->opt.candidate_page_size) n=s->opt.candidate_page_size;
-    if (n==5 && !strcmp(s->keys,"1234qweras")) n=4;
+    if (n==5 && !strcmp(select_keys(s),"1234qweras")) n=4;
     if (s->display_columns && n>s->display_columns) n=s->display_columns;
     return n>1 ? n : 1;
 }
@@ -1340,9 +1351,10 @@ static bool render(zc_session *s, zc_snapshot *out) {
         strcat(prefixed,"`");
         temp=prefixed;
     }
+    char radicals[ZC_CANGJIE_TEXT];
     if (*s->cj) {
-        zc_cangjie_radicals(s->cj,s->cj_radicals);
-        temp=s->cj_radicals;
+        zc_cangjie_radicals(s->cj,radicals);
+        temp=radicals;
     }
     if (s->py_n) {
         temp=s->py;
@@ -1427,29 +1439,12 @@ static bool render(zc_session *s, zc_snapshot *out) {
         out->highlight=s->highlight%size;
         out->first_id=out->page*size;
         for (size_t j=out->first_id; j<s->options && out->count<size; ++j) {
-            if (s->menu_kind!=ENGLISH_MENU) out->keys[out->count]=s->keys[out->count];
+            if (s->menu_kind!=ENGLISH_MENU) out->keys[out->count]=select_keys(s)[out->count];
             out->notes[out->count]=s->menu[j].physical ? "原始按鍵" :
                 s->menu[j].custom ? "我的詞彙" : s->menu[j].note;
             out->labels[out->count]=label(s,s->menu[j]);
             out->ids[out->count]=palette(s) ? s->menu[j].id : j;
             out->items[out->count++] = s->menu[j].display ? s->menu[j].display : s->menu[j].word;
-        }
-    } else if (*s->cj && s->cj_count) {
-        // 倉頡碼的字：插入在組字最後；選字鍵是字母時字母是倉頡碼，改用數字（同 Go 的 cangjieSnapshot）。
-        size_t size=s->opt.candidate_page_size;
-        out->start=s->n;
-        out->columns=columns(s)>1 ? columns(s) : 0;
-        out->pages=(s->cj_count+size-1)/size;
-        out->page=s->cj_cursor/size;
-        out->highlight=s->cj_cursor%size;
-        out->first_id=out->page*size;
-        for (size_t j=out->first_id; j<s->cj_count && out->count<size; ++j) {
-            char k=s->keys[out->count];
-            out->keys[out->count]=k>='a' && k<='z' ? "1234567890"[out->count] : k;
-            out->ids[out->count]=j;
-            zc_cangjie_char(s->cj_chars,j,s->cj_page[out->count]);
-            out->items[out->count]=s->cj_page[out->count];
-            ++out->count;
         }
     }
     return true;
@@ -1472,16 +1467,19 @@ static bool english_menu(zc_session *s) {
         return true;
     }
     if (s->options) return true;
+    s->style_grid=false; // 中文候選按 Tab 展開的多排不帶到英文補字
     zc_english_view v=english_view(s);
     // 自訂詞依原拼法列出，保留只差大小寫的不同詞。系統補全和拼字修正再依小寫去重。
-    const char *custom[7], *items[9];
-    size_t count=s->local_blocked ? 0 : zc_custom_suggest(s->model->custom,s->latin,custom,7);
+    // 直排最多 6 筆；多排、橫排多幾筆不太占畫面，跟著每頁候選數（9 或 10）。只列一頁。
+    size_t limit=columns(s)>1 ? s->opt.candidate_page_size : 6;
+    const char *custom[11], *items[13];
+    size_t count=s->local_blocked ? 0 : zc_custom_suggest(s->model->custom,s->latin,custom,limit+1);
     size_t pre=0, cor=0;
-    for (size_t i=0; i<count && pre<6; ++i)
+    for (size_t i=0; i<count && pre<limit; ++i)
         if (strcmp(custom[i],s->latin)) items[pre++]=custom[i];
-    zc_english_candidate prefixes[13], corrections[9];
-    size_t np=pre==6 ? 0 : zc_english_prefix(v,s->latin,7+pre,prefixes);
-    for (size_t i=0; i<np && pre<6; ++i) {
+    zc_english_candidate prefixes[21], corrections[9];
+    size_t np=pre==limit ? 0 : zc_english_prefix(v,s->latin,limit+1+pre,prefixes);
+    for (size_t i=0; i<np && pre<limit; ++i) {
         const char *w=prefixes[i].text;
         if (strcmp(w,s->latin) && !english_seen(items,pre,w)) items[pre++]=w;
     }
@@ -1492,7 +1490,7 @@ static bool english_menu(zc_session *s) {
         if (!english_seen(items,pre+cor,w)) items[pre+cor++]=w;
     }
     if (pre+cor) s->menu_kind=ENGLISH_MENU;
-    for (size_t i=0; i<pre && i<6-cor; ++i)
+    for (size_t i=0; i<pre && i<limit-cor; ++i)
         if (!zc_offer(s,text(items[i]),s->cursor,0,true)) return false;
     for (size_t i=0; i<cor; ++i)
         if (!zc_offer(s,text(items[pre+i]),s->cursor,0,true)) return false;
@@ -1568,6 +1566,8 @@ static bool remember_completion(zc_session *s, zc_completion c, size_t start) {
 }
 
 static bool tail_suggestion(zc_session *s, size_t a) {
+    bool rewrite=s->preview || s->d->tuning.rewrite_prefix;
+    if (s->opt.chinese_completion_off && !rewrite) return true;
     size_t last=s->count-1, start=s->path[last].start;
     for (size_t i=start; i<s->n; ++i) if (*s->cells[i].fixed) return true;
     size_t first=last;
@@ -1622,11 +1622,13 @@ static bool tail_suggestion(zc_session *s, size_t a) {
     }
     free(choices);
     if (best.confidence>0) {
+        // Tab 要求同音改寫預覽時也不能把已停用的續字存成可接受的建議。
+        if (s->opt.chinese_completion_off) return true;
         s->suffix_offset=zc_slice(best.entry,0,s->n-start).bytes;
         s->suggestion=copy_word(best.entry);
         return s->suggestion && remember_completion(s,best,start);
     }
-    if (!s->preview && !s->d->tuning.rewrite_prefix) return true;
+    if (!rewrite) return true;
     // 同音改寫必須由 Tab 要求。只從分詞邊界起算，不能跨手選鎖或字面文字。
     size_t from=first;
     for (size_t i=first; i<=last; ++i) {
@@ -1666,20 +1668,11 @@ static bool tail_suggestion(zc_session *s, size_t a) {
     return remember_completion(s,best,s->path[from].start);
 }
 
-static bool suggest(zc_session *s) {
-    free(s->suggestion);
-    s->suggestion=NULL;
-    s->suffix_offset=s->rewrite_offset=s->completion_count=0;
-    s->neural_suggestion=false;
-    s->repair_length=0;
-    s->suffix[0]=0;
-    if (s->english) return english_menu(s);
-    if (*s->latin) { mixed_suggestion(s); return true; }
-    if (zc_seg_active(s) || !s->count || s->cursor!=s->n || s->options || *zc_pending(&s->comp).text) return true;
+static bool suggest_tail(zc_session *s, bool enclosed) {
     size_t a=s->path[s->count-1].start;
     if (*s->cells[a].literal) return true;
     while (a && !*s->cells[a-1].literal) --a;
-    if (s->n-a>=4 && !s->privacy && !s->paused && !s->py_n && !zc_nine_pending(s->nine)) {
+    if (!enclosed && s->n-a>=4 && !s->privacy && !s->paused && !s->py_n && !zc_nine_pending(s->nine)) {
         if (!zc_repair_hint(s,a)) return false;
         if (s->repair_length) return true;
     }
@@ -1689,7 +1682,7 @@ static bool suggest(zc_session *s) {
     if (!begin_scoring(s,a,s->n)) { s->d->lattice=NULL; return false; }
     bool ok=tail_suggestion(s,a);
     zc_ranking *r=&s->ranking;
-    if (ok && !s->suggestion && r->hint.count) {
+    if (ok && !enclosed && !s->suggestion && r->hint.count) {
         s->suggestion=join(r->replacement," → ",r->hint.text);
         s->neural_suggestion=true;
         s->rewrite_offset=strlen(r->replacement)+strlen(" → ");
@@ -1697,6 +1690,31 @@ static bool suggest(zc_session *s) {
     }
     end_scoring(s);
     s->d->lattice=NULL;
+    return ok;
+}
+
+static bool suggest(zc_session *s) {
+    free(s->suggestion);
+    s->suggestion=NULL;
+    s->suffix_offset=s->rewrite_offset=s->completion_count=0;
+    s->neural_suggestion=false;
+    s->repair_length=0;
+    s->suffix[0]=0;
+    if (s->english) return english_menu(s);
+    if (*s->latin) { mixed_suggestion(s); return true; }
+    if (zc_seg_active(s) || !s->count || !at_tail(s) || s->options || *zc_pending(&s->comp).text) return true;
+    if (s->cursor==s->n) return suggest_tail(s,false);
+    // 游標後面只剩右括號、右引號（（我現｜））：補全與同音替換只看游標前的音節，算完再還原。
+    // 拼字修正和次佳提示會改寫整段結尾的分詞，這裡不提供。
+    size_t n=s->n, count=s->count;
+    while (s->count && s->path[s->count-1].start>=s->cursor) --s->count;
+    bool ok=true;
+    if (s->count && s->path[s->count-1].end==s->cursor) {
+        s->n=s->cursor;
+        ok=suggest_tail(s,true);
+    }
+    s->n=n;
+    s->count=count;
     return ok;
 }
 
@@ -1744,7 +1762,8 @@ static bool accept(zc_session *s) {
     if (!reserve(s,s->n+s->completion_count)) return false;
     for (size_t j=0; j<s->completion_count; ++j)
         zc_insert_cell(s,(cell){.reading=s->completion[j]});
-    return zc_lock_word(s,s->completion_start,s->n-s->completion_start,
+    // 補的音節插在游標前；游標後面可能還有右括號。
+    return zc_lock_word(s,s->completion_start,s->cursor-s->completion_start,
                      s->suggestion+s->rewrite_offset,ZC_COMPLETION);
 }
 
@@ -1934,7 +1953,10 @@ static bool commit_latin_path(zc_session *s, size_t at, size_t added) {
 static bool commit(zc_session *s, bool blur) {
     // 聲調選填這時才完成末音節，Enter 與失焦都要和按聲調鍵一樣評分。
     if (finish_untoned(s)) s->allow_rerank=true;
-    if (blur) zc_reset(&s->comp);
+    if (blur) {
+        zc_reset(&s->comp);
+        *s->cj=0;
+    }
     size_t before=s->n, at=s->cursor;
     bool keep=s->opt.rerank && *s->latin && s->count && !s->dirty;
     bool literal=at && *s->cells[at-1].literal;
@@ -2018,7 +2040,7 @@ static bool offer_reading(zc_session *s, zc_entry e, size_t at, size_t len, bool
         for (size_t j=0; j<len; ++j) {
             strcat(o->note," ");
             char keys[12];
-            strcat(o->note,zc_pinyin_layout(s->opt.layout) ?
+            strcat(o->note,zc_pinyin_family(s->opt.layout) ?
                    zc_py_display(o->readings[j],false,keys) : o->readings[j].text);
         }
     }
@@ -2224,7 +2246,7 @@ static bool candidates(zc_session *s, size_t at, size_t len) {
     if (len!=1) return true;
     char keys[12];
     cell *c=s->cells+at;
-    const char *raw=zc_pinyin_layout(s->opt.layout) ? zc_py_display(c->reading,c->untoned,keys) : c->reading.text;
+    const char *raw=zc_pinyin_family(s->opt.layout) ? zc_py_display(c->reading,c->untoned,keys) : c->reading.text;
     return zc_offer(s,text(raw),at,1,true);
 }
 
@@ -2398,6 +2420,7 @@ static void follow_bracket(zc_session *s, size_t at, const char *word) {
 }
 
 static bool open_menu(zc_session *s, size_t length) {
+    if (*s->cj) return true; // 候選已經隨碼開著
     s->style_grid=false;
     zc_close_menu(s);
     zc_syllable pending = zc_pending(&s->comp);
@@ -2667,6 +2690,7 @@ static bool pick_key_symbol(zc_session *s, option o) {
     return true;
 }
 
+static bool cangjie_end(zc_session *s, const char *word);
 static bool choose_item(zc_session *s, size_t id) {
     if (id >= s->options) return true;
     option o = s->menu[id];
@@ -2716,9 +2740,9 @@ static bool choose_item(zc_session *s, size_t id) {
         }
     } else if (o.raw) {
         if (!o.length) {
-            // 手選原樣注音已確定為字面文字，下一鍵不能再接回組音。
+            // 手選原樣注音已確定為字面文字，下一鍵不能再接回組音。倉頡的字也走這裡，選了就結束打碼。
             zc_reset(&s->comp);
-            if (!insert_text(s,o.word)) return false;
+            if (!cangjie_end(s,o.word) || !insert_text(s,o.word)) return false;
         } else if (!pick_key_symbol(s,o)) {
             if (o.length==1 && *s->cells[o.at].literal) follow_bracket(s,o.at,o.word);
             s->cursor=o.at+o.length;
@@ -2774,7 +2798,8 @@ static bool choose(zc_session *s, size_t id) {
 
 static bool move_highlight(zc_session *s, bool down) {
     size_t i=s->highlight, n=s->options;
-    unsigned cols=s->menu_kind==ENGLISH_MENU ? 1 : columns(s);
+    // 英文候選只有一頁一橫列時，↑↓ 照舊逐項移動。
+    unsigned cols=s->menu_kind==ENGLISH_MENU && columns(s)>=n ? 1 : columns(s);
     size_t size=s->opt.candidate_page_size;
     size_t lo=i/size*size, hi=n<lo+size ? n : lo+size, at=i-lo;
     if (down && lo+(at/cols+1)*cols<hi) {
@@ -2944,7 +2969,7 @@ static bool finish_reading(zc_session *s, cell c) {
 static void complete_symbol(zc_session *s, cell c) {
     if (strstr(c.reading.text,"˙")) zc_reachable_reading(mixed_before(s),&c.reading);
     if (!c.untoned && s->opt.error_hint && !s->opt.mixed_input && !s->opt.toneless &&
-        !zc_pinyin_layout(s->opt.layout) && strlen(c.reading.text)>=6 &&
+        !zc_pinyin_family(s->opt.layout) && strlen(c.reading.text)>=6 &&
         strcmp(s->retry_symbol.text,c.reading.text) && trial_run(s,&c,true)==ZC_NO_PATH &&
         try_join_prefix(s,before_syllable(s),c)==ZC_NO_PATH && trial_run(s,NULL,true)!=ZC_NO_PATH) {
         zc_syllable y=c.reading;
@@ -3392,6 +3417,140 @@ static bool pinyin_key(zc_session *s, const char *k, zc_snapshot *out, bool *use
     return strcmp(k,"Tab") || suggest(s);
 }
 
+// 倉頡三代鍵盤，規則同 Go 的 core/session/cangjie.go。候選是 cj 這個碼的字，沿用一般選單。
+// 有已確認的前文時，同一個碼移動反白，萬用字元重排前 16 個字。
+typedef struct {
+    const char *text;
+    double score;
+    size_t at;
+} cangjie_row;
+
+static int cangjie_order(const void *a, const void *b) {
+    const cangjie_row *x=a, *y=b;
+    if (x->score!=y->score) return x->score<y->score ? 1 : -1;
+    return (x->at>y->at)-(x->at<y->at);
+}
+
+// score 原為單字頻率，成功時換成加上前文評分的總分，字表外的字是負無限大。沒有前文或評分失敗時不動。
+static bool cangjie_rank(zc_session *s, cangjie_row *rows, size_t n) {
+    const char *chars[ZC_SEQ_CANDIDATES]={0};
+    double scores[ZC_SEQ_CANDIDATES];
+    if (!s->document_enabled || s->privacy || s->paused || s->english) return false;
+    for (size_t i=0; i<n; ++i) chars[i]=rows[i].text;
+    if (!zc_rank_chars(&s->ranking,s->opt.rerank,s->confirmed.neural,chars,n,scores)) return false;
+    for (size_t i=0; i<n; ++i) rows[i].score=log(rows[i].score)+s->opt.rerank->text_weight*scores[i];
+    return true;
+}
+
+// 反白離開第一個字要領先的分數，同 Go 的 cangjieMargin。
+enum { CANGJIE_MARGIN=3 };
+
+static bool cangjie_menu(zc_session *s) {
+    zc_close_menu(s);
+    if (!*s->cj) return true;
+    bool wild=zc_cangjie_wild(s->cj), ok=true;
+    uint16_t *found=NULL;
+    size_t at=0, n=0, best=0;
+    if (wild) { if (!zc_cangjie_match(s->cj,&found,&n)) return false; }
+    else n=zc_cangjie_lookup(s->cj,&at);
+    cangjie_row *rows=n ? malloc(n*sizeof(*rows)) : NULL;
+    if (n && !rows) { free(found); return false; }
+    for (size_t i=0; i<n; ++i) {
+        const char *w=zc_cangjie_char(found ? found[i] : at+i);
+        rows[i]=(cangjie_row){w,zc_lm_uni(s->d->lm,zc_lm_find(s->d->lm,w,strlen(w))),i};
+    }
+    free(found);
+    size_t top=n<ZC_SEQ_CANDIDATES ? n : ZC_SEQ_CANDIDATES;
+    if (wild && n) {
+        qsort(rows,n,sizeof(*rows),cangjie_order);
+        for (size_t i=0; i<n; ++i) rows[i].at=i;
+        if (cangjie_rank(s,rows,top)) qsort(rows,top,sizeof(*rows),cangjie_order);
+    } else {
+        // 同一個碼的字順序不變，選字鍵永遠是同一個字，只移動反白。只在第一頁裡選。
+        if (top>s->opt.candidate_page_size) top=s->opt.candidate_page_size;
+        if (cangjie_rank(s,rows,top)) {
+            for (size_t i=1; i<top; ++i) if (rows[i].score>rows[best].score) best=i;
+            if (!isfinite(rows[0].score) || rows[best].score-rows[0].score<=CANGJIE_MARGIN) best=0;
+        }
+    }
+    for (size_t i=0; ok && i<n; ++i) ok=zc_offer(s,text(rows[i].text),s->cursor,0,true);
+    free(rows);
+    s->highlight=best;
+    return ok;
+}
+
+// 選了 word 就結束打碼。用萬用字元找到的字記下位置，請求結束時提示它的碼。
+static bool cangjie_end(zc_session *s, const char *word) {
+    if (zc_cangjie_wild(s->cj)) {
+        uint16_t *rows;
+        size_t n;
+        if (!zc_cangjie_match(s->cj,&rows,&n)) return false;
+        for (size_t i=0; i<n && !s->cj_found; ++i)
+            if (!strcmp(zc_cangjie_char(rows[i]),word)) s->cj_found=(size_t)rows[i]+1;
+        free(rows);
+    }
+    *s->cj=0;
+    return true;
+}
+
+static void cangjie_hint(zc_session *s, zc_snapshot *out) {
+    if (!s->cj_found) return;
+    size_t i=s->cj_found-1;
+    char radicals[ZC_CANGJIE_TEXT];
+    zc_cangjie_radicals(zc_cangjie_code(i),radicals);
+    zc_notice(s,out,"%s：%s %s",zc_cangjie_char(i),radicals,zc_cangjie_code(i));
+    s->cj_found=0;
+}
+
+static bool cangjie_key(zc_session *s, const char *k, zc_snapshot *out, bool *used) {
+    bool letter=s->opt.layout==ZC_CANGJIE && !k[1] && ((*k>='a' && *k<='z') || *k=='*');
+    *used=false;
+    if (s->english || (!*s->cj && (!letter || s->options))) return true;
+    if (!s->options && !cangjie_menu(s)) return false; // 宿主關過候選窗（ZC_CLOSE）時重開
+    size_t n=strlen(s->cj);
+    *used=true;
+    if (letter) {
+        if (n<ZC_CANGJIE_CODE) {
+            s->cj[n]=*k;
+            s->cj[n+1]=0;
+            if (zc_cangjie_viable(s->cj)) return cangjie_menu(s);
+            s->cj[n]=0;
+        }
+        out->bell=s->opt.error_hint;
+        return true;
+    }
+    if (!strcmp(k,"Backspace") || !strcmp(k,"ShiftBackspace") || !strcmp(k,"Escape")) {
+        s->cj[*k=='E' ? 0 : n-1]=0;
+        return cangjie_menu(s);
+    }
+    if (!strcmp(k,"Enter")) {
+        char code[sizeof(s->cj)];
+        strcpy(code,s->cj);
+        *s->cj=0;
+        zc_close_menu(s);
+        return insert_text(s,code);
+    }
+    if (!strcmp(k,"Delete") || !strcmp(k,"ShiftDelete")) return true; // 碼的後面沒有東西可刪
+    if (!strcmp(s->cj,"*") && (!k[1] || (!strncmp(k,"KP",2) && k[2] && !k[3]))) { // 接著打數字、標點或空白時是字面的星號
+        *s->cj=0;
+        *used=*k==' ';
+        zc_close_menu(s);
+        return insert_text(s,"*") && refresh(s);
+    }
+    if (!s->options) { out->bell=s->opt.error_hint; return true; }
+    if (!strcmp(k," ")) return choose(s,s->highlight);
+    *used=false;
+    // 標點先送出反白的字，再照一般規則打標點。其他按鍵交給選單。
+    if (k[1] || !zc_punct(s->opt.layout,(unsigned char)*k)) return true;
+    return choose(s,s->highlight) && refresh(s);
+}
+
+// 倉頡沒有整句組字。組字裡只剩選好的字與符號時，在請求結束前送出。
+static bool cangjie_done(const zc_session *s) {
+    return s->opt.layout==ZC_CANGJIE && !s->english && s->n && !s->options && !*s->cj && !*s->latin &&
+           !*zc_pending(&s->comp).text && !zc_nine_pending(s->nine) && !s->symbol_prefix;
+}
+
 static bool cycle_key(const zc_session *s, const char *k) {
     return (s->opt.style.tab==ZC_TAB_CYCLE && (!strcmp(k,"Tab") || !strcmp(k,"BackTab"))) ||
            (s->opt.style.up_cycle && !strcmp(k,"Up"));
@@ -3519,7 +3678,8 @@ static bool style_key(zc_session *s, const char *k, zc_snapshot *out, bool *used
     }
     if (s->full_width && s->english && s->menu_kind==ENGLISH_MENU && (printable || keypad)) zc_close_menu(s);
     if (s->options) {
-        if (r.horizontal && !palette(s)) {
+        // 排成多欄的英文補字用自己的方向鍵規則（key()）：第一項的 ← 交給程式，↑↓ 換排。
+        if (r.horizontal && !palette(s) && !(s->menu_kind==ENGLISH_MENU && columns(s)>1)) {
             if (!strcmp(k,"Left") || !strcmp(k,"Right")) return move_one(s,*k=='R');
             if (!strcmp(k,"Up") || !strcmp(k,"Down")) { change_page(s,*k=='D'); return true; }
         }
@@ -3592,95 +3752,6 @@ static bool style_key(zc_session *s, const char *k, zc_snapshot *out, bool *used
     return true;
 }
 
-// 倉頡三代（ZC_CANGJIE，同 Go 的 core/session/cangjie.go）：字母是倉頡碼（最多五碼），組字區顯示字根，
-// 碼有字時候選窗列出這個碼的字。選好的字、標點與符號在請求結束時直接送出（cangjie_flush）。
-static void cangjie_set(zc_session *s, const char *code) {
-    if (code!=s->cj) strcpy(s->cj,code);
-    s->cj_chars=*code ? zc_cangjie_lookup(code) : NULL;
-    s->cj_count=zc_cangjie_count(s->cj_chars);
-    s->cj_cursor=0;
-}
-
-// 加了之後沒有任何字的碼以它開頭時不收、響鈴。
-static void cangjie_type(zc_session *s, char k, zc_snapshot *out) {
-    size_t n=strlen(s->cj);
-    char code[ZC_CANGJIE_MAX+1];
-    if (n>=ZC_CANGJIE_MAX) { out->bell=true; return; }
-    memcpy(code,s->cj,n);
-    code[n]=k;
-    code[n+1]=0;
-    if (!zc_cangjie_prefix(code)) { out->bell=true; return; }
-    cangjie_set(s,code);
-}
-
-static void cangjie_move(zc_session *s, long long by) {
-    if (!s->cj_count) return;
-    long long at=(long long)s->cj_cursor+by;
-    s->cj_cursor=at<0 ? 0 : at>=(long long)s->cj_count ? s->cj_count-1 : (size_t)at;
-}
-
-// 把第 id 個字放進組字並清掉倉頡碼；超出範圍時不動作、回傳 false。
-static bool cangjie_pick(zc_session *s, size_t id) {
-    char word[5];
-    if (id>=s->cj_count || !zc_cangjie_char(s->cj_chars,id,word)) return false;
-    cangjie_set(s,"");
-    return insert_text(s,word);
-}
-
-// 回傳 false 表示照一般規則繼續（沒有碼時的非字母、標點）。
-static bool cangjie_key(zc_session *s, const char *k, zc_snapshot *out) {
-    if (s->opt.layout!=ZC_CANGJIE || s->english) return false;
-    bool letter=*k>='a' && *k<='z' && !k[1];
-    if (!*s->cj) {
-        if (!letter || s->options) return false; // 符號選單、Emoji 開著時字母照候選的規則
-        cangjie_type(s,*k,out);
-        return true;
-    }
-    long long size=(long long)s->opt.candidate_page_size;
-    if (!strcmp(k," ")) {
-        if (!s->cj_count) out->bell=true;
-        else cangjie_pick(s,s->cj_cursor);
-    } else if (!strcmp(k,"Enter")) {
-        char code[ZC_CANGJIE_MAX+1];
-        strcpy(code,s->cj);
-        cangjie_set(s,"");
-        insert_ascii(s,code,strlen(code),0,false);
-    } else if (!strcmp(k,"Backspace")) {
-        s->cj[strlen(s->cj)-1]=0;
-        cangjie_set(s,s->cj);
-    } else if (!strcmp(k,"Escape")) cangjie_set(s,"");
-    else if (!strcmp(k,"Up") || !strcmp(k,"Left")) cangjie_move(s,-1);
-    else if (!strcmp(k,"Down") || !strcmp(k,"Right")) cangjie_move(s,1);
-    else if (!strcmp(k,"PageUp")) cangjie_move(s,-size);
-    else if (!strcmp(k,"PageDown")) cangjie_move(s,size);
-    else if (!strcmp(k,"Home")) cangjie_move(s,-(long long)s->cj_count);
-    else if (!strcmp(k,"End")) cangjie_move(s,(long long)s->cj_count);
-    else if (letter) cangjie_type(s,*k,out);
-    else {
-        long long pos=-1;
-        const char *p=!k[1] && *k ? strchr(s->keys,*k) : NULL;
-        if (p) pos=p-s->keys;
-        else if (!k[1] && *k>='0' && *k<='9' && (*k-'0'+9)%10<size) pos=(*k-'0'+9)%10;
-        if (pos>=0) {
-            size_t id=s->cj_cursor/(size_t)size*(size_t)size+(size_t)pos;
-            if (id<s->cj_count) cangjie_pick(s,id);
-            else out->bell=true;
-        } else if (!k[1] && zc_punct(s->opt.layout,(unsigned char)*k)) {
-            // 標點：先送出反白的字（碼沒有字時丟掉碼），標點照一般規則接在後面。
-            if (s->cj_count) cangjie_pick(s,s->cj_cursor);
-            cangjie_set(s,"");
-            return false;
-        } else out->bell=true; // 打碼時的其他按鍵不收，碼留著
-    }
-    return true;
-}
-
-// 組字裡只剩字面文字，沒有候選、倉頡碼與未打完的按鍵時，這次請求結束就直接送出。
-static bool cangjie_flush(const zc_session *s) {
-    return s->opt.layout==ZC_CANGJIE && !s->english && !*s->cj && !s->options && s->n &&
-        !*zc_pending(&s->comp).text && !zc_nine_pending(s->nine) && !s->py_n && !*s->latin && !s->symbol_prefix;
-}
-
 static bool key(zc_session *s, const char *k, zc_snapshot *out) {
     size_t run=s->run_count;
     s->run_count=0;
@@ -3691,8 +3762,13 @@ static bool key(zc_session *s, const char *k, zc_snapshot *out) {
     uint32_t tone = s->tone;
     s->tone_done = s->dropped = false;
     s->tone = s->refused = 0;
-    if (cangjie_key(s,k,out)) return true;
-    if (zc_pinyin_layout(s->opt.layout)) {
+    if (s->opt.layout==ZC_CANGJIE) {
+        bool used;
+        if (!cangjie_key(s,k,out,&used)) return false;
+        if (used) return true;
+        active=composing(s);
+    }
+    if (zc_pinyin_family(s->opt.layout)) {
         bool used;
         if (!pinyin_key(s,k,out,&used)) return false;
         if (used) return true;
@@ -3716,6 +3792,7 @@ static bool key(zc_session *s, const char *k, zc_snapshot *out) {
         if (!style_key(s,k,out,&used)) return false;
         if (used) return true;
     }
+    bool shifted=false; // Shift＋←／→：英文候選不吃，交給程式選取文字
     if (!strcmp(k,"ShiftDelete") || !strcmp(k,"ShiftBackspace")) {
         if (s->opt.vocab_keys) {
             const char *word=english_forgettable(s);
@@ -3723,7 +3800,10 @@ static bool key(zc_session *s, const char *k, zc_snapshot *out) {
         }
         k+=5;
     } else if ((!strcmp(k,"ShiftLeft") || !strcmp(k,"ShiftRight")) &&
-               (!s->opt.vocab_keys || s->options)) k+=5;
+               (!s->opt.vocab_keys || s->options)) {
+        k+=5;
+        shifted=true;
+    }
     if (s->opt.vocab_keys && !s->options) {
         bool used;
         if (!mark_key(s,k,out,&used)) return false;
@@ -3766,6 +3846,9 @@ static bool key(zc_session *s, const char *k, zc_snapshot *out) {
         if (open && (n || !adjacent)) {
             if (s->options && !strcmp(k,"Tab")) return choose(s,s->highlight);
             if (s->options && (!strcmp(k,"Down") || !strcmp(k,"Up"))) return menu_key(s,k);
+            // 多排、橫排時 ← → 移動反白；還在第一項時的 ← 照舊交給程式，打字中能回頭改字。
+            if (s->options && !shifted && columns(s)>1 && (!strcmp(k,"Right") || (!strcmp(k,"Left") && s->highlight)))
+                return menu_key(s,k);
             // 中文組字裡的英文候選關閉後，再按 Esc 交給整段組字的清除設定。
             bool dismiss=!strcmp(k,"Escape") && (!s->n || s->options || *s->accepted);
             if (n && (!strcmp(k,"Backspace") || dismiss)) {
@@ -3842,7 +3925,7 @@ static bool key(zc_session *s, const char *k, zc_snapshot *out) {
             else s->latin[n-1]=0;
             return true;
         }
-        if (n && (!strcmp(k,"Tab") || (!strcmp(k,"Right") && s->cursor==s->n &&
+        if (n && (!strcmp(k,"Tab") || (!strcmp(k,"Right") && at_tail(s) &&
             *s->suffix && !strncmp(s->replacement,s->latin,n)))) {
             if (*s->suffix) strcpy(s->accepted,s->replacement);
             return true;
@@ -3898,7 +3981,7 @@ static bool key(zc_session *s, const char *k, zc_snapshot *out) {
     } else if (!strcmp(k,"Down")) return open_menu(s,0);
     else if (!strcmp(k,"Tab")) {
         if (s->suggestion) return accept(s);
-        s->preview=active && !s->english && s->cursor==s->n && !*zc_pending(&s->comp).text;
+        s->preview=active && !s->english && at_tail(s) && !*zc_pending(&s->comp).text;
     }
     else if (!strcmp(k,"Right") && s->opt.style.tab==ZC_TAB_DEFAULT && s->suggestion && !s->rewrite_offset) return accept(s);
     else if (!strcmp(k,"Home") || !strcmp(k,"End") || !strcmp(k,"Left") || !strcmp(k,"Right")) {
@@ -4000,7 +4083,7 @@ static void mode(zc_session *s, bool english, bool restore) {
             clear_latin(s);
         }
         if (s->nine) s->nine->count=0;
-        cangjie_set(s,""); // 倉頡碼同未打完的注音清掉
+        *s->cj=0;
     }
     flush_latin(s,english);
     if (restore && !english && s->english) {
@@ -4236,7 +4319,8 @@ static bool accept_completion(zc_session *s, const char *word, zc_snapshot *out)
     zc_close_menu(s);
     if (!refresh(s)) return false;
     size_t cursor=s->cursor;
-    s->cursor=s->n;
+    // 括號內的補全畫面上看得到，就在游標前接受；其他位置照舊看組字最後。
+    if (!at_tail(s)) s->cursor=s->n;
     if (!suggest(s)) { s->cursor=cursor; return false; }
     if (!s->suggestion || s->rewrite_offset || strcmp(s->suggestion,word)) {
         s->cursor=cursor;
@@ -4260,7 +4344,7 @@ bool zc_rescore(zc_session *s) {
 // 可能在處理方向鍵時才收成音節，這次不能順便接受剛出現的建議。
 static bool right_accepts_rewrite(const zc_session *s) {
     if (!s->opt.right_accepts_rewrite || s->opt.style.tab!=ZC_TAB_DEFAULT || s->english ||
-        s->options || s->symbol_prefix || s->cursor!=s->n || s->dirty ||
+        s->options || s->symbol_prefix || !at_tail(s) || s->dirty ||
         *zc_pending(&s->comp).text || s->py_n || zc_nine_pending(s->nine)) return false;
     if (*s->latin) return *s->suffix && strncmp(s->replacement,s->latin,strlen(s->latin));
     return s->suggestion && s->rewrite_offset;
@@ -4389,7 +4473,6 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         if (!accept_completion(s,r.key,out)) return false;
         break;
     case ZC_COMMIT:
-        cangjie_set(s,""); // 打到一半的倉頡碼同未打完的注音不送
         if (*r.key ? !commit_shown(s,r.key,out) : !commit(s,true)) return false;
         break;
     case ZC_CANCEL: reset(s); break;
@@ -4445,10 +4528,6 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         if (!composing(s) && !s->options && !zc_predict(s)) return false;
         break;
     case ZC_SELECT:
-        if (*s->cj) {
-            if (!cangjie_pick(s,r.index)) out->notices[out->notice_count++]="沒有這個候選";
-            break;
-        }
         if (s->prediction_count && !s->options && !composing(s)) {
             if (r.index>=s->prediction_count) out->notices[out->notice_count++]="沒有這個候選";
             else if (!commit_prediction(s,r.index)) return false;
@@ -4465,7 +4544,6 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         if (!choose(s,r.index)) return false;
         break;
     case ZC_CANDIDATES:
-        if (*s->cj) break;
         if (*s->latin && s->english) {
             s->dismissed=false;
             zc_close_menu(s);
@@ -4476,10 +4554,6 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         }
         break;
     case ZC_PAGE:
-        if (*s->cj) {
-            if (r.index*s->opt.candidate_page_size<s->cj_count) s->cj_cursor=r.index*s->opt.candidate_page_size;
-            break;
-        }
         if (s->options && r.index<=(s->options-1)/s->opt.candidate_page_size)
             s->highlight=r.index*s->opt.candidate_page_size;
         break;
@@ -4487,7 +4561,6 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         if (r.index && r.index<=10) s->display_columns=(unsigned)r.index;
         break;
     case ZC_CLOSE:
-        cangjie_set(s,"");
         if (s->english && *s->latin) s->dismissed=true;
         zc_close_menu(s);
         break;
@@ -4502,7 +4575,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
     case ZC_MOVE:
         finish_untoned(s);
         flush_latin(s,false);
-        if (!*zc_pending(&s->comp).text && !zc_nine_pending(s->nine)) {
+        if (!*zc_pending(&s->comp).text && !zc_nine_pending(s->nine) && !*s->cj) {
             zc_close_menu(s);
             s->cursor=unit_start(s,r.index);
         }
@@ -4516,12 +4589,16 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         if (!strncmp(k,"KP",2)) k+=2;
         s->digit_left=r.action==ZC_KEY && *k>='0' && *k<='9' && !k[1];
     }
-    // 倉頡三代沒有整句組字：選好的字、標點與符號直接送出。
-    if (cangjie_flush(s)) s->palette_commit=true;
-    if (s->palette_commit) {
+    cangjie_hint(s,out);
+    bool done=cangjie_done(s);
+    if (s->palette_commit || done) {
+        zc_document next={0};
+        // 倉頡逐字送出，每次都要接上前文。切換模式時送出的是英文模式留下的字，不算。
+        bool keep=done && r.action!=ZC_TOGGLE && r.action!=ZC_MODE && r.action!=ZC_CAPS_LOCK;
         if (!refresh(s) || !render(s,&(zc_snapshot){0})) return false;
-        if (!zc_output(s,false,NULL)) return false;
+        if (!zc_output(s,false,keep ? &next : NULL)) return false;
         reset(s);
+        zc_offer_document(s,next);
     }
     if (s->commit && !private_input && !zc_space_commit(s)) return false;
     if (!composing(s)) zc_clear_verbatim(s);

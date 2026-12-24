@@ -1,186 +1,194 @@
 package session
 
 import (
-	"unicode/utf16"
+	"cmp"
+	"math"
+	"slices"
+	"strings"
 
 	"github.com/0c-biggo/0c-ime/core/cangjie"
+	"github.com/0c-biggo/0c-ime/core/decode"
 	"github.com/0c-biggo/0c-ime/core/layout"
 	"github.com/0c-biggo/0c-ime/core/proto"
+	"github.com/0c-biggo/0c-ime/core/rerank"
+	"github.com/0c-biggo/0c-ime/core/zhuyin"
 )
 
-// 倉頡三代（鍵盤排列選 layout.Cangjie）：字母是倉頡碼，查 core/cangjie 的碼表直接送出字，不經過注音解碼。
-// 規則照常見的倉頡輸入法（macOS 內建倉頡、新酷音的倉頡）：
+// 倉頡三代鍵盤（鍵盤排列選 layout.Cangjie）：字母是倉頡碼，查碼表得到字就直接送出，不經過注音、解碼與學習。
 //
-//   - 字母 a–z 加進倉頡碼（最多五碼），組字區顯示字根（hqi 是「竹手戈」，StylePending、Unfinished）；
-//     加了之後沒有任何字的碼以它開頭時不收、響鈴（Bell，同 #300）。
-//   - 碼有字時候選窗列出這個碼的字（常用的在前），反白第一個；空白送出反白的字，數字（或設定的選字鍵）選該頁那一個，
-//     方向鍵、PageUp／PageDown 移動反白與翻頁，滑鼠點選同一般候選。碼沒有字時空白響鈴。
-//   - 退格刪一碼、Esc 清掉碼；Enter 照字面送出打的字母（同漢語拼音）。
-//   - 標點先送出反白的字再照一般規則打標點；其他按鍵在打碼時不收、響鈴。
-//   - 字、標點、符號選單與 Emoji 選的字都直接送出（倉頡沒有整句組字）：每個請求結束時組字裡只剩字面文字、
-//     沒有候選與倉頡碼，就照符號選單直接送出的路（paletteCommit）送出，輸出簡體字、中英文之間補空格照舊。
-//   - 選字鍵含字母（asdfghjkl;）時字母一律是倉頡碼，改用數字選字。中英混打停用（mixedInputActive 只在標準排列）。
-type cangjieState struct {
-	code   string   // 打到一半的倉頡碼
-	items  []string // 這個碼的字；沒有時候選窗不開
-	cursor int      // 反白的字（items 的索引）
-}
-
-// cangjieLayout 回報目前是不是倉頡排列。
-func (s *Session) cangjieLayout() bool { return layout.IsCangjie(s.layout) }
+//   - 字母加進碼 cjCode，組字區顯示字根。碼有字時立刻開候選（同一個碼的字，常用的在前），沿用一般候選的
+//     反白、翻頁、滑鼠與多排規則。加上這個字母就不可能有字時不收，並照「打錯注音時提示」響鈴。
+//   - 有已確認的前文與評分器時依前文選字（cangjieRank）：同一個碼的字順序不變，只把反白移到最合前文的字，
+//     選字鍵因此永遠是同一個字；萬用字元的字依單字頻率排列，前 16 個再依前文重排。
+//   - 空白送出反白的字；數字選字。選字鍵設成字母時字母仍是倉頡碼，改用數字。
+//   - 標點先送出反白的字，再照一般規則打標點。碼還沒有字時不收，免得打好的碼不見。
+//   - * 是萬用字元，代表零到多個字根。只有 * 時不列候選；選了字就提示它的碼（「我：竹手戈 hqi」），
+//     下次可以直接打。只有 * 時接著打數字或標點，* 就是字面的星號，先放進組字再照一般規則處理那一鍵（5*3）；
+//     只要一個 * 時按空白或 Enter，或用數字鍵盤的 *。
+//   - Backspace 刪一碼、Esc 清掉碼、Enter 照字面送出字母（同漢語拼音）。
+//   - 倉頡沒有整句組字：每個請求結束時，選好的字、標點與符號都直接送出（cangjieDone）。
 
 // cangjiePending 回報是否有打到一半的倉頡碼。
-func (s *Session) cangjiePending() bool { return s.cj.code != "" }
+func (s *Session) cangjiePending() bool { return s.cjCode != "" }
 
-// cangjieKey 在倉頡排列處理一個按鍵。consumed 為 false 時照一般規則繼續（標點、符號選單等）。
-func (s *Session) cangjieKey(k string) (consumed bool) {
-	if !s.cangjieLayout() || s.english {
+// setCangjie 把碼換成 code 並開它的候選，空字串表示結束打碼。
+func (s *Session) setCangjie(code string) {
+	s.cjCode, s.cand = code, nil
+	chars, highlight := cangjie.Lookup(code), 0
+	if strings.Contains(code, cangjie.Wildcard) {
+		chars, _ = cangjie.Match(code)
+		chars = s.cangjieSort(chars)
+	} else {
+		highlight = s.cangjieHighlight(chars)
+	}
+	if chars != nil {
+		s.openSymbols(chars, s.cursor, 0, false)
+		s.cand.cursor = highlight
+	}
+}
+
+// cangjieRank 把 chars 的單字頻率與評分器只看前文的分數（rerank.ModeText）相加，字表外的字是負無限大。
+// 沒有前文、評分器或評分失敗時回傳 nil。權重同注音的單音節。
+func (s *Session) cangjieRank(chars []string) []float64 {
+	opt := s.Rerank
+	context := s.neuralContext()
+	if opt.Scorer == nil || opt.TextWeight <= 0 || context == "" {
+		return nil
+	}
+	req := rerank.Request{AllowPartial: opt.AllowPartial, Mode: rerank.ModeText, Revision: s.rev + 1, Context: context,
+		Reading: []zhuyin.Syllable{"ㄧ"}} // 文字評分不看讀音，只用來表示一個字
+	total := make([]float64, len(chars))
+	var at []int
+	for i, char := range chars {
+		total[i] = math.Inf(-1)
+		if r := []rune(char); opt.Chars != nil && !opt.Chars[r[0]] {
+			continue
+		}
+		at = append(at, i)
+		req.Candidates = append(req.Candidates, decode.Hypothesis{Text: char, LogScore: math.Log(s.model.LM.Uni(char)),
+			Segments: []decode.Seg{{Word: char, Start: 0, End: 1}}})
+	}
+	if len(at) < 2 || !opt.Supports(req) {
+		return nil
+	}
+	scores, err := opt.Scorer.Score(req)
+	if err != nil || len(scores) != len(at) {
+		return nil
+	}
+	for i, score := range scores {
+		if math.IsNaN(score) || math.IsInf(score, 0) {
+			return nil
+		}
+		total[at[i]] = req.Candidates[i].LogScore + opt.TextWeight*score
+	}
+	return total
+}
+
+// cangjieMargin 是反白離開第一個字要領先的分數，比注音單音節的門檻高：空白會送出反白的字，習慣直接按空白的人
+// 只在前文明顯不合時才會看到反白移動。
+const cangjieMargin = 3
+
+// cangjieHighlight 回傳同一個碼的字裡要反白的那一個。只在第一頁裡選，沒有明顯更合前文的就是第一個。
+func (s *Session) cangjieHighlight(chars []string) int {
+	total := s.cangjieRank(chars[:min(len(chars), s.pageSize(), rerank.MaxCandidates)])
+	best := 0
+	for i := range total {
+		if total[i] > total[best] {
+			best = i
+		}
+	}
+	if best == 0 || math.IsInf(total[0], -1) || total[best]-total[0] <= cangjieMargin {
+		return 0
+	}
+	return best
+}
+
+// cangjieSort 把萬用字元找到的字改依單字頻率排列，前 16 個再依前文重排，
+// 其中評分器字表外的字排在這 16 個的最後。頻率相同時照 cangjie.Match 的順序。
+func (s *Session) cangjieSort(chars []string) []string {
+	uni := make(map[string]float64, len(chars))
+	for _, char := range chars {
+		uni[char] = s.model.LM.Uni(char)
+	}
+	chars = slices.Clone(chars)
+	descending(chars, uni)
+	top := chars[:min(len(chars), rerank.MaxCandidates)]
+	if total := s.cangjieRank(top); total != nil {
+		score := map[string]float64{}
+		for i, char := range top {
+			score[char] = total[i]
+		}
+		descending(top, score)
+	}
+	return chars
+}
+
+func descending(chars []string, score map[string]float64) {
+	slices.SortStableFunc(chars, func(a, b string) int { return cmp.Compare(score[b], score[a]) })
+}
+
+// endCangjie 在選了候選 char 後結束打碼。用萬用字元找到的字提示符合的碼。
+func (s *Session) endCangjie(char string) {
+	if strings.Contains(s.cjCode, cangjie.Wildcard) {
+		chars, codes := cangjie.Match(s.cjCode)
+		if i := slices.Index(chars, char); i >= 0 {
+			s.notices = append(s.notices, char+"："+cangjie.Radicals(codes[i])+" "+codes[i])
+		}
+	}
+	s.cjCode = ""
+}
+
+// cangjieKey 在倉頡鍵盤處理一個按鍵。回傳 false 時照一般規則繼續：沒在打碼時的標點與符號選單，
+// 以及候選開著時的方向鍵、翻頁與選字鍵。
+func (s *Session) cangjieKey(k string) bool {
+	if s.english {
 		return false
 	}
-	rs := []rune(k)
-	letter := len(rs) == 1 && rs[0] >= 'a' && rs[0] <= 'z'
-	if !s.cangjiePending() {
-		if !letter || s.cand != nil {
-			return false // 候選開著時（符號選單、Emoji）字母照候選的規則
-		}
-		s.cangjieType(k)
-		return true
+	letter := len(k) == 1 && layout.CangjieKey(s.layout, rune(k[0]))
+	if !s.cangjiePending() && (!letter || s.cand != nil) {
+		return false
 	}
-	size := s.pageSize()
-	switch k {
-	case " ":
-		if len(s.cj.items) == 0 {
-			s.bell = true
+	if s.cand == nil {
+		s.setCangjie(s.cjCode) // 宿主關過候選窗（proto.Close）時重開
+	}
+	_, keypad := proto.KeypadChar(k)
+	switch {
+	case letter:
+		if code := s.cjCode + k; cangjie.Viable(code) {
+			s.setCangjie(code)
 		} else {
-			s.cangjiePick(s.cj.cursor)
+			s.bell = s.ZhuyinErrorHint
 		}
-		return true
-	case proto.KeyEnter:
-		code := s.cj.code
-		s.cj = cangjieState{}
+	case k == proto.KeyBackspace, k == proto.KeyShiftBackspace:
+		s.setCangjie(s.cjCode[:len(s.cjCode)-1])
+	case k == proto.KeyEscape:
+		s.setCangjie("")
+	case k == proto.KeyEnter:
+		code := s.cjCode
+		s.setCangjie("")
 		s.insertLiteral(code)
-		return true
-	case proto.KeyBackspace:
-		s.cangjieBackspace()
-		return true
-	case proto.KeyEscape:
-		s.cj = cangjieState{}
-		return true
-	case proto.KeyUp, proto.KeyLeft:
-		s.cangjieMove(-1)
-		return true
-	case proto.KeyDown, proto.KeyRight:
-		s.cangjieMove(1)
-		return true
-	case proto.KeyPageUp:
-		s.cangjieMove(-size)
-		return true
-	case proto.KeyPageDown:
-		s.cangjieMove(size)
-		return true
-	case proto.KeyHome:
-		s.cangjieMove(-len(s.cj.items))
-		return true
-	case proto.KeyEnd:
-		s.cangjieMove(len(s.cj.items))
-		return true
-	}
-	if letter {
-		s.cangjieType(k)
-		return true
-	}
-	if i := s.selectionIndex(k); i >= 0 {
-		if id := s.cj.cursor/size*size + i; id < len(s.cj.items) {
-			s.cangjiePick(id)
-		} else {
-			s.bell = true
-		}
-		return true
-	}
-	if len(rs) == 1 {
-		if _, ok := s.layout.Punct(rs[0]); ok {
-			// 標點：先送出反白的字（碼沒有字時丟掉碼），標點照一般規則接在後面。
-			if len(s.cj.items) > 0 {
-				s.cangjiePick(s.cj.cursor)
+	case k == proto.KeyDelete, k == proto.KeyShiftDelete: // 碼的後面沒有東西可刪
+	case s.cjCode == cangjie.Wildcard && (len(k) == 1 || keypad):
+		s.setCangjie("")
+		s.insertLiteral(cangjie.Wildcard)
+		return k == " "
+	case s.cand == nil:
+		s.bell = s.ZhuyinErrorHint
+	case k == " ":
+		s.selectCandidate(s.cand.cursor)
+	default:
+		if s.selectionIndex(k) < 0 && len(k) == 1 {
+			if _, punct := s.layout.Punct(rune(k[0])); punct {
+				s.selectCandidate(s.cand.cursor)
 			}
-			s.cj = cangjieState{}
-			return false
 		}
-	}
-	s.bell = true // 打碼時的其他按鍵（Tab、Shift＋字母、不是選字鍵的符號）不收，碼留著
-	return true
-}
-
-// cangjieType 把字母加進倉頡碼；沒有字的碼以它開頭時不收、響鈴。
-func (s *Session) cangjieType(k string) {
-	code := s.cj.code + k
-	if !cangjie.HasPrefix(code) {
-		s.bell = true
-		return
-	}
-	s.cj = cangjieState{code: code, items: cangjie.Lookup(code)}
-}
-
-func (s *Session) cangjieBackspace() {
-	code := s.cj.code[:len(s.cj.code)-1]
-	s.cj = cangjieState{code: code}
-	if code != "" {
-		s.cj.items = cangjie.Lookup(code)
-	}
-}
-
-func (s *Session) cangjieMove(by int) {
-	if len(s.cj.items) == 0 {
-		return
-	}
-	s.cj.cursor = max(0, min(len(s.cj.items)-1, s.cj.cursor+by))
-}
-
-// cangjiePick 把第 id 個字放進組字（請求結束時直接送出），清掉倉頡碼。id 超出範圍時不動作、回 false。
-func (s *Session) cangjiePick(id int) bool {
-	if id < 0 || id >= len(s.cj.items) {
 		return false
 	}
-	ch := s.cj.items[id]
-	s.cj = cangjieState{}
-	s.insertLiteral(ch)
 	return true
 }
 
-// cangjieFlush 回報倉頡排列這次請求之後要不要把組字直接送出：組字裡只有字面文字，沒有候選、倉頡碼與未打完的按鍵。
-func (s *Session) cangjieFlush() bool {
-	return s.cangjieLayout() && !s.english && !s.cangjiePending() && s.cand == nil && len(s.syls) > 0 &&
-		s.comp.Empty() && !s.keysPending() && !s.symbolPrefix
-}
-
-// cangjieSnapshot 把倉頡碼畫在組字區最後（字根），碼有字時附上候選窗。
-func (s *Session) cangjieSnapshot(snap *proto.Snapshot) {
-	if !s.cangjiePending() {
-		return
-	}
-	radicals := cangjie.Radicals(s.cj.code)
-	snap.Preedit = append(snap.Preedit, proto.Segment{Text: radicals, Style: proto.StylePending, Unfinished: true})
-	runes := []rune(snap.Text())
-	snap.Cursor.Rune = len(runes)
-	snap.Cursor.UTF16 = len(utf16.Encode(runes))
-	if len(s.cj.items) == 0 {
-		snap.Candidates = nil
-		return
-	}
-	size := s.pageSize()
-	page := s.cj.cursor / size
-	lo := page * size
-	cl := &proto.CandidateList{Page: page, Pages: (len(s.cj.items) + size - 1) / size, Start: len(s.syls), Highlight: s.cj.cursor - lo, Columns: s.candidateColumns()}
-	if cl.Columns == 1 {
-		cl.Columns = 0
-	}
-	keys := s.selectionKeys()
-	for id := lo; id < min(lo+size, len(s.cj.items)); id++ {
-		key := keys[id-lo]
-		if key >= 'a' && key <= 'z' {
-			key = defaultSelectionKeys[id-lo] // 字母是倉頡碼，改用數字選字
-		}
-		cl.Items = append(cl.Items, proto.CandidateItem{ID: id, Text: s.cj.items[id], Key: string(key)})
-	}
-	snap.Candidates = cl
+// cangjieDone 回報倉頡鍵盤這次請求之後要不要送出組字：組字裡只剩選好的字與符號，沒有候選與打到一半的按鍵。
+func (s *Session) cangjieDone() bool {
+	return s.layout == layout.Cangjie && !s.english && len(s.syls) > 0 && s.cand == nil &&
+		!s.keysPending() && !s.symbolPrefix && s.mixed.raw == ""
 }

@@ -72,7 +72,7 @@
 - 組字尾端可用 Tab 預覽同音改寫，例如「小龍 → 小籠包」。預覽時 `suggestion_edit` 回傳替換範圍。再次 Tab 或 `ZC_ACCEPT` 接受，直接 Enter 送出原文。
 - `ZC_PINYIN` 使用[漢語拼音](pinyin.c)。按 1～5 指定末音聲調，空白預設為一聲，開啟 `toneless` 後空白送出整段。輸入 `xian` 保留一個音節，`xi'an` 強制切開。像 `fangan` 這樣有多種切法的字串會和游標左側的中文一起解碼。按聲調或空白時無法完成的拼音會留在組字區，按 Enter 則照字面送出無法切分的字串。
 - `ZC_XIAOHE` 使用小鶴雙拼，每兩鍵預覽一個拼音，例如 `nihc` 顯示 `ni hao`。開啟 `toneless` 後第二鍵立即轉換，緊接的數字可補聲調，退格會留下第一鍵。兩種排列都使用拼音顯示候選讀音。[逐鍵對照](../../internal/nativecheck/pinyin_test.go)涵蓋全部鍵盤拼法、無效鍵對與固定快照。修改 Go 鍵盤表後，在專案根目錄執行 `go run scripts/native_pinyin_table.go > core/native/pinyin_table.h` 更新內附表。
-- `ZC_CANGJIE` 使用倉頡三代，字母直接查 `cangjie.c` 的碼表（最多五碼），組字區顯示字根、候選窗列出同碼字，空白送出第一個字。查表由 Makefile 在建置時以 `awk` 從 `core/cangjie/cj3.tsv` 產生 `cangjie.inc`，不必另外更新內附檔。[情境對照](../../internal/nativecheck/cangjie_test.go)逐步比對 Go 引擎產生的 `internal/cangjietest/sessions.json`，並逐碼比對兩邊的碼表與前綴判斷。
+- `ZC_CANGJIE` 使用倉頡三代，字母是倉頡碼（最多五碼），組字區顯示字根，候選是這個碼的字。空白送出反白的字，標點先送出反白的字再打標點，不經過解碼與學習。`*` 代表零到多個字根，選了字會提示它的碼。`*` 找到的字依單字頻率排列。有已確認的前文與選字模型時依前文選字（只看前文評分，權重同單音節）：同一個碼的字順序不變，領先 3 分以上才把反白移到別的字，空白與標點送出反白的字，`*` 則重排前 16 個字。[碼表](cangjie.c)在建置時由 `core/cangjie/cj3.tsv` 產生，不必另外更新內附檔。[對照測試](../../internal/nativecheck/cangjie_test.go)逐碼比對兩邊的查表，並跑 Go 引擎同一份[按鍵案例](../../internal/sessiontest/cangjie.go)。
 
 ## 注音九宮格
 
@@ -163,7 +163,7 @@
 - 宿主把解封後的 `english/words.bin` 交給 [zc_english_open](english.h)，將回傳的詞典設為 `zc_options.dictionary`。支援桌面 `0cEN` 格式 1、2。多個輸入框可共用一份索引，最後一個輸入框釋放後呼叫 `zc_english_free`，再釋放原始位元組。詞典為 `NULL` 時仍可查詢個人詞。
 - `zc_english_prefix` 與 `zc_english_correct` 最多回傳 32 筆。混打使用同一份詞典並隱藏僅來自語料的短詞。詞頻字典的修正排序考慮相鄰鍵、字母交換、重複字母、縮寫撇號及詞頻。個人詞依有效使用量合併，保留大小寫並去重。
 - `zc_personal_english` 接收提交後的最終詞和來源，每次提交最多 64 個不同的有效詞，同一詞每天最多確認兩次。系統輔助輸入只更新既有使用量。一般詞至少三次、跨兩天，可疑拼法至少八次、跨四天，實際判斷採衰減後的次數。保留最多 1024 筆，用 `zc_english_lookup` 取得是否達門檻和顯示拼法。組字提交時會呼叫 `zc_english_suspicious` 判斷是否接近常用字。直接提交學習事件的宿主要自行傳入該旗標。
-- 選用 `english_autocomplete` 時，英文模式從第二個字母起列出最多六筆建議。上下鍵移動，Tab 接受，退格可還原接受前的拼法，Esc 收起建議。Enter 依畫面提交。單獨輸入的英文詞以空白結束時才建立觀察。混打在游標編輯後逐字判斷來源，排除網址、路徑和缺少輸入來源的片段。
+- 選用 `english_autocomplete` 時，英文模式從第二個字母起列出建議（直排最多六筆；多排、橫排跟著每頁候選數，只有一頁）。上下鍵移動（多排或橫排時也用左右鍵，第一項的左鍵仍交給程式），Tab 接受，退格可還原接受前的拼法，Esc 收起建議。Enter 依畫面提交。單獨輸入的英文詞以空白結束時才建立觀察。混打在游標編輯後逐字判斷來源，排除網址、路徑和缺少輸入來源的片段。
 - 代名詞在中文提交時更新。鄰近六音節內的多字詞可當線索。明確選取變體至少兩次且占比達三分之二，或整體至少五次且占比達八成，才可預設變體。最近一次在同一線索旁手選中性字會否決變體。每組保留 256 個線索。`zc_pronoun_variant` 可直接查詢。組字顯示尊重手選位置和「吉他」這類固定詞。
 
 ## 自訂詞庫
@@ -210,7 +210,7 @@
 
 [`zc_data_open`](../../internal/nativedata/data.h) 讀取已編譯的資料包目錄，路徑使用 UTF-8。可傳入 `const char **failed` 取得失敗檔名。宿主持有資料包，讓各輸入框共用唯讀的詞庫、語言模型及英文詞典。所有借用者結束後呼叫 `zc_data_close`。
 
-- `lexicon.bin`、`lm.bin` 及 `english/words.bin` 可為明文或 `0cDATA`。宿主在記憶體解封後比對明文 SHA-256，再交給核心建立索引。資料包格式 1 的文件前文權重為 0.1，格式 2 使用 `runtime` 指定的值，含明確停用的 0。
+- `lexicon.bin`、`lm.bin` 及 `english/words.bin` 以唯讀方式映射，映射失敗或遇到舊版 `0cDATA` 時改用記憶體副本。兩條路徑都驗證明文 SHA-256 和核心格式。Linux 驗證後以 `MADV_DONTNEED` 移除已掃過的唯讀頁，保留檔案快取。資料包使用期間不可截斷或覆寫原檔，更新時須以新檔替換。資料包格式 1 的文件前文權重為 0.1，格式 2 使用 `runtime` 指定的值，含明確停用的 0。
 - 英文目錄不存在或為空時使用內建詞表。若更新 Go 的 `english.Prototype()`，以 `go run scripts/native_english_prototype.go > internal/nativedata/prototype.h` 同步。英文套件不完整時載入失敗。與 Go 桌面一致，格式 2 會檢查 `bigram.bin` 的清單欄位，桌面不讀取該檔案。
 - Linux 宿主需要 OpenSSL 的標頭與 `-lcrypto`（Ubuntu 的 `libssl-dev`），macOS 使用 CommonCrypto，Windows 連結 `bcrypt.lib`。單獨建置 `native-core` 不需這些宿主依賴。
 
@@ -325,4 +325,4 @@ CC=aarch64-linux-gnu-gcc AR=aarch64-linux-gnu-ar LDFLAGS=-static \
 
 - 每個輸入框各自持有一個零初始化的 `zc_composer`。依序呼叫 [zc_press](zhuyin.h)，用 `zc_pending` 取得畫面上的注音，退格呼叫 `zc_backspace`。完成音節時先檢查 `step.done`，接受後才 `zc_reset`。拒絕時保留原狀，可繼續修正。許氏會另外保留退格歷史，配置失敗回傳 `ZC_NO_MEMORY` 並保持原狀。輸入框結束時呼叫 `zc_destroy`。
 - 宿主提供唯讀的 ZUINLEX v1 位元組給 [zc_lex_open](lexicon.h)。可以讓多個輸入框共用同一份詞庫。將已接受的音節陣列傳給 `zc_lex_find`，以 `zc_lex_entry` 走訪回傳的半開區間。詞面使用指標和位元組長度，沒有結尾 NUL。所有讀取結束後先 `zc_lex_close`，再由宿主釋放資料包。
-- 宿主以 [zc_lm_open](lm.h) 載入唯讀的 ZUINLM v2。每個輸入框以 [zc_decoder_new](decode.h) 建立可重用的搜尋空間。路徑與候選清單借用這份空間，需在下一次解碼或查候選前讀完。個人片語的詞面和索引也會隨模型更新失效。`zc_complete` 保留原路徑，可直接傳入路徑中的前詞與尾段。先釋放解碼器，再關閉共用的語言模型與詞庫，最後釋放資料包。
+- 宿主以 [zc_lm_open](lm.h) 載入唯讀的 ZUINLM v2 或 v3。v3 只有後詞 ID 欄位改成小端序連續 18 bits，每四筆佔九個位元組，最後一個位元組多出的高位補零。查詢直接讀三個位元組再移位取值，機率表和索引不變。每個輸入框以 [zc_decoder_new](decode.h) 建立可重用的搜尋空間。路徑與候選清單借用這份空間，需在下一次解碼或查候選前讀完。個人片語的詞面和索引也會隨模型更新失效。`zc_complete` 保留原路徑，可直接傳入路徑中的前詞與尾段。先釋放解碼器，再關閉共用的語言模型與詞庫，最後釋放資料包。
