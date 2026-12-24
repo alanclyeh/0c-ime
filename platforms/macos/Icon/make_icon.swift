@@ -1,7 +1,31 @@
 // 產生選單列的輸入法圖示（範本圖：只有黑與透明，系統依選單列深淺自動上色）。
 // 用法：swift make_icon.swift <輸出.tiff> [預覽.png]
-// 比照系統輸入法圖示的橫向圓角方塊（22×16 pt，含 1x 與 2x）：左邊鏤空「注」，右邊鏤空「0c」。
+// 比照系統輸入法圖示的橫向圓角方塊（22×16 pt，含 1x 與 2x）：左邊鏤空「倉」，右邊鏤空「0c」。
 import AppKit
+
+// 「倉」用自有筆畫：直接用字型縮到這個大小，相鄰的橫畫會糊在一起。直橫畫的邊緣都落在 0.5 pt 的格線上，2x 時剛好對齊像素。
+// 座標以左上角為原點，單位 pt。
+func strokeCang(_ g: CGContext, height: CGFloat) {
+    g.saveGState()
+    g.translateBy(x: -0.5, y: height)
+    g.scaleBy(x: 1, y: -1)
+    g.setStrokeColor(CGColor(gray: 0, alpha: 1))
+    g.setLineWidth(1.15)
+    g.move(to: CGPoint(x: 2.1, y: 6.3))
+    g.addQuadCurve(to: CGPoint(x: 7.5, y: 1.9), control: CGPoint(x: 5.7, y: 4.6))
+    g.addQuadCurve(to: CGPoint(x: 12.9, y: 6.3), control: CGPoint(x: 9.3, y: 4.6))
+    g.strokePath()
+    g.setLineWidth(1)
+    g.addLines(between: [CGPoint(x: 5.5, y: 5), CGPoint(x: 9.5, y: 5)])
+    g.addLines(between: [CGPoint(x: 4.5, y: 6.75), CGPoint(x: 10.5, y: 6.75), CGPoint(x: 10.5, y: 9.75), CGPoint(x: 4.5, y: 9.75)])
+    g.addLines(between: [CGPoint(x: 4.5, y: 8.25), CGPoint(x: 10.5, y: 8.25)])
+    g.move(to: CGPoint(x: 4.5, y: 6.25))
+    g.addLine(to: CGPoint(x: 4.5, y: 9.75))
+    g.addQuadCurve(to: CGPoint(x: 2.6, y: 14), control: CGPoint(x: 4.5, y: 12.2))
+    g.addRect(CGRect(x: 6, y: 11.25, width: 5, height: 2.25))
+    g.strokePath()
+    g.restoreGState()
+}
 
 func draw(scale: CGFloat) -> NSBitmapImageRep {
     let w: CGFloat = 22, h: CGFloat = 16
@@ -15,11 +39,7 @@ func draw(scale: CGFloat) -> NSBitmapImageRep {
     NSColor.black.setFill()
     NSBezierPath(roundedRect: NSRect(x: 0.5, y: 0.5, width: w - 1, height: h - 1), xRadius: 3.5, yRadius: 3.5).fill()
     ctx.compositingOperation = .destinationOut
-    let main = NSAttributedString(string: "注", attributes: [
-        .font: NSFont(name: "PingFangTC-Semibold", size: 10.5) ?? NSFont.boldSystemFont(ofSize: 10.5),
-        .foregroundColor: NSColor.black])
-    let m = main.size()
-    main.draw(at: NSPoint(x: 1.7, y: (h - m.height) / 2))
+    strokeCang(ctx.cgContext, height: h)
     let mark = NSAttributedString(string: "0c", attributes: [
         .font: NSFont.systemFont(ofSize: 6.2, weight: .heavy), .foregroundColor: NSColor.black, .kern: -0.2])
     let k = mark.size()
