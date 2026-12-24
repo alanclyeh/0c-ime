@@ -83,7 +83,7 @@ func (f *fakeStuck) control() stuckControl {
 	}
 }
 
-var oneShell = []uiProcess{{PID: 42, Path: "/Users/u/Library/Input Methods/0c.app/Contents/MacOS/0c"}}
+var oneShell = []uiProcess{{PID: 42, Path: "/Users/u/Library/Input Methods/0cj.app/Contents/MacOS/0cj"}}
 
 func TestRetireStuckShellNeedsEveryProbeUnresponsive(t *testing.T) {
 	for name, probes := range map[string][]shellProbe{

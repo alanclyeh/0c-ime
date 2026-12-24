@@ -12,7 +12,7 @@ import (
 )
 
 // launchctl print 的實際輸出（macOS 15.7.7 VM，SMAppService 登記的排程），節錄。
-const launchctlAgent = `gui/501/com.biggo.0c.update = {
+const launchctlAgent = `gui/501/io.github.alanclyeh.0cj.update = {
 	active count = 1
 	path = (submitted by smd.81)
 	type = Submitted
@@ -20,7 +20,7 @@ const launchctlAgent = `gui/501/com.biggo.0c.update = {
 	state = running
 
 	program identifier = Contents/MacOS/0c-update (mode: 2)
-	parent bundle identifier = com.biggo.inputmethod.0c
+	parent bundle identifier = io.github.alanclyeh.inputmethod.0cj
 	parent bundle version = 100.2.9000000
 	BTM uuid = C47680F4-4B7E-4027-926E-6D5B455AFDFC
 	arguments = {
@@ -39,7 +39,7 @@ func writeBackupApp(t *testing.T, dir, version string) {
 	plist := `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 	<key>CFBundleIdentifier</key>
-	<string>com.biggo.inputmethod.0c</string>
+	<string>io.github.alanclyeh.inputmethod.0cj</string>
 	<key>CFBundleVersion</key>
 	<string>` + version + `</string>
 </dict></plist>
@@ -53,17 +53,17 @@ func TestMacBackupInUse(t *testing.T) {
 	if got := agentBundleVersion(launchctlAgent); got != "100.2.9000000" {
 		t.Fatalf("agent version %q", got)
 	}
-	if agentBundleVersion("gui/501/com.biggo.0c.update = {\n\tpath = /Users/lily/Library/LaunchAgents/com.biggo.0c.update.plist\n}") != "" {
+	if agentBundleVersion("gui/501/io.github.alanclyeh.0cj.update = {\n\tpath = /Users/lily/Library/LaunchAgents/io.github.alanclyeh.0cj.update.plist\n}") != "" {
 		t.Fatal("legacy LaunchAgents plist has no parent bundle")
 	}
-	if !agentNotRegistered("Bad request.\nCould not find service \"com.biggo.0c.update\" in domain for user gui: 501\n") {
+	if !agentNotRegistered("Bad request.\nCould not find service \"io.github.alanclyeh.0cj.update\" in domain for user gui: 501\n") {
 		t.Fatal("missing service not recognized")
 	}
 	if agentNotRegistered("Bad request.\nCould not find domain for user gui: 599\n") {
 		t.Fatal("a missing GUI domain says nothing about the registration")
 	}
 
-	backups := filepath.Join(t.TempDir(), "Library/Application Support/0c/backups")
+	backups := filepath.Join(t.TempDir(), "Library/Application Support/0cj/backups")
 	running := filepath.Join(backups, "macos-20261001-010203-11")
 	registered := filepath.Join(backups, "macos-20261002-010203-22")
 	idle := filepath.Join(backups, "macos-20261003-010203-33")
@@ -73,13 +73,13 @@ func TestMacBackupInUse(t *testing.T) {
 	writeBackupApp(t, idle, "100.2.1000000")
 	writeBackupApp(t, similar, "100.2.1000000")
 	// lsof -F fn 的格式（VM 實測）：p 行是程序，f 是檔案描述（txt 執行檔與程式庫、cwd 工作目錄、數字是開著的檔案），n 是路徑。
-	lsof := "p446\nfcwd\nn/\nftxt\nn" + running + "/0c.app/Contents/MacOS/0c\nftxt\nn/usr/lib/dyld\n" +
+	lsof := "p446\nfcwd\nn/\nftxt\nn" + running + "/0cj.app/Contents/MacOS/0cj\nftxt\nn/usr/lib/dyld\n" +
 		"p532\nftxt\nn" + similar + "3x/elsewhere\n" + // 名稱開頭相同的別的目錄
-		"p553\nftxt\nn/System/Library/CoreServices/TextInputMenuAgent.app/Contents/MacOS/TextInputMenuAgent\nftxt\nn" + idle + "/0c.app/Contents/Resources/0c.tiff\nf12\nn" + idle + "/0c.app/Contents/Info.plist\n" +
-		"p648\nftxt\nn/usr/bin/python3\nftxt\nn" + similar + "/0c.app/Contents/Resources/neural/python/lib/numpy/_core/_multiarray_umath.so\n"
+		"p553\nftxt\nn/System/Library/CoreServices/TextInputMenuAgent.app/Contents/MacOS/TextInputMenuAgent\nftxt\nn" + idle + "/0cj.app/Contents/Resources/0c.tiff\nf12\nn" + idle + "/0cj.app/Contents/Info.plist\n" +
+		"p648\nftxt\nn/usr/bin/python3\nftxt\nn" + similar + "/0cj.app/Contents/Resources/neural/python/lib/numpy/_core/_multiarray_umath.so\n"
 	open := lsofPaths(lsof)
-	if !slices.Contains(open, running+"/0c.app/Contents/MacOS/0c") || slices.Contains(open, "446") || slices.Contains(open, idle+"/0c.app/Contents/Resources/0c.tiff") ||
-		!slices.Contains(open, similar+"/0c.app/Contents/Resources/neural/python/lib/numpy/_core/_multiarray_umath.so") {
+	if !slices.Contains(open, running+"/0cj.app/Contents/MacOS/0cj") || slices.Contains(open, "446") || slices.Contains(open, idle+"/0cj.app/Contents/Resources/0c.tiff") ||
+		!slices.Contains(open, similar+"/0cj.app/Contents/Resources/neural/python/lib/numpy/_core/_multiarray_umath.so") {
 		t.Fatalf("lsof paths %v", open)
 	}
 	u := backupUsage{open: open, agent: agentBundleVersion(launchctlAgent)}
@@ -133,7 +133,7 @@ func TestMacBackupAgentProtectsOneSameVersionBackup(t *testing.T) {
 		t.Fatal("剩下的同版本備份裡最早的一份要保留")
 	}
 	// 開著檔案的照舊算使用中
-	u.open = []string{third + "/0c.app/Contents/MacOS/0c"}
+	u.open = []string{third + "/0cj.app/Contents/MacOS/0cj"}
 	if !u.inUse(third, appBundleVersion) {
 		t.Fatal("有程序從裡面執行")
 	}

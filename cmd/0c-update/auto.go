@@ -17,12 +17,13 @@ import (
 	"github.com/0c-biggo/0c-ime/core/fuzzy"
 	"github.com/0c-biggo/0c-ime/internal/autoupdate"
 	"github.com/0c-biggo/0c-ime/internal/neural/bundle"
+	"github.com/0c-biggo/0c-ime/internal/product"
 	"github.com/0c-biggo/0c-ime/internal/settings"
 	"github.com/0c-biggo/0c-ime/internal/update"
 )
 
-// DefaultFeed 是正式發布的已簽章索引（S3 bucket 0c-releases，公開路徑 https://s3.biggo.com/0c-releases/<key>）。
-const DefaultFeed = "https://s3.biggo.com/0c-releases/feeds/public-beta.json"
+// DefaultFeed 是這個平台的已簽章索引；空白表示沒有更新來源（autoupdate.ErrNoSource）。
+const DefaultFeed = product.Feed
 
 // pointerSince 是第一個認得引擎指標的完整安裝版本；更舊的外殼只能以完整安裝更新。
 const pointerSince = "0.1.0-dev.18"
@@ -53,6 +54,9 @@ func (p *system) Running(context.Context) (string, bool, error) {
 	return info["version"], running, err
 }
 func (p *system) Fetch(ctx context.Context, lastSerial uint64) (*update.SignedFeed, error) {
+	if p.feed == "" {
+		return nil, autoupdate.ErrNoSource
+	}
 	f, _, err := update.ReadSignedFeed(ctx, update.Client(), p.feed, update.TrustedKeys(), time.Now(), lastSerial)
 	if err == nil {
 		// 索引上的版本還沒有更新內容的快取時順便取一次（#410）；取不到不影響這次查詢。
@@ -682,13 +686,15 @@ func notifyOutcome(s *autoupdate.State, err error) {
 	if s != nil {
 		installed, _ = (&system{base: basePath()}).Installed()
 	}
-	_ = notify(autoupdate.Notice{Title: "靈犀注音", Body: outcomeBody(s, err, installed, time.Now())})
+	_ = notify(autoupdate.Notice{Title: product.Title, Body: outcomeBody(s, err, installed, time.Now())})
 }
 
 func outcomeBody(s *autoupdate.State, err error, installed string, now time.Time) string {
 	switch {
 	case err != nil:
 		return "更新沒有完成：" + err.Error()
+	case s.Target == nil && s.LastError == autoupdate.ErrNoSource.Error():
+		return s.LastError + "。"
 	case s.Target == nil && s.CheckFailures > 0:
 		return "目前無法連線更新伺服器，稍後會自動再試。"
 	case s.Stage == autoupdate.StageActive || s.Stage == autoupdate.StageIdle:

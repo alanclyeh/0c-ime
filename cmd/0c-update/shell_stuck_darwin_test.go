@@ -124,7 +124,7 @@ func TestReleaseStrandedCompositionOnlyAfterKeysStop(t *testing.T) {
 			asked := false
 			retireStrandedShell = func(app string) bool {
 				asked = true
-				if app != "/bundle/0c.app" {
+				if app != "/bundle/0cj.app" {
 					t.Fatalf("probe must use the bundle being installed: %s", app)
 				}
 				if tc.retired && tc.clears {
@@ -132,7 +132,7 @@ func TestReleaseStrandedCompositionOnlyAfterKeysStop(t *testing.T) {
 				}
 				return tc.retired
 			}
-			got := releaseStrandedComposition("/bundle/0c.app")(engine(tc.idle))
+			got := releaseStrandedComposition("/bundle/0cj.app")(engine(tc.idle))
 			if got != tc.want || asked != tc.asked {
 				t.Fatalf("got=%v asked=%v", got, asked)
 			}
@@ -143,7 +143,7 @@ func TestReleaseStrandedCompositionOnlyAfterKeysStop(t *testing.T) {
 // 背景項目服務卡住時（#393）：第一次排程查詢逾時後，同一次執行裡的查詢不再等，搬移後的重試也不再一輪輪等，
 // 而且逾時的 0c 不留在背景。
 func TestAgentStateStopsWaitingOnceServiceHangs(t *testing.T) {
-	app := filepath.Join(t.TempDir(), "0c.app")
+	app := filepath.Join(t.TempDir(), "0cj.app")
 	bin := filepath.Join(app, "Contents/MacOS")
 	if err := os.MkdirAll(filepath.Join(app, "Contents/Library/LaunchAgents"), 0o700); err != nil {
 		t.Fatal(err)

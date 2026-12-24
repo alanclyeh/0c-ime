@@ -16,15 +16,15 @@ Mac 上的試用版和官方版共用下表的每一項，所以系統把兩者�
 
 | 項目 | 官方版 | 0cj-ime |
 |---|---|---|
-| 顯示名稱 | 靈犀注音 | 0cj 倉頡（待 AY 決定） |
+| 顯示名稱 | 靈犀注音 | 0cj（AY 2026-12-24 決定） |
 | App 與執行檔 | `0c.app`、`0c` | `0cj.app`、`0cj` |
-| bundle ID | `com.biggo.inputmethod.0c` | `io.github.alanclyeh.inputmethod.0cj`（待 AY 決定） |
+| bundle ID | `com.biggo.inputmethod.0c` | `io.github.alanclyeh.inputmethod.0cj` |
 | 輸入模式 ID | bundle ID 加 `.Bopomofo` | bundle ID 加 `.Cangjie` |
 | 個人資料 | `~/Library/Application Support/0c` | `~/Library/Application Support/0cj` |
 | 引擎連線 | `~/Library/Caches/0c` | `~/Library/Caches/0cj` |
 | 背景排程 | `com.biggo.0c.update` | `io.github.alanclyeh.0cj.update` |
 | 設定程式 | `com.biggo.0c.settings` | `io.github.alanclyeh.0cj.settings` |
-| 設定啟動器 | `靈犀注音設定（0c）.app` | `0cj 倉頡設定.app` |
+| 設定啟動器 | `靈犀注音設定（0c）.app` | `0cj 設定.app` |
 
 - Go 的值集中在 `internal/product`。Swift 的值集中在 `platforms/macos/Sources/Product.swift`。plist、Makefile、Python 與 Rust 各有自己的寫法，由一個測試逐一比對，漏改就失敗。
 - App 內部的 `0c-server`、`0c-update`、`0c-mcp`，以及 Go 模組路徑都不改名。它們不影響系統身分，不改可以減少日後合併官方修正時的衝突。
@@ -40,7 +40,7 @@ Mac 上的試用版和官方版共用下表的每一項，所以系統把兩者�
 
 ## 個人資料
 
-建議複製，不搬移（待 AY 決定）。
+複製，不搬移（AY 2026-12-24 決定）。在 AY 的 Mac 上實際複製前仍要先問。
 
 | 檔案 | 做法 |
 |---|---|
@@ -61,7 +61,7 @@ Mac 上的試用版和官方版共用下表的每一項，所以系統把兩者�
 1. 備份現有的 App 和個人資料。
 2. 安裝 `0cj.app`。舊的 `0c.app` 留在原處。
 3. AY 在系統詢問時按「允許」。新的 bundle ID 對 macOS 是新的輸入法，這一步省不掉。
-4. 選單列出現「0cj 倉頡」後，實際試打並檢查設定頁。
+4. 選單列出現「0cj」後，實際試打並檢查設定頁。
 5. 用滿意後，再決定 `0c.app` 要換回官方版或移除。
 
 還原時，在選單列切回原本的輸入法即可。再執行 0cj-ime 自己的 `0c-update uninstall`，它只處理 `0cj.app`。
@@ -89,12 +89,12 @@ Mac 上的試用版和官方版共用下表的每一項，所以系統把兩者�
 
 | 項目 | 內容 | 狀態 |
 |---|---|---|
-| 1 | macOS 身分改成 0cj-ime，加上比對測試，移除 `Zuin` 接手程式 | 可以開始 |
-| 2 | 停用官方更新來源與公鑰，介面說明沒有更新來源 | 可以開始 |
-| 3 | 設定程式的畫面文字、說明連結與官方客服信箱改成 0cj-ime | 等名稱 |
-| 4 | 第一次安裝時複製個人資料 | 等 AY 決定 |
-| 5 | 用 GitHub Release 發布自己的已簽章更新 | 等私鑰的決定 |
-| 6 | 安裝到 Mac、試打、演練還原 | 等 AY 同意 |
+| [#21](https://github.com/alanclyeh/0cj-ime/issues/21) | macOS 身分改成 0cj-ime，加上比對測試，移除 `Zuin` 接手程式 | 可以開始 |
+| [#23](https://github.com/alanclyeh/0cj-ime/issues/23) | 停用官方更新來源與公鑰，介面說明沒有更新來源 | 可以開始 |
+| [#24](https://github.com/alanclyeh/0cj-ime/issues/24) | 設定程式的畫面文字、說明連結與官方客服信箱改成 0cj-ime | 可以開始 |
+| [#25](https://github.com/alanclyeh/0cj-ime/issues/25) | 第一次安裝時複製個人資料 | 可以開始 |
+| [#26](https://github.com/alanclyeh/0cj-ime/issues/26) | 用 GitHub Release 發布自己的已簽章更新 | 等私鑰的決定 |
+| [#27](https://github.com/alanclyeh/0cj-ime/issues/27) | 安裝到 Mac、試打、演練還原 | 等 AY 同意 |
 
 ## 驗收
 

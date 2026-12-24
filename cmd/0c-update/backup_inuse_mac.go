@@ -22,7 +22,7 @@ import (
 //     圖示（txt，VM 實測），算進去的話那份備份要到重新登入後才刪得掉；刪除後已開啟、已映射的檔案照樣讀得到，
 //     舊 App 的程式碼也不會再從那裡載入。ps 看不出來：App 被移入備份前就啟動的程序，ps 顯示的仍是啟動時的
 //     路徑，lsof 才是目前的位置。
-//   - 系統的背景項目（SMAppService，com.biggo.0c.update）登記指向裡面的 App：macOS 15 背景更新後，
+//   - 系統的背景項目（SMAppService）登記指向裡面的 App：macOS 15 背景更新後，
 //     登記會跟著被移入備份的 App 走，排程執行的是備份裡的 0c-update（#178）。launchctl print 不顯示
 //     登記的路徑，但有登記 App 的版本（parent bundle version）；這個版本的備份裡最早的一份當作使用中
 //     （同版本重裝留下的其他幾份不算，見 agentBackup）。原因是仍在執行的舊輸入法程式查詢排程時把登記拉到它所在的
@@ -70,7 +70,7 @@ func loadedCode(name string) bool {
 
 var agentParentVersion = regexp.MustCompile(`(?m)^\s*parent bundle version = (\S+)\s*$`)
 
-// agentBundleVersion 從 `launchctl print gui/<uid>/com.biggo.0c.update` 取出登記這個背景項目的 App 版本；
+// agentBundleVersion 從 `launchctl print gui/<uid>/<agentLabel>` 取出登記這個背景項目的 App 版本；
 // 0.1.0-dev.38 以前的 LaunchAgents plist 沒有這一項（執行的是支援目錄裡的穩定副本，不在備份裡）。
 func agentBundleVersion(out string) string {
 	if m := agentParentVersion.FindStringSubmatch(out); m != nil {
@@ -141,10 +141,8 @@ func agentBackup(backups, agent string, version func(app string) string) string 
 		if !e.IsDir() || !macBackupDir.MatchString(e.Name()) {
 			continue
 		}
-		for _, name := range []string{update.MacApp, update.LegacyMacApp} {
-			if v := version(filepath.Join(backups, e.Name(), name)); v != "" && v == agent {
-				return e.Name()
-			}
+		if v := version(filepath.Join(backups, e.Name(), update.MacApp)); v != "" && v == agent {
+			return e.Name()
 		}
 	}
 	return ""

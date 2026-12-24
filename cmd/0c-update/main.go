@@ -18,6 +18,7 @@ import (
 
 	"github.com/0c-biggo/0c-ime/core/fuzzy"
 	"github.com/0c-biggo/0c-ime/internal/autoupdate"
+	"github.com/0c-biggo/0c-ime/internal/product"
 	"github.com/0c-biggo/0c-ime/internal/settings"
 	"github.com/0c-biggo/0c-ime/internal/update"
 )
@@ -149,7 +150,7 @@ func setCommand(args []string) error {
 	}
 	notice := func(body string) {
 		if o.notify {
-			if err := notify(autoupdate.Notice{Title: "靈犀注音設定", Body: body}); err != nil {
+			if err := notify(autoupdate.Notice{Title: product.Title + "設定", Body: body}); err != nil {
 				fmt.Fprintln(os.Stderr, "無法顯示設定通知：", err)
 			}
 		}
@@ -350,7 +351,7 @@ func run(args []string) error {
 			if version == "" {
 				version = "（版本未知）"
 			}
-			fmt.Printf("靈犀注音（0c）：%s\n平台：%s/%s\n更新：由系統套件管理員更新\n", version, runtime.GOOS, runtime.GOARCH)
+			fmt.Printf(product.LongTitle+"：%s\n平台：%s/%s\n更新：由系統套件管理員更新\n", version, runtime.GOOS, runtime.GOARCH)
 			printInstalls(os.Stdout, installList())
 			printModelStatus(os.Stdout, modelStatus(dialEngine))
 			return nil
@@ -358,7 +359,7 @@ func run(args []string) error {
 		if version == "" {
 			version = "尚未有版本收據"
 		}
-		fmt.Printf("靈犀注音（0c）：%s\n平台：%s/%s\n收據：%s\n", version, runtime.GOOS, runtime.GOARCH, receiptPath())
+		fmt.Printf(product.LongTitle+"：%s\n平台：%s/%s\n收據：%s\n", version, runtime.GOOS, runtime.GOARCH, receiptPath())
 		if line := installIntegrity(); line != "" {
 			fmt.Println(line)
 		}
@@ -418,7 +419,7 @@ func run(args []string) error {
 			return err
 		}
 		if action == "verify" {
-			fmt.Printf("已驗證靈犀注音 %s（%s，%s/%s）\n", r.Version, r.Channel, r.OS, r.Arch)
+			fmt.Printf("已驗證"+product.Title+" %s（%s，%s/%s）\n", r.Version, r.Channel, r.OS, r.Arch)
 			return nil
 		}
 		if err = canInstall(r, *channel, *allowDowngrade); err != nil {

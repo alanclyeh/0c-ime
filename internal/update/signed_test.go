@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
 func testFeed(now time.Time) *SignedFeed {
@@ -89,7 +91,7 @@ func TestReadSignedFeedOverHTTPS(t *testing.T) {
 
 // 正式建置必須只信任正式發行金鑰。
 func TestTrustedKeysAreReleaseKeys(t *testing.T) {
-	if len(releaseKeys()) == 0 || (!e2eBuild && len(TrustedKeys()) != len(releaseKeys())) {
-		t.Fatal("no trusted release key compiled in")
+	if len(releaseKeys()) != len(product.ReleaseKeys) || (product.Feed != "" && len(releaseKeys()) == 0) || (!e2eBuild && len(TrustedKeys()) != len(releaseKeys())) {
+		t.Fatal("trusted release keys do not match the product")
 	}
 }
