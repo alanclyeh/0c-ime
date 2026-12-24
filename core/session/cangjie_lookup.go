@@ -21,7 +21,7 @@ const cangjieLookup = cangjie.Wildcard + cangjie.Wildcard
 
 func (s *Session) startLookup() {
 	s.cjComp, s.cjReading = zhuyin.Composer{}, ""
-	s.setCangjie(cangjieLookup)
+	s.setCangjie(cangjieLookup, "")
 }
 
 // lookupText 是查碼時組字區顯示的文字。
@@ -68,10 +68,10 @@ func (s *Session) eraseLookup() {
 	if s.cjReading != "" {
 		s.cjReading = ""
 	} else if !s.cjComp.Backspace() {
-		s.setCangjie("")
+		s.setCangjie("", "")
 		return
 	}
-	s.setCangjie(cangjieLookup)
+	s.setCangjie(cangjieLookup, "")
 }
 
 // pressLookup 收一個注音鍵，不是注音鍵或打不出字的聲調回傳 false。
@@ -86,7 +86,7 @@ func (s *Session) pressLookup(key rune) bool {
 	}
 	done := next // 注音留著，Backspace 從候選回來時接著改
 	s.cjReading, _ = done.Add(sym)
-	s.setCangjie(cangjieLookup)
+	s.setCangjie(cangjieLookup, "")
 	if s.cand == nil {
 		s.cjReading = ""
 		return false
@@ -101,7 +101,7 @@ func (s *Session) lookupKey(k string) bool {
 	case k == proto.KeyBackspace, k == proto.KeyShiftBackspace:
 		s.eraseLookup()
 	case k == proto.KeyEscape:
-		s.setCangjie("")
+		s.setCangjie("", "")
 	case k == proto.KeyDelete, k == proto.KeyShiftDelete: // 注音的後面沒有東西可刪
 	case open && (k == " " || k == proto.KeyEnter):
 		s.selectCandidate(s.cand.cursor)

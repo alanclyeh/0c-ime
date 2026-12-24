@@ -149,6 +149,7 @@ static bool input_info(zc_service *s, zc_ipc_info *out) {
         zc_ipc_info_set(out,"english_autocomplete",boolean(o->english_autocomplete)) &&
         zc_ipc_info_set(out,"toneless",boolean(o->toneless)) &&
         zc_ipc_info_set(out,"zhuyin_error_hint",boolean(o->error_hint)) &&
+        zc_ipc_info_set(out,"cangjie_typo_guess",boolean(o->cangjie_guess)) &&
         zc_ipc_info_set(out,"personal_learning",boolean(!o->no_learning)) &&
         zc_ipc_info_set(out,"document_context",boolean(!o->document_context_off)) &&
         zc_ipc_info_set(out,"esc_clear",boolean(!o->esc_keep_composition)) &&

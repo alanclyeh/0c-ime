@@ -17,6 +17,11 @@ bool zc_cangjie_wild(const char *code);
 // 符合 pattern 的字在碼表的位置，順序與去重同 Go 的 cangjie.Match。rows 由呼叫者釋放，沒有字時是 NULL。
 // 記憶體不足時回傳 false。
 bool zc_cangjie_match(const char *pattern, uint16_t **rows, size_t *count);
+// 改一鍵就能打出的字在碼表的位置與手誤的分數，分數與順序同 Go 的 cangjie.Near。
+typedef struct { uint16_t row; double slip; } zc_cangjie_guess;
+#define ZC_CANGJIE_SLIP_EXTRA (-1.0) // 多按一鍵，也是不收的鍵的分數
+// keys 是照打的字母，不含萬用字元。guesses 由呼叫者釋放，沒有字時是 NULL。記憶體不足時回傳 false。
+bool zc_cangjie_near(const char *keys, zc_cangjie_guess **guesses, size_t *count);
 // 碼本身有字，或再打下去還可能有字。可以含萬用字元。
 bool zc_cangjie_viable(const char *code);
 // 字 text 的所有碼在碼表的位置，順序同 Go 的 cangjie.CodesOf。回傳個數，碼表沒有這個字時是 0。

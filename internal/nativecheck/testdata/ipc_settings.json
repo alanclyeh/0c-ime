@@ -2,6 +2,7 @@
   "common": {
     "advance_after_select": "false",
     "api_state": "off",
+    "cangjie_typo_guess": "true",
     "chinese_completion": "true",
     "composing": "0",
     "connections": "1",

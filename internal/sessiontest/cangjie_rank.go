@@ -13,6 +13,7 @@ type CangjieRank struct {
 	Failure    bool
 	English    bool // 英文模式自動補字，字留在組字區
 	ContextOff bool // 關閉「依前文選字」
+	Guess      bool // 打錯碼時猜字
 }
 
 // CangjieRankChars 是評分器字表裡案例會用到的字，其他字都評不了分。
@@ -86,6 +87,12 @@ func RunCangjieRank(t *testing.T, open func(*testing.T, CangjieRank) (func(proto
 		{"查碼重排", prefer("世", 9), []cangjieStep{
 			{"* * g 4", "查ㄕˋ [1是（日一卜人 amyo）] 2世（心廿 pt）"}, {"Escape", ""},
 			{"h b u Space", "自⏎"}, {"@confirm * * g 4", "查ㄕˋ [1世（心廿 pt）] 2是（日一卜人 amyo）"}, {"Space", "世⏎ 世：心廿 pt"},
+		}, "自"},
+		{"猜字依前文排", CangjieRank{Bonus: map[string]float64{"牫": 9}, Guess: true}, []cangjieStep{
+			{"h b u Space", "自⏎"}, {"@confirm h q z", "竹手 [1牫] 2我 3牛 4牜 5龵 6乕 7筙 8牡 9生 0失 1/2"}, {"Space", "牫⏎ 牫：竹手戈 hqi"},
+		}, "自"},
+		{"評分失敗時猜字只看手誤與字頻", CangjieRank{Bonus: map[string]float64{"牫": 9}, Guess: true, Failure: true}, []cangjieStep{
+			{"h b u Space", "自⏎"}, {"@confirm h q z", "竹手 [1我] 2牛 3牜 4龵 5乕 6筙 7牡 8牫 9生 0失 1/2"},
 		}, "自"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
