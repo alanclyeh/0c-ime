@@ -78,7 +78,7 @@ func nativeVocabHome(t *testing.T) string {
 	exe := filepath.Join(home, ".local/bin/0c-server")
 	switch runtime.GOOS {
 	case "darwin":
-		exe = filepath.Join(home, "Library/Input Methods/0c.app/Contents/MacOS/0c-server")
+		exe = filepath.Join(home, "Library/Input Methods/0cj.app/Contents/MacOS/0c-server")
 	case "windows":
 		exe = filepath.Join(base, "versions/test/0c-server.exe")
 		if err := os.WriteFile(filepath.Join(base, "install-receipt.json"), []byte(`{"directory":"versions/test"}`), 0600); err != nil {

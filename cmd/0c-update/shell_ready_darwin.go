@@ -18,6 +18,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/0c-biggo/0c-ime/internal/autoupdate"
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
 var aquaASID = regexp.MustCompile(`(?m)^\s*asid = (\d+)\s*$`)
@@ -70,7 +71,7 @@ func (p *system) ShellReady(ctx context.Context, version string) (bool, error) {
 	}
 	// 先確保備份裡的舊 App 不會再被系統開啟（dev.58 以前的更新器不會取消登記）。
 	forgetBackupApps()
-	executable := filepath.Join(installedApp(), "Contents/MacOS/0c")
+	executable := filepath.Join(installedApp(), product.MacExecutable)
 	info, err := os.Stat(executable)
 	if err != nil {
 		return false, err

@@ -28,7 +28,7 @@ pub fn page_from_args(args: &[String]) -> &'static str {
 /// NavigateNotification 一致。
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn navigate_notification(uid: u32, page: &str) -> String {
-    format!("user.uid.{uid}.com.biggo.0c.settings.page.{page}")
+    format!("user.uid.{uid}.io.github.alanclyeh.0cj.settings.page.{page}")
 }
 
 /// notify_register_file_descriptor 每收到一則通知就在檔案描述子寫入 4 位元組的登記代號（網路位元組順序）。
@@ -52,7 +52,7 @@ fn usable(path: &Path) -> bool {
 }
 
 /// 找出要呼叫的 0c-update。優先用啟動這個程式的那一個（環境變數 ZC_UPDATER）：設定程式與它讀同一份契約，
-/// 版本必定一致；其次是同一個資料夾裡的（Windows 核心版本目錄與完整安裝的版本目錄都把 0c-update.exe 放在設定程式旁邊）；macOS 上設定程式是 0c.app 內的巢狀 App，往上找外層 App 的
+/// 版本必定一致；其次是同一個資料夾裡的（Windows 核心版本目錄與完整安裝的版本目錄都把 0c-update.exe 放在設定程式旁邊）；macOS 上設定程式是輸入法 App 內的巢狀 App，往上找外層 App 的
 /// Contents/MacOS/0c-update（LaunchServices 的 open 不帶環境變數）；再來是穩定的安裝位置。Linux 的系統套件（#181）
 /// 把 0c-update 放在 libexec/0c，排在官網安裝（家目錄）之後，與外殼找工具的規則相同（internal/installs）。
 pub fn find_updater(
@@ -293,7 +293,7 @@ pub fn planned_mcp_path(
         "macos" => current_exe
             .and_then(|exe| exe.ancestors().filter(|a| a.file_name().is_some_and(|n| n == "Contents")).last())
             .map(|contents| contents.join("MacOS").join("0c-mcp"))
-            .or_else(|| home.map(|h| h.join("Library/Input Methods/0c.app/Contents/MacOS/0c-mcp"))),
+            .or_else(|| home.map(|h| h.join("Library/Input Methods/0cj.app/Contents/MacOS/0c-mcp"))),
         _ => {
             let personal = home.map(|h| h.join(".local/bin/0c-mcp"));
             let system = system_bin.map(|b| b.join("0c-mcp")).filter(|s| s.is_file());
@@ -532,7 +532,7 @@ mod tests {
     #[test]
     fn navigate_notification_matches_the_go_side() {
         // 與 internal/settingsapp 的 TestNavigateNotificationNamesAreScopedToTheUser 是同一個字串。
-        assert_eq!(navigate_notification(501, "vocab"), "user.uid.501.com.biggo.0c.settings.page.vocab");
+        assert_eq!(navigate_notification(501, "vocab"), "user.uid.501.io.github.alanclyeh.0cj.settings.page.vocab");
         let tokens = [(3, "overview"), (4, "vocab")];
         assert_eq!(page_for_token(&tokens, 4i32.to_be_bytes()), Some("vocab"));
         assert_eq!(page_for_token(&tokens, 3i32.to_be_bytes()), Some("overview"));
@@ -614,7 +614,7 @@ mod tests {
     #[test]
     fn nested_mac_app_finds_the_updater_of_the_outer_app() {
         let dir = temp("nested");
-        let outer = dir.join("0c.app/Contents");
+        let outer = dir.join("0cj.app/Contents");
         let outer_macos = outer.join("MacOS");
         fs::create_dir_all(&outer_macos).unwrap();
         let updater = script(&outer_macos, updater_name(), "exit 0");
@@ -815,11 +815,11 @@ mod tests {
         assert_eq!(planned_mcp_path("linux", None, Some(home), None, None).unwrap(), PathBuf::from("/home/alice/.local/bin/0c-mcp"));
         let local = Path::new("/c/Users/alice/AppData/Local");
         assert_eq!(planned_mcp_path("windows", None, None, Some(local), None).unwrap(), local.join("Zuin").join("bin").join("0c-mcp.exe"));
-        let exe = Path::new("/Users/alice/Library/Input Methods/0c.app/Contents/Helpers/0c-settings.app/Contents/MacOS/0c-settings");
+        let exe = Path::new("/Users/alice/Library/Input Methods/0cj.app/Contents/Helpers/0c-settings.app/Contents/MacOS/0c-settings");
         assert_eq!(planned_mcp_path("macos", Some(exe), Some(home), None, None).unwrap(),
-                   PathBuf::from("/Users/alice/Library/Input Methods/0c.app/Contents/MacOS/0c-mcp"));
+                   PathBuf::from("/Users/alice/Library/Input Methods/0cj.app/Contents/MacOS/0c-mcp"));
         assert_eq!(planned_mcp_path("macos", Some(Path::new("/tmp/0c-settings")), Some(home), None, None).unwrap(),
-                   PathBuf::from("/home/alice/Library/Input Methods/0c.app/Contents/MacOS/0c-mcp"));
+                   PathBuf::from("/home/alice/Library/Input Methods/0cj.app/Contents/MacOS/0c-mcp"));
     }
 
     #[cfg(unix)]

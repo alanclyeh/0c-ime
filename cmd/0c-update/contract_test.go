@@ -565,6 +565,7 @@ func TestDescribeUpdateNeverSaysLatestWhenUnknown(t *testing.T) {
 	}{
 		{autoupdate.UpdateView{State: autoupdate.CheckNever}, "尚未檢查", "最新"},
 		{autoupdate.UpdateView{State: autoupdate.CheckFailed, Error: "offline"}, "無法連線", "已是"},
+		{autoupdate.UpdateView{State: autoupdate.CheckNoSource, Error: autoupdate.ErrNoSource.Error()}, "沒有更新來源", "無法連線"},
 		{autoupdate.UpdateView{State: autoupdate.CheckUpdateAvailable, Target: &autoupdate.ViewTarget{Version: "0.1.0-dev.43"}}, "有新版 0.1.0-dev.43", "已是"},
 	} {
 		if got := describeUpdate(c.view); !strings.Contains(got, c.want) || strings.Contains(got, c.not) {

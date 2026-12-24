@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// 引擎服務沿用 com.biggo.0c.update 的 RunAtLoad 與每 15 分鐘排程。
+// 引擎服務沿用 agentLabel 的 RunAtLoad 與每 15 分鐘排程。
 // 每次喚起檢查引擎，沒在跑就啟動；以 setsid 脫離 agent 的行程群組，
 // 並經 taskpolicy -a -d default 啟動，避免沿用 Background agent 的資源優先權。
 // 常駐引擎不帶 -idle-exit，讓設定程式與本機 API 在沒有輸入時也能連線。
@@ -62,16 +62,12 @@ var kickstartAgent = func() error {
 var spawnResident = spawnServiceEngine
 
 func spawnServiceEngine() error {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return err
-	}
 	app := installedApp()
 	server := filepath.Join(app, "Contents/MacOS/0c-server")
 	if _, err := os.Stat(server); err != nil {
 		return err
 	}
-	support, runtime := paths().Support, filepath.Join(home, "Library/Caches/0c")
+	support, runtime := paths().Support, engineRuntimeDir()
 	for _, dir := range []string{support, runtime} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return err

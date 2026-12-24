@@ -98,7 +98,7 @@ enum InputSourceApproval {
         return .pending(selectable)
     }
 
-    // 解析 `0c --query-input-source`／`--confirm-input-source` 的輸出（每行「<ID> enabled|disabled|missing」，
+    // 解析 `0cj --query-input-source`／`--confirm-input-source` 的輸出（每行「<ID> enabled|disabled|missing」，
     // 改選了可選取的來源時多一行「<ID> selected」）。
     static func parse(_ output: String) -> [String: Bool] {
         var state: [String: Bool] = [:]
@@ -116,9 +116,6 @@ enum InputSourceApproval {
 // 0.1.0-dev.59 以前只有頂層 TISInputSourceID（系統登記成不分模式的輸入法）；之後在 ComponentInputModeDict
 // 宣告模式，頂層 ID 成為父項，可選取的是模式（#87）。
 struct InputSourcePlan: Equatable {
-    // 靈犀注音用過的 bundle ID：0.1.0-dev.21 以前是 org.zuin.inputmethod.Zuin，之後是 com.biggo.inputmethod.0c。
-    static let products: Set<String> = ["com.biggo.inputmethod.0c", "org.zuin.inputmethod.Zuin"]
-
     let bundle: String
     let parent: String
     let mode: String?
@@ -130,7 +127,7 @@ struct InputSourcePlan: Equatable {
     var enabled: [String] { mode.map { [parent, $0] } ?? [parent] }
 
     init?(bundle: String, info: [String: Any]) {
-        guard Self.products.contains(bundle) else { return nil }
+        guard bundle == Product.bundleID else { return nil }
         self.bundle = bundle
         parent = info["TISInputSourceID"] as? String ?? bundle
         let modes = info["ComponentInputModeDict"] as? [String: Any]
@@ -186,16 +183,16 @@ struct InputSourcePlan: Equatable {
         return state
     }
 
-    // 屬於靈犀注音、但不是這一版要用的來源：舊名稱的 App，或回復到沒有模式的版本後留下的模式。
+    // 屬於這個 App、但不是這一版要用的來源：例如回復到沒有模式的版本後留下的模式。
     func stale(id: String, bundle sourceBundle: String?) -> Bool {
-        guard let sourceBundle, Self.products.contains(sourceBundle) else { return false }
+        guard sourceBundle == Product.bundleID else { return false }
         return !enabled.contains(id)
     }
 
-    // 目前選取的是靈犀注音的其他來源（例如升級前不分模式的父項）時，換成這一版可選取的來源；
+    // 目前選取的是這個 App 的其他來源（例如升級前不分模式的父項）時，換成這一版可選取的來源；
     // 使用者正在用別的輸入法時不切換。
     func shouldSelect(currentID: String?, currentBundle: String?) -> Bool {
-        guard let currentBundle, Self.products.contains(currentBundle) else { return false }
+        guard currentBundle == Product.bundleID else { return false }
         return currentID != selectable
     }
 }

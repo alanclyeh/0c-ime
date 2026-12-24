@@ -2,12 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
     <key>CFBundleDevelopmentRegion</key><string>zh_TW</string>
-    <key>CFBundleDisplayName</key><string>0c</string>
-    <key>CFBundleName</key><string>靈犀注音</string>
-    <key>CFBundleExecutable</key><string>0c</string>
+    <key>CFBundleDisplayName</key><string>0cj</string>
+    <key>CFBundleName</key><string>0cj</string>
+    <key>CFBundleExecutable</key><string>0cj</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>LSHasLocalizedDisplayName</key><true/>
-    <key>CFBundleIdentifier</key><string>com.biggo.inputmethod.0c</string>
+    <key>CFBundleIdentifier</key><string>io.github.alanclyeh.inputmethod.0cj</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
@@ -15,16 +15,16 @@
     <key>LSUIElement</key><true/>
     <key>LSBackgroundOnly</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
-    <key>InputMethodConnectionName</key><string>com.biggo.inputmethod.0c_Connection</string>
+    <key>InputMethodConnectionName</key><string>io.github.alanclyeh.inputmethod.0cj_Connection</string>
     <key>InputMethodServerControllerClass</key><string>LingxiInputController</string>
     <key>tsInputMethodCharacterRepertoireKey</key><array><string>Hant</string></array>
-    <key>TISInputSourceID</key><string>com.biggo.inputmethod.0c</string>
+    <key>TISInputSourceID</key><string>io.github.alanclyeh.inputmethod.0cj</string>
     <key>TISIntendedLanguage</key><string>zh-Hant</string>
     <!-- #67：宣告後系統的「使用大寫鎖定鍵切換 ABC」才作用在靈犀（短按切換、按住開大寫鎖定）；小麥注音、威注音、鼠鬚管同樣宣告。放最外層，字元集維持 Hant。 -->
     <key>TICapsLockLanguageSwitchCapable</key><true/>
     <key>tsInputMethodIconFileKey</key><string>0c.tiff</string>
     <key>TISIconIsTemplate</key><true/>
-    <!-- 輸入模式（#87）：系統登記、啟用與選取的是模式 com.biggo.inputmethod.0c.Bopomofo，頂層 ID 只是父項。
+    <!-- 輸入模式（#87）：系統登記、啟用與選取的是模式 io.github.alanclyeh.inputmethod.0cj.Cangjie，頂層 ID 只是父項。
          沒有模式時系統把它當成不分模式的輸入法，備忘錄等標準文字視圖從選單列切換會崩潰；模式名稱在 InfoPlist.strings。
          預設啟用（#348，同小麥注音、鼠鬚管）：安裝程式只送父項的要求，使用者按一次「允許」系統就把父項與模式一起寫進
          啟用清單（false 時要依序允許兩次）。代價是 TIS 一直把模式顯示成已啟用，即使它不在啟用清單裡（從沒有模式的版本
@@ -32,8 +32,8 @@
          com.apple.inputsources 的 AppleEnabledThirdPartyInputSources，模式不在清單裡就明確送出模式的要求。 -->
     <key>ComponentInputModeDict</key><dict>
         <key>tsInputModeListKey</key><dict>
-            <key>com.biggo.inputmethod.0c.Bopomofo</key><dict>
-                <key>TISInputSourceID</key><string>com.biggo.inputmethod.0c.Bopomofo</string>
+            <key>io.github.alanclyeh.inputmethod.0cj.Cangjie</key><dict>
+                <key>TISInputSourceID</key><string>io.github.alanclyeh.inputmethod.0cj.Cangjie</string>
                 <key>TISIntendedLanguage</key><string>zh-Hant</string>
                 <key>tsInputModeCharacterRepertoireKey</key><array><string>Hant</string><string>Han</string></array>
                 <key>tsInputModeScriptKey</key><string>smTradChinese</string>
@@ -46,6 +46,6 @@
                 <key>TISIconIsTemplate</key><true/>
             </dict>
         </dict>
-        <key>tsVisibleInputModeOrderedArrayKey</key><array><string>com.biggo.inputmethod.0c.Bopomofo</string></array>
+        <key>tsVisibleInputModeOrderedArrayKey</key><array><string>io.github.alanclyeh.inputmethod.0cj.Cangjie</string></array>
     </dict>
 </dict></plist>

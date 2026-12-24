@@ -126,7 +126,7 @@ final class SecureInputMonitor: NSObject {
         let width: CGFloat = 380
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: width, height: 200),
                             styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: true)
-        panel.title = "靈犀注音"
+        panel.title = Product.title
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.hidesOnDeactivate = false

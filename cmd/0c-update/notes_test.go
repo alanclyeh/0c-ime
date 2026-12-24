@@ -97,6 +97,7 @@ func TestFeaturesReportUpdateNotes(t *testing.T) {
 
 // 有新版：列目前版本之後到待更新版本為止的每一版，分「所有系統」與「這個系統」兩組；第二次不再連線。
 func TestNotesJSONListsVersionsUpToTheTarget(t *testing.T) {
+	useTestFeed(t)
 	target := &autoupdate.Target{Version: "0.2.19", Kind: "shell", SHA256: strings.Repeat("a", 64), Size: 1}
 	base := notesInstall(t, "0.2.17", target, autoupdate.StageFound)
 	calls := stubNotes(t, notesManifest, nil)
@@ -114,6 +115,7 @@ func TestNotesJSONListsVersionsUpToTheTarget(t *testing.T) {
 	wantSystem := map[string][2]string{
 		"linux":   {"IBus：候選窗不再閃一下。", "Caps Lock 的設定搬家了。"},
 		"windows": {"工作列圖示換了。", "Caps Lock 的設定搬家了。"},
+		"darwin":  {"選單列圖示換了。", "安全輸入的提醒改了。"},
 	}[runtime.GOOS]
 	if len(newest.System) != 1 || newest.System[0] != wantSystem[0] || len(older.System) != 1 || older.System[0] != wantSystem[1] {
 		t.Errorf("這個系統的項目：%q %q，應該是 %q", newest.System, older.System, wantSystem)
@@ -138,6 +140,7 @@ func TestNotesJSONListsVersionsUpToTheTarget(t *testing.T) {
 
 // 沒有新版：列目前這一版。已經裝好、等重新登入的那一版（待辦版本等於已安裝版本）也算目前這一版。
 func TestNotesJSONShowsTheCurrentVersion(t *testing.T) {
+	useTestFeed(t)
 	notesInstall(t, "0.2.18", nil, autoupdate.StageIdle)
 	calls := stubNotes(t, notesManifest, nil)
 	doc := runNotes(t, "-json")
@@ -157,6 +160,7 @@ func TestNotesJSONShowsTheCurrentVersion(t *testing.T) {
 
 // 離線、壞資料、清單沒有這一版、開發建置：ok 仍是 true、notes 是 null，命令不失敗；同一版在重試間隔內不再連線。
 func TestNotesJSONIsQuietWhenThereIsNothingToShow(t *testing.T) {
+	useTestFeed(t)
 	target := &autoupdate.Target{Version: "0.2.19", Kind: "shell", SHA256: strings.Repeat("a", 64), Size: 1}
 	for name, c := range map[string]struct {
 		body string
@@ -189,6 +193,7 @@ func TestNotesJSONIsQuietWhenThereIsNothingToShow(t *testing.T) {
 
 // 不認得的參數是用法錯誤；由套件管理員更新時（#181）這個命令不能用，設定程式的更新頁也不顯示這一塊。
 func TestNotesRejectsUnknownArgumentsAndPackageManaged(t *testing.T) {
+	useTestFeed(t)
 	notesInstall(t, "0.2.18", nil, autoupdate.StageIdle)
 	calls := stubNotes(t, notesManifest, nil)
 	out, err := captureStdout(t, func() error { return run([]string{"notes", "-json", "-refresh"}) })
@@ -207,6 +212,7 @@ func TestNotesRejectsUnknownArgumentsAndPackageManaged(t *testing.T) {
 
 // 查詢索引之後順便取：索引上的版本不在快取裡才連線，取不到也不回報錯誤；有了就不再連。
 func TestRefreshNotesAfterTheFeedOnlyWhenTheVersionIsNew(t *testing.T) {
+	useTestFeed(t)
 	base := notesInstall(t, "0.2.18", nil, autoupdate.StageIdle)
 	calls := stubNotes(t, "", errors.New("timeout"))
 	if c := refreshNotes(base, DefaultFeed, "0.2.19", notesBackgroundRetry); c == nil || c.Has("0.2.19") {

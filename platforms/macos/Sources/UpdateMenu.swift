@@ -49,12 +49,12 @@ struct UpdateMenuStatus: Decodable {
         switch blocked?.reason {
         case "needs_relogin":
             // 正在執行的外殼就是更新目標：已經生效，只是更新器還沒確認，不要叫使用者再登出一次（#77）。
-            if let shell, !shell.isEmpty, shell == target?.version { return "靈犀注音 \(shell)" }
-            return "靈犀注音 \(version) · 重新登入後生效"
-        case "health_failed", "install_failed": return "靈犀注音 \(version) · 更新未完成"
+            if let shell, !shell.isEmpty, shell == target?.version { return "\(Product.title) \(shell)" }
+            return "\(Product.title) \(version) · 重新登入後生效"
+        case "health_failed", "install_failed": return "\(Product.title) \(version) · 更新未完成"
         default:
             if let target = target { return "有新版本 \(target.version)" }
-            return "靈犀注音 \(version)"
+            return "\(Product.title) \(version)"
         }
     }
 

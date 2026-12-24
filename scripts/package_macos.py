@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a local macOS bundle (Apple Silicon or Intel): 0c.app with engine, paired dictionary and neural models.
+"""Build a local macOS bundle (Apple Silicon or Intel): 0cj.app with engine, paired dictionary and neural models.
 
 Runs on macOS with Xcode command line tools and Go. An Apple Silicon Mac builds both (--arch amd64 cross-compiles
 and runs the Intel tools under Rosetta); an Intel Mac builds only amd64. Never installs or uploads. Without an Apple Developer ID
@@ -115,7 +115,7 @@ def build(args):
         if neural and not args.preview:  # #180：公開包內建 Hugging Face 公開版，配對出貨字典
             hf_models.check_shipped(neural, staged, compact_select=args.compact_select)
         copy_english(staged, staged, args.go)
-        # App 內附一份 0c-update 與排程 plist，以 SMAppService 註冊（系統設定顯示「靈犀注音」，#25）；
+        # App 內附一份 0c-update 與排程 plist，以 SMAppService 註冊（系統設定顯示「0cj」，#25）；
         # 套件根目錄的 0c-update 照舊供安裝與一行安裝使用。
         make = ["make", "-C", str(PLATFORM), "-B", "app", f"DATA_DIR={staged}", f"UPDATER={stage / '0c-update'}",
                 f"AGENT_INTERVAL={60 if args.e2etest and not args.production_timing else 900}",
@@ -128,11 +128,11 @@ def build(args):
         subprocess.run(make, check=True)
         subprocess.run([str(PLATFORM / "build/0c-server"), "-check-data", "-data", str(staged)], check=True)
         # ditto keeps the signature intact; the bundle contains no links.
-        subprocess.run(["ditto", str(PLATFORM / "build/0c.app"), str(stage / "0c.app")], check=True)
+        subprocess.run(["ditto", str(PLATFORM / "build/0cj.app"), str(stage / "0cj.app")], check=True)
         if args.sign_identity:
-            developer_id_sign(stage / "0c.app", args.sign_identity, args.keychain)
+            developer_id_sign(stage / "0cj.app", args.sign_identity, args.keychain)
             developer_id_sign(stage / "0c-update", args.sign_identity, args.keychain)
-        subprocess.run(["codesign", "--verify", "--deep", "--strict", str(stage / "0c.app")], check=True)
+        subprocess.run(["codesign", "--verify", "--deep", "--strict", str(stage / "0cj.app")], check=True)
         if args.notary_profile:
             # 雜湊與 release.json 之前完成：staple 會在 App 內加入公證票據。
             notarize(stage, Path(temp), args.notary_profile, args.keychain)
@@ -152,7 +152,7 @@ def build(args):
                 raise ValueError(f"套件不接受符號連結：{p.relative_to(stage)}")
             if p.is_file():
                 files[p.relative_to(stage).as_posix()] = digest(p)
-        release = {"schema": 1, "product": "0c", "name": "靈犀注音", "version": args.version,
+        release = {"schema": 1, "product": "0c", "name": "0cj", "version": args.version,
                    "channel": "internal-preview" if args.preview else "public-beta", "os": "darwin", "arch": args.arch,
                    "revision": revision, "dirty": dirty, "build_platform": platform.platform(),
                    "data_format": manifest["format"], "data_manifest_sha256": shipped_manifest,
@@ -202,12 +202,12 @@ def developer_id_sign(target, identity, keychain=None):
 
 
 def notarize(stage, temp, profile, keychain=None):
-    """把 0c.app 與 0c-update 一起送 Apple 公證，通過後把票據 staple 到 App 並以 Gatekeeper 核對。
+    """把 0cj.app 與 0c-update 一起送 Apple 公證，通過後把票據 staple 到 App 並以 Gatekeeper 核對。
     0c-update 是單一執行檔，無法 staple；Gatekeeper 會向 Apple 線上查詢它的公證狀態。"""
     auth = ["--keychain-profile", profile] + (["--keychain", str(keychain)] if keychain else [])
     bundle = temp / "notarize" / "0c"
     bundle.mkdir(parents=True)
-    for name in ("0c.app", "0c-update"):
+    for name in ("0cj.app", "0c-update"):
         subprocess.run(["ditto", str(stage / name), str(bundle / name)], check=True)
     archive = temp / "notarize" / "0c.zip"
     subprocess.run(["ditto", "-c", "-k", "--keepParent", str(bundle), str(archive)], check=True)
@@ -225,7 +225,7 @@ def notarize(stage, temp, profile, keychain=None):
         raise ValueError(f"公證未通過（{result.get('status')}，{result['id']}）：\n{log.stdout or log.stderr}")
     print(f"公證通過：{result['id']}", file=sys.stderr)
     # 啟動器會複製到 Applications，必須有自己的票據，不能只靠外層 App 的公證狀態。
-    apps = [stage / "0c.app"]
+    apps = [stage / "0cj.app"]
     launcher = apps[0] / SETTINGS_LAUNCHER
     if launcher.is_dir():
         apps.insert(0, launcher)
@@ -238,11 +238,11 @@ def notarize(stage, temp, profile, keychain=None):
                                 capture_output=True, text=True)
         if assess.returncode != 0 or "Notarized Developer ID" not in assess.stderr:
             raise ValueError(f"Gatekeeper 未接受公證後的 App {app}：{assess.stderr.strip()}")
-    subprocess.run(["codesign", "--verify", "--deep", "--strict", str(stage / "0c.app")], check=True)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", str(stage / "0cj.app")], check=True)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="建立靈犀注音 macOS 套件；不安裝、不上傳")
+    parser = argparse.ArgumentParser(description="建立 0cj macOS 套件；不安裝、不上傳")
     parser.add_argument("--release-docs", required=True, type=Path, help="外部文件目錄，須含 INSTALL.md、PRIVACY.md、UPDATING.md")
     parser.add_argument("--data", required=True, type=Path, help="配對的系統字典目錄（" + "、".join(DATA_FILES) + "）")
     parser.add_argument("--arch", choices=sorted(MACHO), default="arm64", help="arm64（Apple Silicon）或 amd64（Intel）")

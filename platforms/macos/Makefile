@@ -1,6 +1,9 @@
 ROOT := ../..
 BUILD := build
-APP := $(BUILD)/0c.app
+# 0cj-ime 的身分，和 internal/product/product.go 相同；internal/product/product_test.go 會比對。
+NAME := 0cj
+AGENT_LABEL := io.github.alanclyeh.0cj.update
+APP := $(BUILD)/$(NAME).app
 DATA_DIR ?= $(abspath $(ROOT)/build/data)
 # scripts/prepare_neural.py --platform macos-<arm64|amd64> 的輸出；空值則不內附神經模型（退回統計引擎）。
 NEURAL_DIR ?=
@@ -17,16 +20,16 @@ SWIFTC ?= xcrun swiftc
 ARCH ?= $(shell uname -m)
 NATIVE_BUILD := $(abspath $(BUILD))/native-$(ARCH)
 SWIFTFLAGS := -swift-version 5 -O -target $(ARCH)-apple-macosx13.0
-SHARED := Sources/Protocol.swift Sources/MarkedText.swift Sources/EngineClient.swift Sources/CandidateSize.swift Sources/KeyMapping.swift Sources/ModelStatus.swift Sources/CaretGeometry.swift Sources/RequestQueue.swift Sources/SecureInputPolicy.swift Sources/RightShift.swift Sources/FloatingComposition.swift Sources/CaretText.swift
+SHARED := Sources/Product.swift Sources/Protocol.swift Sources/MarkedText.swift Sources/EngineClient.swift Sources/CandidateSize.swift Sources/KeyMapping.swift Sources/ModelStatus.swift Sources/CaretGeometry.swift Sources/RequestQueue.swift Sources/SecureInputPolicy.swift Sources/RightShift.swift Sources/FloatingComposition.swift Sources/CaretText.swift
 
 .PHONY: all app server test test-controller-recovery test-floating test-request-queue test-input-source test-retire test-secure-input test-ui test-update-ui test-update-notification test-notification-permission test-update-agent test-shell-probe test-settings-launcher data-basic install clean icon
 all: app
 
-$(BUILD)/0c: $(wildcard Sources/*.swift)
+$(BUILD)/$(NAME): $(wildcard Sources/*.swift)
 	@mkdir -p $(BUILD)
 	$(SWIFTC) $(SWIFTFLAGS) -framework AppKit -framework InputMethodKit -framework Carbon -framework IOKit -framework ServiceManagement -framework UserNotifications $^ -o $@
 
-$(BUILD)/0c-settings-launcher: SettingsLauncher/Launcher.swift SettingsLauncher/main.swift
+$(BUILD)/0c-settings-launcher: Sources/Product.swift SettingsLauncher/Launcher.swift SettingsLauncher/main.swift
 	@mkdir -p $(BUILD)
 	$(SWIFTC) $(SWIFTFLAGS) -framework AppKit -framework CoreServices $^ -o $@
 
@@ -43,12 +46,12 @@ toy-data:
 	cd $(ROOT) && go run scripts/native_toy.go $(abspath $(BUILD))/toy
 
 # Data is explicitly selected; never silently package the toy test dictionary.
-app: $(BUILD)/0c server Info.plist Icon/0c.tiff Icon/AppIcon.icns UpdateAgent.plist
+app: $(BUILD)/$(NAME) server Info.plist Icon/0c.tiff Icon/AppIcon.icns UpdateAgent.plist
 	test -f "$(DATA_DIR)/manifest.json"
 	@mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources"
 	rm -rf "$(APP)/Contents/MacOS"
 	mkdir -p "$(APP)/Contents/MacOS"
-	cp $(BUILD)/0c $(BUILD)/0c-server "$(APP)/Contents/MacOS/"
+	cp $(BUILD)/$(NAME) $(BUILD)/0c-server "$(APP)/Contents/MacOS/"
 	rm -rf "$(APP)/Contents/Library" "$(APP)/Contents/Helpers"
 	if [ -n "$(SETTINGS_APP)" ]; then \
 	  test -f "$(SETTINGS_APP)/Contents/MacOS/0c-settings" && \
@@ -63,8 +66,8 @@ app: $(BUILD)/0c server Info.plist Icon/0c.tiff Icon/AppIcon.icns UpdateAgent.pl
 	if [ -n "$(UPDATER)" ]; then \
 	  cp "$(UPDATER)" "$(APP)/Contents/MacOS/0c-update" && \
 	  mkdir -p "$(APP)/Contents/Library/LaunchAgents" && \
-	  sed 's/@INTERVAL@/$(AGENT_INTERVAL)/' UpdateAgent.plist > "$(APP)/Contents/Library/LaunchAgents/com.biggo.0c.update.plist" && \
-	  plutil -lint "$(APP)/Contents/Library/LaunchAgents/com.biggo.0c.update.plist"; fi
+	  sed 's/@INTERVAL@/$(AGENT_INTERVAL)/' UpdateAgent.plist > "$(APP)/Contents/Library/LaunchAgents/$(AGENT_LABEL).plist" && \
+	  plutil -lint "$(APP)/Contents/Library/LaunchAgents/$(AGENT_LABEL).plist"; fi
 	if [ -n "$(MCP)" ]; then cp "$(MCP)" "$(APP)/Contents/MacOS/0c-mcp"; fi
 	cp Info.plist "$(APP)/Contents/Info.plist"
 	# 版本號由打包程式給（scripts/macos_version.py）：CFBundleVersion 隨版本遞增，LaunchServices 才不會開到備份裡的舊 App（#77）；
@@ -119,7 +122,7 @@ test-controller-recovery: $(BUILD)/controller-recovery-test server toy-data
 	python3 Tests/ControllerRecovery/run.py "$(abspath $(BUILD)/0c-server)" "$(abspath $(BUILD))/toy" "$(abspath $(BUILD)/controller-recovery-test)"
 
 # 浮動組字的判斷（#84）與診斷計數檔（#266）：純邏輯與暫存目錄，不碰 IMK 或使用者資料。
-$(BUILD)/floating-test: Sources/FloatingComposition.swift Sources/ShellStats.swift Tests/Floating/main.swift
+$(BUILD)/floating-test: Sources/Product.swift Sources/FloatingComposition.swift Sources/ShellStats.swift Tests/Floating/main.swift
 	@mkdir -p $(BUILD)
 	$(SWIFTC) $(SWIFTFLAGS) $^ -o $@
 
@@ -127,7 +130,7 @@ test-floating: $(BUILD)/floating-test
 	$(BUILD)/floating-test
 
 # 安全輸入被背景程式卡住的判斷（#349）：純邏輯，不讀系統狀態、不跳視窗。
-$(BUILD)/secure-input-test: Sources/SecureInputPolicy.swift Sources/SecureInputWatch.swift Tests/SecureInput/main.swift
+$(BUILD)/secure-input-test: Sources/Product.swift Sources/SecureInputPolicy.swift Sources/SecureInputWatch.swift Tests/SecureInput/main.swift
 	@mkdir -p $(BUILD)
 	$(SWIFTC) $(SWIFTFLAGS) $^ -o $@
 
@@ -141,35 +144,35 @@ $(BUILD)/request-queue-test: Sources/Protocol.swift Sources/RequestQueue.swift T
 test-request-queue: $(BUILD)/request-queue-test
 	$(BUILD)/request-queue-test
 
-$(BUILD)/retire-test: Sources/Retire.swift Sources/Handover.swift Tests/Retire/main.swift
+$(BUILD)/retire-test: Sources/Product.swift Sources/Retire.swift Sources/Handover.swift Tests/Retire/main.swift
 	@mkdir -p $(BUILD)
 	$(SWIFTC) $(SWIFTFLAGS) $^ -o $@
 
 test-retire: $(BUILD)/retire-test
 	$(BUILD)/retire-test
 
-$(BUILD)/input-source-test: Sources/InputSourceLookup.swift Tests/InputSource/main.swift
+$(BUILD)/input-source-test: Sources/Product.swift Sources/InputSourceLookup.swift Tests/InputSource/main.swift
 	@mkdir -p $(BUILD)
 	$(SWIFTC) $(SWIFTFLAGS) $^ -o $@
 
 test-input-source: $(BUILD)/input-source-test
 	$(BUILD)/input-source-test
 
-$(BUILD)/presentation-test: Sources/Protocol.swift Sources/MarkedText.swift Sources/CandidateSize.swift Sources/CandidatePanel.swift Tests/Presentation/main.swift
+$(BUILD)/presentation-test: Sources/Product.swift Sources/Protocol.swift Sources/MarkedText.swift Sources/CandidateSize.swift Sources/CandidatePanel.swift Tests/Presentation/main.swift
 	@mkdir -p $(BUILD)
 	$(SWIFTC) $(SWIFTFLAGS) -framework AppKit $^ -o $@
 
 test-ui: $(BUILD)/presentation-test
 	$(BUILD)/presentation-test
 
-$(BUILD)/update-menu-test: Sources/UpdateMenu.swift Tests/UpdateMenu/main.swift
+$(BUILD)/update-menu-test: Sources/Product.swift Sources/UpdateMenu.swift Tests/UpdateMenu/main.swift
 	@mkdir -p $(BUILD)
 	$(SWIFTC) $(SWIFTFLAGS) -framework AppKit $^ -o $@
 
 test-update-ui: $(BUILD)/update-menu-test
 	$(BUILD)/update-menu-test
 
-$(BUILD)/update-notification-test: Sources/UpdateMenu.swift Sources/NotificationPermission.swift Sources/UpdateNotification.swift Tests/UpdateNotification/main.swift
+$(BUILD)/update-notification-test: Sources/Product.swift Sources/UpdateMenu.swift Sources/NotificationPermission.swift Sources/UpdateNotification.swift Tests/UpdateNotification/main.swift
 	@mkdir -p $(BUILD)
 	$(SWIFTC) $(SWIFTFLAGS) -framework AppKit -framework UserNotifications $^ -o $@
 
@@ -177,7 +180,7 @@ test-update-notification: $(BUILD)/update-notification-test
 	$(BUILD)/update-notification-test
 
 # 通知權限什麼時候正式詢問（#350）：純邏輯與暫存檔，不呼叫通知中心。
-$(BUILD)/notification-permission-test: Sources/NotificationPermission.swift Tests/NotificationPermission/main.swift
+$(BUILD)/notification-permission-test: Sources/Product.swift Sources/NotificationPermission.swift Tests/NotificationPermission/main.swift
 	@mkdir -p $(BUILD)
 	$(SWIFTC) $(SWIFTFLAGS) -framework AppKit -framework UserNotifications $^ -o $@
 
@@ -185,7 +188,7 @@ test-notification-permission: $(BUILD)/notification-permission-test
 	$(BUILD)/notification-permission-test
 
 # 背景排程的每日檢查（#391）：SMAppService 與通知換成假的，查詢卡住時主執行緒照常、不重入；不碰系統的背景項目服務。
-$(BUILD)/update-agent-test: Sources/UpdateAgent.swift Sources/Handover.swift Sources/UpdateMenu.swift Sources/NotificationPermission.swift Sources/UpdateNotification.swift Tests/UpdateAgent/main.swift
+$(BUILD)/update-agent-test: Sources/Product.swift Sources/UpdateAgent.swift Sources/Handover.swift Sources/UpdateMenu.swift Sources/NotificationPermission.swift Sources/UpdateNotification.swift Tests/UpdateAgent/main.swift
 	@mkdir -p $(BUILD)
 	$(SWIFTC) $(SWIFTFLAGS) -framework AppKit -framework ServiceManagement -framework UserNotifications $^ -o $@
 
@@ -200,7 +203,7 @@ $(BUILD)/shell-probe-test: Sources/ShellProbe.swift Tests/ShellProbe/main.swift
 test-shell-probe: $(BUILD)/shell-probe-test
 	$(BUILD)/shell-probe-test
 
-$(BUILD)/settings-launcher-test: SettingsLauncher/Launcher.swift Tests/SettingsLauncher/main.swift
+$(BUILD)/settings-launcher-test: Sources/Product.swift SettingsLauncher/Launcher.swift Tests/SettingsLauncher/main.swift
 	@mkdir -p $(BUILD)
 	$(SWIFTC) $(SWIFTFLAGS) -framework AppKit -framework CoreServices $^ -o $@
 
@@ -209,11 +212,10 @@ test-settings-launcher: $(BUILD)/settings-launcher-test
 
 # First install only. Updating a running input method needs a logout/relogin.
 install: app
-	test ! -e "$(HOME)/Library/Input Methods/0c.app"
-	test ! -e "$(HOME)/Library/Input Methods/Zuin.app"
+	test ! -e "$(HOME)/Library/Input Methods/$(NAME).app"
 	mkdir -p "$(HOME)/Library/Input Methods"
-	ditto "$(APP)" "$(HOME)/Library/Input Methods/0c.app"
-	@echo "已安裝。登出再登入，在系統設定 → 鍵盤 → 文字輸入 → 編輯加入 靈犀注音。"
+	ditto "$(APP)" "$(HOME)/Library/Input Methods/$(NAME).app"
+	@echo "已安裝。登出再登入，在系統設定 → 鍵盤 → 文字輸入 → 編輯加入 $(NAME)。"
 
 clean:
 	rm -rf $(BUILD)

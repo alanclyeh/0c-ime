@@ -13,13 +13,15 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder};
 
+const TITLE: &str = if cfg!(target_os = "macos") { "0cj 設定" } else { "靈犀注音設定" };
+
 static WINDOWS: AtomicU32 = AtomicU32::new(0);
 
 /// 開一個設定視窗，開在指定的頁面（網址參數 ?page=，已過白名單）。標籤 main-N 符合 capability 的 `main-*`。
 fn open_window(app: &AppHandle, page: &'static str) -> tauri::Result<()> {
     let label = format!("main-{}", WINDOWS.fetch_add(1, Ordering::Relaxed));
     let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("index.html?page={page}").into()))
-        .title("靈犀注音設定")
+        .title(TITLE)
         .inner_size(960.0, 680.0)
         .min_inner_size(640.0, 480.0)
         .center()

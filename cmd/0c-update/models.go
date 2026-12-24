@@ -20,6 +20,7 @@ import (
 	"github.com/0c-biggo/0c-ime/internal/filelock"
 	"github.com/0c-biggo/0c-ime/internal/models"
 	"github.com/0c-biggo/0c-ime/internal/neural/bundle"
+	"github.com/0c-biggo/0c-ime/internal/product"
 	"github.com/0c-biggo/0c-ime/internal/settings"
 	"github.com/0c-biggo/0c-ime/internal/settingsapp"
 	"github.com/0c-biggo/0c-ime/internal/update"
@@ -661,7 +662,7 @@ func (e modelsEnv) repair(snap modelsSnapshot) error {
 
 // 提醒通知的文字與按鈕（#180）。
 var modelsNotice = autoupdate.Notice{
-	Title: "靈犀注音：下載選字模型",
+	Title: product.Title + "：下載選字模型",
 	Body:  "目前使用統計選字。下載神經選字與補標點模型（約 260 MB）後，選字更準確，也能自動補標點。",
 }
 
@@ -737,7 +738,7 @@ func printModels(w io.Writer, st modelsStatus) {
 		fmt.Fprintln(w, modelsDisabledMessage(st.DisabledReason))
 	}
 	if !st.Runtime.OK {
-		fmt.Fprintln(w, "缺少推論程式 0c-neural，模型裝好也無法使用；請重新安裝靈犀注音")
+		fmt.Fprintln(w, "缺少推論程式 0c-neural，模型裝好也無法使用；請重新安裝"+product.Title)
 	}
 	if st.LastError != nil {
 		fmt.Fprintf(w, "上一次失敗：%s\n", st.LastError.Message)
