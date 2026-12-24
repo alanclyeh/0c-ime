@@ -57,6 +57,18 @@ func (m *Mem) Successors(left string, fn func(w string, p float64)) {
 	}
 }
 
+// Has 回報詞表有沒有 w。
+func (m *Mem) Has(w string) bool { _, ok := m.uni[w]; return ok }
+
+// Prefixed 列出以 prefix 開頭、比 prefix 長的詞，順序不拘。
+func (m *Mem) Prefixed(prefix string, fn func(w string)) {
+	for w := range m.uni {
+		if len(w) > len(prefix) && strings.HasPrefix(w, prefix) {
+			fn(w)
+		}
+	}
+}
+
 // HasLeft 回報是否有以 left 為前詞的 bigram。
 func (m *Mem) HasLeft(left string) bool {
 	for k := range m.bi {
