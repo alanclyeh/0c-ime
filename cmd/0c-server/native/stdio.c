@@ -122,6 +122,7 @@ static bool input_options(console *c, field *obj, zc_options *out) {
         .cjk_latin_space=enabled(obj,"CJKLatinSpace"),
         .cjk_digit_space=enabled(obj,"CJKDigitSpace"),
         .error_hint=enabled(obj,"ZhuyinErrorHint"),
+        .cangjie_guess=enabled(obj,"CangjieGuess"),
         .no_learning=enabled(obj,"NoLearning"),
         .caps_lock_english=enabled(obj,"CapsLockEnglish"),
         .output_simplified=enabled(obj,"OutputSimplified")
