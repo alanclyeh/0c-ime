@@ -136,8 +136,9 @@ func TestCangjieContextTableOrder(t *testing.T) {
 	}
 }
 
-// 用真的字典、選字模型與 0c-neural 打同一批句子，「依前文選字」開與關各一次。
-func TestCangjieContextModel(t *testing.T) {
+// cangjieModel 回傳真的資料包，以及放 0c-neural 與 select 的目錄。環境變數沒有指定時略過測試。
+func cangjieModel(t *testing.T) (string, string) {
+	t.Helper()
 	data, worker, model := os.Getenv("ZC_NATIVE_DATA"), os.Getenv("ZUIN_TEST_NEURAL_WORKER"), os.Getenv("ZUIN_TEST_NEURAL_PACKAGE")
 	if data == "" || worker == "" || model == "" {
 		t.Skip("未指定 ZC_NATIVE_DATA、ZUIN_TEST_NEURAL_WORKER 與 ZUIN_TEST_NEURAL_PACKAGE")
@@ -158,6 +159,12 @@ func TestCangjieContextModel(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	return data, neural
+}
+
+// 用真的字典、選字模型與 0c-neural 打同一批句子，「依前文選字」開與關各一次。
+func TestCangjieContextModel(t *testing.T) {
+	data, neural := cangjieModel(t)
 	for _, context := range []bool{true, false} {
 		c := cangjieServer(t, data, neural, context)
 		for _, line := range cangjieLines(t) {

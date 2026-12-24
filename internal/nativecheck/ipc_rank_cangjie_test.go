@@ -13,7 +13,7 @@ import (
 func TestCangjieRank(t *testing.T) {
 	sessiontest.RunCangjieRank(t, func(t *testing.T, rank sessiontest.CangjieRank) (func(proto.Request) proto.Snapshot, func() []string) {
 		const cangjieLayout = 5 << 6
-		m := rankModel{Bonus: rank.Bonus, TextMode: true, TextWeight: 2, ContextOff: rank.ContextOff}
+		m := rankModel{Bonus: rank.Bonus, TextMode: true, TextWeight: 2, ContextOff: rank.ContextOff, CangjieGuess: rank.Guess}
 		if rank.Failure {
 			m.Failure = "error"
 		}

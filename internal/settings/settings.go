@@ -131,6 +131,9 @@ type Settings struct {
 	ZhuyinErrorHint bool `json:"zhuyin_error_hint"`
 	// CangjieHideRare：隱藏罕用字，只在倉頡三代時作用。預設開，倉頡先不列罕用字，按 Tab 展開。
 	CangjieHideRare bool `json:"cangjie_hide_rare"`
+	// CangjieTypoGuess：打錯碼時猜字。倉頡碼看得出打錯（有鍵不收，或碼沒有字時按空白）時，列出改一鍵就能打出的字，選了才送出。
+	// 預設 true（缺欄位時也是）。只有倉頡三代用得到，其他排列不列這一項，值照樣保留。
+	CangjieTypoGuess bool `json:"cangjie_typo_guess"`
 	// PersonalLearning：記住我選的字詞（#297，跟手機 App 的 personal_learning 同名）。預設 true（缺欄位時也是）。
 	// 關閉時引擎照常選字（神經選字、依前文選字、已學到的資料都照用），只是送出與手選不再寫進個人資料（user.json）。
 	// 「我的詞彙」不受影響。不屬於輸入習慣風格，任何風格都能單獨開關。
@@ -286,7 +289,7 @@ func (s Settings) FuzzyConfig() fuzzy.Config {
 }
 
 func Default() Settings {
-	s := Settings{Selection: Neural, Punctuation: false, DocumentContext: true, ChineseCompletion: true, CandidateCursor: defaultCandidateCursor(runtime.GOOS), CandidateLayout: "vertical", CandidateSize: SizeStandard, EmojiShortcut: "equals", EmojiEqualsFirst: true, EscClear: true, SpaceSelects: true, KeyboardLayout: LayoutStandard, SelectionKeys: SelectDigits, CtrlPunctuation: true, ZhuyinErrorHint: true, CangjieHideRare: true, PersonalLearning: true, ModeSwitchHint: true,
+	s := Settings{Selection: Neural, Punctuation: false, DocumentContext: true, ChineseCompletion: true, CandidateCursor: defaultCandidateCursor(runtime.GOOS), CandidateLayout: "vertical", CandidateSize: SizeStandard, EmojiShortcut: "equals", EmojiEqualsFirst: true, EscClear: true, SpaceSelects: true, KeyboardLayout: LayoutStandard, SelectionKeys: SelectDigits, CtrlPunctuation: true, ZhuyinErrorHint: true, CangjieTypoGuess: true, CangjieHideRare: true, PersonalLearning: true, ModeSwitchHint: true,
 		ToggleKey: defaultToggleKey(runtime.GOOS), ShiftTapMS: DefaultShiftTapMS, ModeMemory: defaultModeMemory(runtime.GOOS), StartMode: StartZhuyin}
 	s.LeftShift = s.TogglesLeft() // 舊欄位跟著切換鍵：Windows 預設左右 Shift 時是 true（#206）
 	return s
@@ -420,7 +423,7 @@ func (s *Settings) UnmarshalJSON(b []byte) error {
 	for _, field := range []struct {
 		key string
 		dst *bool
-	}{{"punctuation", &s.Punctuation}, {"document_context", &s.DocumentContext}, {"mixed_input", &s.MixedInput}, {"english_autocomplete", &s.EnglishAutocomplete}, {"left_shift", &s.LeftShift}, {"esc_clear", &s.EscClear}, {"space_selects", &s.SpaceSelects}, {"advance_after_select", &s.AdvanceAfterSelect}, {"chinese_completion", &s.ChineseCompletion}, {"right_accepts_rewrite", &s.RightAcceptsRewrite}, {"emoji_equals_first", &s.EmojiEqualsFirst}, {"output_simplified", &s.OutputSimplified}, {"simplified_hotkey", &s.SimplifiedHotkey}, {"ctrl_punctuation", &s.CtrlPunctuation}, {"shift_symbol_halfwidth", &s.ShiftSymbolHalfwidth}, {"all_symbols_halfwidth", &s.AllSymbolsHalfwidth}, {"cjk_latin_space", &s.CJKLatinSpace}, {"cjk_digit_space", &s.CJKDigitSpace}, {"zhuyin_error_hint", &s.ZhuyinErrorHint}, {"cangjie_hide_rare", &s.CangjieHideRare}, {"personal_learning", &s.PersonalLearning}, {"caps_lock_english", &s.CapsLockEnglish}, {"mode_switch_hint", &s.ModeSwitchHint}, {"toneless", &s.Toneless}} {
+	}{{"punctuation", &s.Punctuation}, {"document_context", &s.DocumentContext}, {"mixed_input", &s.MixedInput}, {"english_autocomplete", &s.EnglishAutocomplete}, {"left_shift", &s.LeftShift}, {"esc_clear", &s.EscClear}, {"space_selects", &s.SpaceSelects}, {"advance_after_select", &s.AdvanceAfterSelect}, {"chinese_completion", &s.ChineseCompletion}, {"right_accepts_rewrite", &s.RightAcceptsRewrite}, {"emoji_equals_first", &s.EmojiEqualsFirst}, {"output_simplified", &s.OutputSimplified}, {"simplified_hotkey", &s.SimplifiedHotkey}, {"ctrl_punctuation", &s.CtrlPunctuation}, {"shift_symbol_halfwidth", &s.ShiftSymbolHalfwidth}, {"all_symbols_halfwidth", &s.AllSymbolsHalfwidth}, {"cjk_latin_space", &s.CJKLatinSpace}, {"cjk_digit_space", &s.CJKDigitSpace}, {"zhuyin_error_hint", &s.ZhuyinErrorHint}, {"cangjie_typo_guess", &s.CangjieTypoGuess}, {"cangjie_hide_rare", &s.CangjieHideRare}, {"personal_learning", &s.PersonalLearning}, {"caps_lock_english", &s.CapsLockEnglish}, {"mode_switch_hint", &s.ModeSwitchHint}, {"toneless", &s.Toneless}} {
 		if raw, ok := take(field.key); ok {
 			var v bool
 			if json.Unmarshal(raw, &v) == nil {
@@ -535,7 +538,7 @@ func (s Settings) MarshalJSON() ([]byte, error) {
 	for _, field := range []struct {
 		key   string
 		value any
-	}{{"selection", s.Selection}, {"punctuation", s.Punctuation}, {"document_context", s.DocumentContext}, {"mixed_input", s.MixedInput}, {"english_autocomplete", s.EnglishAutocomplete}, {"left_shift", s.LeftShift}, {"esc_clear", s.EscClear}, {"space_selects", s.SpaceSelects}, {"candidate_cursor", s.CandidateCursor}, {"advance_after_select", s.AdvanceAfterSelect}, {"chinese_completion", s.ChineseCompletion}, {"right_accepts_rewrite", s.RightAcceptsRewrite}, {"candidate_layout", s.CandidateLayout}, {"candidate_size", s.CandidateSize}, {"emoji_shortcut", s.EmojiShortcut}, {"emoji_equals_first", s.EmojiEqualsFirst}, {"keyboard_layout", s.KeyboardLayout}, {"selection_keys", s.SelectionKeys}, {"toggle_key", s.ToggleKey}, {"shift_tap_ms", s.ShiftTapMillis()}, {"mode_memory", s.ModeMemory}, {"start_mode", s.StartMode}, {"output_simplified", s.OutputSimplified}, {"simplified_hotkey", s.SimplifiedHotkey}, {"ctrl_punctuation", s.CtrlPunctuation}, {"shift_symbol_halfwidth", s.ShiftSymbolHalfwidth}, {"all_symbols_halfwidth", s.AllSymbolsHalfwidth}, {"cjk_latin_space", s.CJKLatinSpace}, {"cjk_digit_space", s.CJKDigitSpace}, {"zhuyin_error_hint", s.ZhuyinErrorHint}, {"cangjie_hide_rare", s.CangjieHideRare}, {"personal_learning", s.PersonalLearning}, {"caps_lock_english", s.CapsLockEnglish}, {"mode_switch_hint", s.ModeSwitchHint}, {"toneless", s.Toneless}} {
+	}{{"selection", s.Selection}, {"punctuation", s.Punctuation}, {"document_context", s.DocumentContext}, {"mixed_input", s.MixedInput}, {"english_autocomplete", s.EnglishAutocomplete}, {"left_shift", s.LeftShift}, {"esc_clear", s.EscClear}, {"space_selects", s.SpaceSelects}, {"candidate_cursor", s.CandidateCursor}, {"advance_after_select", s.AdvanceAfterSelect}, {"chinese_completion", s.ChineseCompletion}, {"right_accepts_rewrite", s.RightAcceptsRewrite}, {"candidate_layout", s.CandidateLayout}, {"candidate_size", s.CandidateSize}, {"emoji_shortcut", s.EmojiShortcut}, {"emoji_equals_first", s.EmojiEqualsFirst}, {"keyboard_layout", s.KeyboardLayout}, {"selection_keys", s.SelectionKeys}, {"toggle_key", s.ToggleKey}, {"shift_tap_ms", s.ShiftTapMillis()}, {"mode_memory", s.ModeMemory}, {"start_mode", s.StartMode}, {"output_simplified", s.OutputSimplified}, {"simplified_hotkey", s.SimplifiedHotkey}, {"ctrl_punctuation", s.CtrlPunctuation}, {"shift_symbol_halfwidth", s.ShiftSymbolHalfwidth}, {"all_symbols_halfwidth", s.AllSymbolsHalfwidth}, {"cjk_latin_space", s.CJKLatinSpace}, {"cjk_digit_space", s.CJKDigitSpace}, {"zhuyin_error_hint", s.ZhuyinErrorHint}, {"cangjie_typo_guess", s.CangjieTypoGuess}, {"cangjie_hide_rare", s.CangjieHideRare}, {"personal_learning", s.PersonalLearning}, {"caps_lock_english", s.CapsLockEnglish}, {"mode_switch_hint", s.ModeSwitchHint}, {"toneless", s.Toneless}} {
 		if err := typed(field.key, field.value); err != nil {
 			return nil, err
 		}
@@ -590,7 +593,7 @@ func (s Settings) notes() []string {
 	if s.extra != "" {
 		_ = json.Unmarshal([]byte(s.extra), &kept)
 	}
-	for _, key := range []string{"selection", "punctuation", "document_context", "mixed_input", "english_autocomplete", "left_shift", "esc_clear", "space_selects", "candidate_cursor", "advance_after_select", "chinese_completion", "right_accepts_rewrite", "candidate_layout", "candidate_size", "emoji_shortcut", "emoji_equals_first", "keyboard_layout", "selection_keys", "toggle_key", "shift_tap_ms", "mode_memory", "start_mode", "output_simplified", "simplified_hotkey", "ctrl_punctuation", "shift_symbol_halfwidth", "all_symbols_halfwidth", "cjk_latin_space", "cjk_digit_space", "zhuyin_error_hint", "cangjie_hide_rare", "personal_learning", "caps_lock_english", "mode_switch_hint", "toneless"} {
+	for _, key := range []string{"selection", "punctuation", "document_context", "mixed_input", "english_autocomplete", "left_shift", "esc_clear", "space_selects", "candidate_cursor", "advance_after_select", "chinese_completion", "right_accepts_rewrite", "candidate_layout", "candidate_size", "emoji_shortcut", "emoji_equals_first", "keyboard_layout", "selection_keys", "toggle_key", "shift_tap_ms", "mode_memory", "start_mode", "output_simplified", "simplified_hotkey", "ctrl_punctuation", "shift_symbol_halfwidth", "all_symbols_halfwidth", "cjk_latin_space", "cjk_digit_space", "zhuyin_error_hint", "cangjie_typo_guess", "cangjie_hide_rare", "personal_learning", "caps_lock_english", "mode_switch_hint", "toneless"} {
 		if raw, ok := kept[key]; ok {
 			out = append(out, fmt.Sprintf("%s：本版不認得 %s，暫用預設值，存檔時保留原值", strings.ReplaceAll(key, "_", "-"), raw))
 			delete(kept, key)
@@ -912,10 +915,6 @@ func (s Settings) disabledReasonOn(goos, key string) string {
 		if s.MixedInput && s.disabledReasonOn(goos, "mixed-input") == "" {
 			return mixedSpaceReason
 		}
-	case "cangjie-hide-rare":
-		if s.KeyboardLayout != LayoutCangjie {
-			return cangjieOnlyReason
-		}
 	case "start-mode":
 		if s.startModeLocked(goos) {
 			return startModeLockedReason
@@ -947,9 +946,6 @@ const shuangpinMixedReason = "小鶴雙拼時關閉"
 // 「依前文選字」照常作用在同碼的字與萬用字元。
 const cangjieReason = "倉頡時關閉"
 
-// cangjieOnlyReason：「隱藏罕用字」只處理倉頡同碼的字與萬用字元。
-const cangjieOnlyReason = "倉頡三代時才作用"
-
 // cangjieUnused 列出倉頡時不作用的設定。「打錯注音時提示」不在內：打不出字的碼照它決定要不要響鈴。
 func cangjieUnused(key string) bool {
 	switch key {
@@ -980,7 +976,7 @@ func disabledBy(reason string) string {
 		return rule // 輸入習慣的規則（#233）
 	}
 	switch reason {
-	case "倚天 41 鍵時關閉", "許氏排列時關閉", pinyinMixedReason, shuangpinMixedReason, cangjieReason, cangjieOnlyReason:
+	case "倚天 41 鍵時關閉", "許氏排列時關閉", pinyinMixedReason, shuangpinMixedReason, cangjieReason:
 		return "keyboard-layout"
 	case startModeLockedReason, shiftTapUnusedReason:
 		return "toggle-key"
@@ -1066,6 +1062,10 @@ func specsOn(goos string) []spec {
 	// #300：同上放在最後；設定程式排在「不打聲調也能選字」上面。
 	out = append(out, spec{"zhuyin-error-hint", "打錯注音時提示", zhuyinErrorHintDescription(goos), "on", []string{"on", "off"},
 		func(s Settings) string { return onOff(s.ZhuyinErrorHint) }})
+	// 設定程式排在「打錯注音時提示」下面，只在倉頡三代時列出（itemsOn）。
+	out = append(out, spec{"cangjie-typo-guess", "打錯碼時猜字", "倉頡碼看得出打錯時，列出改一鍵可能想打的字。", "on", []string{"on", "off"},
+		func(s Settings) string { return onOff(s.CangjieTypoGuess) }})
+	// 只在倉頡三代時列出（itemsOn）。
 	out = append(out, spec{"cangjie-hide-rare", "隱藏罕用字", "倉頡先不列很少用的字，按 Tab 就會列出。", "on", []string{"on", "off"},
 		func(s Settings) string { return onOff(s.CangjieHideRare) }})
 	// #319：同上放在最後；設定程式排在「中英切換鍵」下面。
@@ -1396,6 +1396,9 @@ func (s Settings) itemsOn(goos string) []Item {
 	list := specsOn(goos)
 	out := make([]Item, 0, len(list))
 	for _, sp := range list {
+		if (sp.key == "cangjie-typo-guess" || sp.key == "cangjie-hide-rare") && s.KeyboardLayout != LayoutCangjie {
+			continue
+		}
 		reason := s.disabledReasonOn(goos, sp.key)
 		value, effective := sp.value(s), ""
 		if sp.key == "start-mode" && reason != "" && value != StartZhuyin {
@@ -1562,6 +1565,9 @@ func (s *Settings) set(key, value string) error {
 	case "cangjie-hide-rare":
 		s.CangjieHideRare = value == "on"
 		s.forget("cangjie_hide_rare")
+	case "cangjie-typo-guess":
+		s.CangjieTypoGuess = value == "on"
+		s.forget("cangjie_typo_guess")
 	case "personal-learning":
 		s.PersonalLearning = value == "on"
 		s.forget("personal_learning")

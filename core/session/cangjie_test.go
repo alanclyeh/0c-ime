@@ -2,6 +2,7 @@ package session
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -35,6 +36,7 @@ func openCangjie(t *testing.T, opt sessiontest.CangjieOptions) func(proto.Reques
 		}
 		s.Simplified = conv
 	}
+	s.CangjieGuess = opt.Guess
 	s.ShiftSymbolHalfwidth, s.AllSymbolsHalfwidth = opt.ShiftHalfwidth, opt.AllHalfwidth
 	return s.Handle
 }
@@ -48,6 +50,19 @@ func TestCangjieIdleKeys(t *testing.T) {
 		snap := openCangjie(t, sessiontest.CangjieOptions{})(proto.Request{Type: proto.Key, Key: string(k)})
 		if listed := strings.ContainsRune(idle, k); snap.Handled != listed {
 			t.Errorf("%q：handled=%v，IdleKeys 有沒有列 %v", k, snap.Handled, listed)
+		}
+	}
+}
+
+// 整張碼表的每個碼，猜字開或關時每一鍵的畫面都相同。
+func TestCangjieGuessLeavesCorrectCodesAlone(t *testing.T) {
+	off, on := openCangjie(t, sessiontest.CangjieOptions{}), openCangjie(t, sessiontest.CangjieOptions{Guess: true})
+	for _, code := range cangjie.Codes() {
+		for _, k := range code + " " {
+			req := proto.Request{Type: proto.Key, Key: string(k)}
+			if a, b := off(req), on(req); !reflect.DeepEqual(a, b) {
+				t.Fatalf("%s 的 %q：關 %+v，開 %+v", code, k, a, b)
+			}
 		}
 	}
 }
@@ -118,6 +133,7 @@ func TestCangjieRank(t *testing.T) {
 		s := New(personal.NewModel(lex, sys))
 		s.SetLayout(layout.Cangjie)
 		s.DocumentContextOff, s.HideRare = rank.ContextOff, rank.HideRare
+		s.CangjieGuess = rank.Guess
 		s.EnglishAutocomplete, s.CapsLockEnglish = rank.English, true
 		chars := map[rune]bool{}
 		for _, r := range sessiontest.CangjieRankChars {

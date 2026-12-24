@@ -84,6 +84,58 @@ bool zc_cangjie_match(const char *pattern, uint16_t **rows, size_t *count) {
     return true;
 }
 
+static bool neighbors(char a, char b) {
+    static const char *const rows[]={"qwertyuiop","asdfghjkl","zxcvbnm"}; // 下一排比上一排往右錯開半鍵
+    ptrdiff_t ra=-2, ca=0, rb=-2, cb=0;
+    for (int r=0; r<3; ++r) {
+        const char *p=strchr(rows[r],a), *q=strchr(rows[r],b);
+        if (p) { ra=r; ca=p-rows[r]; }
+        if (q) { rb=r; cb=q-rows[r]; }
+    }
+    if (ra==rb) return ca-cb==1 || cb-ca==1;
+    if (rb-ra==1) return ca==cb || ca==cb+1;
+    return ra-rb==1 && (cb==ca || cb==ca+1);
+}
+
+// 想打 code 卻打成 keys 的分數。兩者相同或差超過一鍵時回傳 false。
+static bool slip(const char *keys, const char *code, double *score) {
+    while (*keys && *keys==*code) ++keys, ++code;
+    size_t n=strlen(keys), m=strlen(code);
+    if (n==m+1) { *score=ZC_CANGJIE_SLIP_EXTRA; return !strcmp(keys+1,code); }
+    if (m==n+1) { *score=-2; return !strcmp(keys,code+1); }
+    if (n!=m || !n) return false;
+    if (!strcmp(keys+1,code+1)) { *score=neighbors(*keys,*code) ? -0.5 : -4; return true; }
+    *score=-0.5; // 相鄰兩鍵對調
+    return keys[0]==code[1] && keys[1]==code[0] && !strcmp(keys+2,code+2);
+}
+
+bool zc_cangjie_near(const char *keys, zc_cangjie_guess **guesses, size_t *count) {
+    zc_cangjie_guess *out=NULL;
+    size_t n=0, cap=0;
+    double score;
+    *guesses=NULL;
+    *count=0;
+    for (size_t i=0; i<ROWS; ++i) {
+        if (!slip(keys,table[i].code,&score)) continue;
+        size_t j=0;
+        while (j<n && strcmp(table[out[j].row].text,table[i].text)) ++j;
+        if (j<n) { // 一個字有好幾個碼時只留最可能的
+            if (score>out[j].slip) out[j]=(zc_cangjie_guess){(uint16_t)i,score};
+            continue;
+        }
+        if (n==cap) {
+            cap=cap ? 2*cap : 64;
+            zc_cangjie_guess *grown=realloc(out,cap*sizeof(*out));
+            if (!grown) { free(out); return false; }
+            out=grown;
+        }
+        out[n++]=(zc_cangjie_guess){(uint16_t)i,score};
+    }
+    *guesses=out;
+    *count=n;
+    return true;
+}
+
 bool zc_cangjie_viable(const char *code) {
     if (zc_cangjie_wild(code)) {
         size_t n=strlen(code);

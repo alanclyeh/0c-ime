@@ -280,6 +280,7 @@ static bool decode(zc_settings *cfg, json *obj) {
     o->no_learning=!flag(obj,"personal_learning",true);
     o->error_hint=flag(obj,"zhuyin_error_hint",true);
     o->hide_rare=flag(obj,"cangjie_hide_rare",true);
+    o->cangjie_guess=flag(obj,"cangjie_typo_guess",true);
     o->chinese_completion_off=!flag(obj,"chinese_completion",true);
     o->right_accepts_rewrite=flag(obj,"right_accepts_rewrite",false);
     o->output_simplified=flag(obj,"output_simplified",false);

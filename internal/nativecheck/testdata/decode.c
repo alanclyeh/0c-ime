@@ -716,6 +716,14 @@ int run_driver(int argc, char **argv) {
             printf("%d\n",ranker.scored_variant);
         } else if (!strcmp(line,"calls")) {
             printf("%d\n",calls);
+        } else if (!strcmp(line,"cangjie_near")) {
+            zc_cangjie_guess *near;
+            size_t count;
+            if (!zc_cangjie_near(first,&near,&count)) return 3;
+            for (size_t i=0; i<count; ++i)
+                printf("%s%s%g",zc_cangjie_char(near[i].row),zc_cangjie_code(near[i].row),near[i].slip);
+            puts("");
+            free(near);
         } else if (!strcmp(line,"cangjie")) {
             printf("%d\t",zc_cangjie_viable(first));
             if (zc_cangjie_wild(first)) {
@@ -753,7 +761,8 @@ int run_driver(int argc, char **argv) {
             if (rank_nine) touch_rank_setup(&nine_ranker,&nine_rank);
             session = zc_session_new(personal,lm,(zc_options){.layout=(zc_layout)atoi(first),
                 .document_weight=data_pack ? zc_data_document_weight(data_pack) : 0.1,
-                .output_simplified=simplified,.document_context_off=!strcmp(line,"s-off"),.hide_rare=!strcmp(line,"s-rare"),
+                .output_simplified=simplified,.document_context_off=!strcmp(line,"s-off"),
+                .hide_rare=!strcmp(line,"s-rare"),.cangjie_guess=!strcmp(line,"s-guess"),
                 .cjk_latin_space=atoi(second)&(1<<28),.cjk_digit_space=atoi(second)&(1<<29),
                 .spatial=spatial,.abbreviation=atoi(second)&134217728,
                 .mixed_with_toneless=!strcmp(line,"s-touch") || !strcmp(line,"s-english"),

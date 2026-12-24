@@ -56,8 +56,10 @@ func allItems() []Item {
 	for _, it := range items {
 		seen[it.Key] = true
 	}
+	cj := Default()
+	cj.KeyboardLayout = LayoutCangjie // 有些項目只在倉頡排列時列出
 	for _, goos := range helpGOOS {
-		for _, it := range Default().itemsOn(goos) {
+		for _, it := range append(Default().itemsOn(goos), cj.itemsOn(goos)...) {
 			if !seen[it.Key] {
 				seen[it.Key] = true
 				items = append(items, it)

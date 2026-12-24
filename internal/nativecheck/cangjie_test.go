@@ -4,6 +4,7 @@ package nativecheck
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -64,6 +65,39 @@ func TestCangjieTableMatchesGo(t *testing.T) {
 	}
 }
 
+// 兩個引擎對同一批打錯的碼猜到的字、碼、分數與順序都相同。
+func TestCangjieNearMatchesGo(t *testing.T) {
+	keys := map[string]bool{"x": true, "zzzzzz": true}
+	for i, code := range cangjie.Codes() {
+		if i%40 != 0 {
+			continue
+		}
+		at, letter := i/40%len(code), string(rune('a'+i%26))
+		keys[code] = true
+		keys[code[:at]+letter+code[at+1:]] = true
+		keys[code[:at]+letter+code[at:]] = true
+		if len(code) > 1 {
+			keys[code[:at]+code[at+1:]] = true
+			keys[code[1:2]+code[:1]+code[2:]] = true
+		}
+	}
+	var commands, want []string
+	for typed := range keys {
+		commands = append(commands, "cangjie_near\t"+typed+"\t")
+		var found strings.Builder
+		for _, g := range cangjie.Near(typed) {
+			fmt.Fprintf(&found, "%s%s%g", g.Char, g.Code, g.Slip)
+		}
+		want = append(want, found.String())
+	}
+	got := decodeLines(t, modelFiles(t, t.TempDir()), commands)[1:]
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("%s C %q，Go %q", commands[i], got[i], want[i])
+		}
+	}
+}
+
 // C 引擎跑 Go 引擎的同一份案例，每一步的畫面都要相同。
 func TestCangjie(t *testing.T) {
 	sessiontest.RunCangjie(t, func(t *testing.T, opt sessiontest.CangjieOptions) func(proto.Request) proto.Snapshot {
@@ -72,6 +106,23 @@ func TestCangjie(t *testing.T) {
 		if opt.HideRare {
 			open = "s-rare"
 		}
-		return openProbe(t, sessiontest.Pinyin, fmt.Sprintf(open+"\t5\t%d,0,%d,%s", flags, opt.Columns, opt.SelectionKeys)).send
+		if opt.Guess {
+			open = "s-guess"
+		}
+		return openProbe(t, sessiontest.Pinyin, fmt.Sprintf("%s\t5\t%d,0,%d,%s", open, flags, opt.Columns, opt.SelectionKeys)).send
 	})
+}
+
+// 整張碼表的每個碼，猜字開或關時 C 引擎每一鍵的畫面都相同。
+func TestCangjieGuessLeavesCorrectCodesAlone(t *testing.T) {
+	off := openProbe(t, sessiontest.Pinyin, "s\t5\t0,0,0,").send
+	on := openProbe(t, sessiontest.Pinyin, "s-guess\t5\t0,0,0,").send
+	for _, code := range cangjie.Codes() {
+		for _, k := range code + " " {
+			req := proto.Request{Type: proto.Key, Key: string(k)}
+			if a, b := off(req), on(req); !reflect.DeepEqual(a, b) {
+				t.Fatalf("%s 的 %q：關 %+v，開 %+v", code, k, a, b)
+			}
+		}
+	}
 }

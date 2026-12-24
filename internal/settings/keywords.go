@@ -66,6 +66,8 @@ func keywords(key string) []string {
 		return []string{"嗶聲", "音效", "錯誤", "聲音"}
 	case "cangjie-hide-rare":
 		return []string{"冷僻字", "生僻字", "難字", "異體字", "cangjie"}
+	case "cangjie-typo-guess":
+		return []string{"錯字", "拆碼", "容錯", "Cangjie"}
 	case "shift-tap-ms":
 		return []string{"中英切換", "延遲", "靈敏度", "誤觸"}
 	case "personal-learning":

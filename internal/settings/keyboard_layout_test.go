@@ -75,7 +75,7 @@ func TestETenDisablesMixedAndEmojiItems(t *testing.T) {
 	disabled := func(s Settings) map[string]string {
 		out := map[string]string{}
 		for _, it := range s.Items() {
-			if it.Disabled && it.DisabledReason != cangjieOnlyReason {
+			if it.Disabled {
 				out[it.Key] = it.DisabledReason
 			}
 		}
@@ -116,7 +116,7 @@ func TestHsuDisablesOnlyMixedInput(t *testing.T) {
 	}
 	var disabled []string
 	for _, it := range s.Items() {
-		if it.Disabled && it.DisabledReason != cangjieOnlyReason {
+		if it.Disabled {
 			disabled = append(disabled, it.Key+"："+it.DisabledReason)
 		}
 		if it.Key == "mixed-input" && it.Value != "on" {
@@ -143,7 +143,7 @@ func TestPinyinDisablesOnlyMixedInput(t *testing.T) {
 	}
 	var disabled []string
 	for _, it := range s.Items() {
-		if it.Disabled && it.DisabledReason != cangjieOnlyReason {
+		if it.Disabled {
 			disabled = append(disabled, it.Key+"："+it.DisabledReason+"（"+it.DisabledBy+"）")
 		}
 		if it.Key == "keyboard-layout" && it.ValueLabels["pinyin"] != "漢語拼音" {
@@ -172,7 +172,7 @@ func TestXiaoheDisablesOnlyMixedInput(t *testing.T) {
 	}
 	var disabled []string
 	for _, it := range s.Items() {
-		if it.Disabled && it.DisabledReason != cangjieOnlyReason {
+		if it.Disabled {
 			disabled = append(disabled, it.Key+"："+it.DisabledReason+"（"+it.DisabledBy+"）")
 		}
 		if it.Key == "keyboard-layout" && it.ValueLabels[LayoutXiaohe] != "小鶴雙拼" {

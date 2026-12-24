@@ -41,7 +41,7 @@ func TestCangjieDisablesWhatItDoesNotUse(t *testing.T) {
 	}
 }
 
-// 「隱藏罕用字」預設開，只在倉頡三代時可用，其他排列反灰並指向鍵盤排列；值存得回 settings.json。
+// 「隱藏罕用字」預設開，只在倉頡三代時列出；值存得回 settings.json。
 func TestCangjieHideRare(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FileName)
 	s, err := Load(path)
@@ -52,13 +52,18 @@ func TestCangjieHideRare(t *testing.T) {
 		if err := s.Set("keyboard-layout", l); err != nil {
 			t.Fatal(err)
 		}
+		listed := false
 		for _, it := range s.Items() {
 			if it.Key != "cangjie-hide-rare" {
 				continue
 			}
-			if it.Disabled != (l != LayoutCangjie) || it.Disabled && it.DisabledBy != "keyboard-layout" || it.Value != "on" || it.Default != "on" {
+			listed = true
+			if it.Disabled || it.Value != "on" || it.Default != "on" {
 				t.Errorf("%s：%+v", l, it)
 			}
+		}
+		if listed != (l == LayoutCangjie) {
+			t.Errorf("%s：有沒有列出 %v", l, listed)
 		}
 	}
 	for _, value := range []string{"off", "on"} {

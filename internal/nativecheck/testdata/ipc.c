@@ -308,6 +308,7 @@ int run_driver(int argc, char **argv) {
         if (!scorer.vocab || !scorer.trace) abort();
         rank.model.vocab=scorer.vocab;
         opts.document_context_off=style&(1<<22);
+        opts.cangjie_guess=style&(1<<24);
     }
     const char *error=NULL;
     zc_service *service=zc_service_open((zc_service_config){
