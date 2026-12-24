@@ -1,0 +1,76 @@
+//go:build nativecheck && !windows
+
+package servercheck
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/0c-biggo/0c-ime/bridge/ipc"
+	"github.com/0c-biggo/0c-ime/core/proto"
+	"github.com/0c-biggo/0c-ime/internal/settings"
+)
+
+// settings.json 選倉頡三代時，桌面外殼連的 0c-server 在 health 回報 cangjie，並照倉頡碼打字。
+// 規則本身由 internal/sessiontest 的共用案例檢查，這裡只看設定有沒有接到引擎。
+func TestCangjieInServer(t *testing.T) {
+	for _, hint := range []bool{true, false} {
+		// socket 路徑有長度上限，macOS 的 t.TempDir() 會超過。
+		dir, err := os.MkdirTemp("", "zc")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.RemoveAll(dir) })
+		// 候選窗空白鍵的規則不限制排列，其他自訂風格規則不能和倉頡並存。
+		s := settings.Default()
+		s.MixedInput, s.Toneless, s.ZhuyinErrorHint = true, true, hint
+		if err := s.ProfileAction("copy", "0c", "倉頡"); err != nil {
+			t.Fatal(err)
+		}
+		for _, kv := range [][2]string{{"style-candidate-space", "select"}, {"keyboard-layout", settings.LayoutCangjie}} {
+			if err := s.Set(kv[0], kv[1]); err != nil {
+				t.Fatalf("%s=%s：%v", kv[0], kv[1], err)
+			}
+		}
+		if err := settings.Save(filepath.Join(dir, settings.FileName), s); err != nil {
+			t.Fatal(err)
+		}
+		sock := filepath.Join(dir, "c.sock")
+		startServer(t, serverBinary(t), "-data", toyData, "-user", filepath.Join(dir, "user.json"), "-socket", sock, "-legacy-socket", "")
+		waitDial(t, sock)
+		c := dialClient(t, sock)
+		if h := c.health(); h["keyboard_layout"] != "cangjie" {
+			t.Fatalf("health：%+v", h)
+		}
+		id := c.call(ipc.Envelope{Op: ipc.OpOpen, Version: proto.Version}).Session
+		keys := func(ks ...string) (snap *proto.Snapshot) {
+			t.Helper()
+			for _, k := range ks {
+				r := c.call(ipc.Envelope{Op: ipc.OpHandle, Session: id, Req: &proto.Request{Type: proto.Key, Key: k}})
+				if !r.OK || r.Snapshot == nil {
+					t.Fatalf("%q：%+v", k, r)
+				}
+				snap = r.Snapshot
+			}
+			return snap
+		}
+		if s := keys("h", "q", "i"); s.Text() != "竹手戈" || s.Candidates == nil || s.Candidates.Items[0].Text != "我" {
+			t.Fatalf("hqi：%+v", s)
+		}
+		if s := keys(" "); s.Commit != "我" || s.Text() != "" {
+			t.Fatalf("空白送出「我」：%+v", s)
+		}
+		if s := keys("o", "n", "f", ","); s.Commit != "你，" {
+			t.Fatalf("標點先送出反白的字：%+v", s)
+		}
+		if s := keys("z", "q"); s.Bell != hint || s.Commit != "" {
+			t.Fatalf("打不出字的碼照「打錯注音時提示」（%v）響鈴：%+v", hint, s)
+		}
+		// 引擎若不接受倉頡加這項風格規則，會把設定檔當成唯讀，切換簡體就存不進去。
+		c.call(ipc.Envelope{Op: ipc.OpHandle, Session: id, Req: &proto.Request{Type: proto.OutputSimplified, On: true}})
+		if saved, err := settings.Load(filepath.Join(dir, settings.FileName)); err != nil || !saved.OutputSimplified {
+			t.Fatalf("切換簡體沒有存檔：%v", err)
+		}
+	}
+}

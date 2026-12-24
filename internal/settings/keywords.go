@@ -47,7 +47,7 @@ func keywords(key string) []string {
 	case "emoji-equals-first":
 		return []string{"Emoji"}
 	case "keyboard-layout":
-		return []string{"配置", "鍵位", "Layout", "xiaohe"}
+		return []string{"配置", "鍵位", "Layout", "xiaohe", "cangjie"}
 	case "selection-keys":
 		return []string{"候選鍵", "asdf", "qwer"}
 	case "ctrl-punctuation":

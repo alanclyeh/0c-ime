@@ -67,6 +67,15 @@ precondition(footerHasJK(#"{"items":[{"id":1,"text":"是","key":"1"}],"page":0,"
 precondition(!footerHasJK(#"{"items":[{"id":1,"text":"是","key":"1"}],"page":0,"pages":1,"highlight":0,"start":0,"length":1}"#), "no step_keys (mixed keys, pending zhuyin, asdfghjkl;) has no J/K hint even with length > 0")
 precondition(!footerHasJK(#"{"items":[{"id":1,"text":"是","key":"1"}],"page":0,"pages":1,"highlight":0,"start":0,"length":1,"step_keys":false}"#), "step_keys false has no J/K hint")
 precondition(!footerHasJK(#"{"items":[{"id":1,"text":"是"}],"page":0,"pages":1,"highlight":0}"#), "legacy payload without step_keys has no J/K hint")
+// 直排只有單字候選、沒有 J K 提示時，頁尾「1 / 1　← → 翻頁」不折成兩行，也不超出候選窗。
+do {
+    _ = footerHasJK(#"{"items":[{"id":1,"text":"我","key":"1"},{"id":2,"text":"牫","key":"2"}],"page":0,"pages":1,"highlight":0}"#)
+    let content = panel.contentView!
+    let footer = descendants(content, of: NSTextField.self).first { $0.stringValue.hasPrefix("1 / 1") }!
+    let frame = footer.convert(footer.bounds, to: content), line = ceil(footer.font!.boundingRectForFont.height)
+    precondition(frame.height < line * 1.5 && content.bounds.contains(frame.insetBy(dx: 0.5, dy: 0.5)),
+                 "single-character vertical footer stays on one line inside the panel: \(frame) in \(content.bounds), line \(line)")
+}
 
 // Grids retain stable engine IDs and actual row/column geometry. Cache the
 // rendered NSView only when an explicit output directory is supplied.

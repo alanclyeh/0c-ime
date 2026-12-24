@@ -7,6 +7,9 @@ const defaultSelectionKeys = "1234567890"
 // （不含大寫，那是 Shift＋字母），否則用預設。設定只開放 1234567890、1234qweras、asdfghjkl;，這裡只防不合用的值。
 func (s *Session) selectionKeys() string {
 	keys := s.SelectionKeys
+	if s.cangjiePending() {
+		keys = defaultSelectionKeys // 字母是倉頡碼，一律用數字選字
+	}
 	if len(keys) != s.pageSize() && !(s.pageSize() == 9 && len(keys) == 10) {
 		return defaultSelectionKeys[:s.pageSize()]
 	}

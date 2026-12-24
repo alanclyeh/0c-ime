@@ -175,7 +175,7 @@ func (s Settings) profileAvailability(p Profile) (bool, string) {
 	// A preset never silently changes the separately selected physical layout.
 	rules := p.Rules
 	// 只在比對時略過候選窗空白鍵，保留實際設定與其他規則的限制。
-	if s.pinyinFamily() {
+	if s.pinyinFamily() || s.KeyboardLayout == LayoutCangjie {
 		rules.CandidateSpace = inputstyleDefaultRules().CandidateSpace
 	}
 	if s.KeyboardLayout != LayoutStandard && rules != inputstyleDefaultRules() {

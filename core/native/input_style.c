@@ -51,7 +51,7 @@ zc_idle_keys zc_style_keys(const zc_options *o) {
         bool phonetic=zc_phonetic_key(o->layout,k);
         bool punct=zc_punct(o->layout,k)!=NULL;
         bool use=phonetic || punct || k=='`' || (k=='=' && !o->disable_emoji) ||
-                 (o->layout>=ZC_PINYIN && k>='a' && k<='z');
+                 ((zc_pinyin_family(o->layout) || o->layout==ZC_CANGJIE) && k>='a' && k<='z') || (o->layout==ZC_CANGJIE && k=='*');
         // 全形時原本交還宿主的可見鍵也要接收，交由 style_key 轉全形。
         keys.full_width[w++]=k;
         if (!use && !(mixed && !strchr("=+*%$#@|",k))) continue;

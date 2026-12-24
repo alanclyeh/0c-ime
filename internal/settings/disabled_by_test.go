@@ -9,7 +9,7 @@ func TestDisabledItemsNameTheirCause(t *testing.T) {
 	for _, sp := range specs() {
 		keys[sp.key] = true
 	}
-	for _, layout := range []string{LayoutStandard, LayoutETen, LayoutHsu} {
+	for _, layout := range []string{LayoutStandard, LayoutETen, LayoutHsu, LayoutCangjie} {
 		for _, toggle := range []string{ToggleRight, ToggleBoth, ToggleLeft, ToggleNone} {
 			s := Default()
 			s.KeyboardLayout, s.ToggleKey, s.MixedInput, s.StartMode = layout, toggle, true, StartEnglish
