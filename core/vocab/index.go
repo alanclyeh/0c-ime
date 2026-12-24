@@ -160,6 +160,18 @@ func (s *Set) Prefixed(syls []zhuyin.Syllable, limit int) []Match {
 	return out
 }
 
+// EachHan 依檔案順序列出有效的漢字自訂詞，不複製詞條。s 是 nil 時沒有詞。
+func (s *Set) EachHan(fn func(word string)) {
+	if s == nil {
+		return
+	}
+	for i, w := range s.f.Words {
+		if k, ok := s.byText[w.Text]; ok && k == i && !w.English() {
+			fn(w.Text)
+		}
+	}
+}
+
 // HasEnglish 回報 raw 是否恰好是一個英文詞（大小寫照字面）。混打時這串按鍵照字面顯示、提交（#146）。
 func (s *Set) HasEnglish(raw string) bool { return s.english[raw] }
 

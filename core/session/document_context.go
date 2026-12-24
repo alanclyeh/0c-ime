@@ -54,7 +54,11 @@ func (s *Session) confirmDocumentContext(r proto.Request) {
 	s.pendingQuiet = false
 	// 聯想只在外殼確認剛送出的字就在游標前時提示；這次送出已經提示過碼的不再蓋掉它。
 	if r.ShowHint && !quiet && s.cand == nil && s.follows() {
-		s.followHint = follow.Predict(s.model.LM.(follow.Words), s.model.Prob, s.recentText, false)
+		rest, matched := follow.Complete(s.model.Vocab.EachHan, s.model.LastUsed, s.recentText)
+		if !matched {
+			rest = follow.Predict(s.model.LM.(follow.Words), s.model.Prob, s.recentText, false)
+		}
+		s.followHint = rest
 	}
 }
 

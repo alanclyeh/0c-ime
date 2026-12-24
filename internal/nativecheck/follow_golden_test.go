@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/0c-biggo/0c-ime/core/lm"
@@ -57,6 +59,51 @@ func TestFollowFixed(t *testing.T) {
 		commands, want = append(commands, "follow\t"+c.text+"\t"+c.start), append(want, c.want)
 	}
 	commands, want = append(commands, "custom\t"+file+"\t", "follow\t子\t0"), append(want, "0", "丑")
+	// 我的詞彙補完。兩個字的詞只有一個字可比對，不走這條規則。
+	long := strings.Repeat("長", vocab.MaxWordRunes)
+	words := vocab.New()
+	var entries []vocab.Entry
+	for _, w := range []string{"王小明", "王小華", "大王小明", "李大同", "李大同學", "子丑", long} {
+		entries = append(entries, vocab.Entry{Text: w, Readings: []string{strings.TrimSpace(strings.Repeat("ㄗˇ ", len([]rune(w))))}})
+	}
+	if _, err := words.Add(entries, vocab.SourceManual, 31); err != nil {
+		t.Fatal(err)
+	}
+	saved.Reset()
+	if err := words.Save(&saved); err != nil {
+		t.Fatal(err)
+	}
+	completions := filepath.Join(t.TempDir(), "vocab.json")
+	if err := os.WriteFile(completions, saved.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	commands, want = append(commands, "custom\t"+completions+"\t"), append(want, "0")
+	complete := func(text, expected string) {
+		commands, want = append(commands, "complete\t"+text+"\t"), append(want, expected)
+	}
+	used := func(hour int, word string) {
+		commands, want = append(commands, "T\t"+strconv.Itoa(hour*3600)+"\t", "F\t我\t"+word), append(want, "0", "0")
+	}
+	complete("子", "0,")     // 只有一個字
+	complete("王", "0,")     // 只有一個字可比對
+	complete("我大王", "1,小明") // 只有一個詞符合，沒用過也提示
+	complete("王小", "1,")    // 接法不同、都沒用過
+	complete("大王小", "1,")   // 較短的後綴也算符合
+	complete("王，小明", "0,")  // 標點切開
+	complete("王小a", "0,")   // 尾端不是漢字
+	complete("王小明", "0,")   // 已經打完
+	complete("李大", "1,")    // 「同」與「同學」不同
+	complete("李大同", "1,學")  // 打完的詞不算，較長的詞仍可補
+	complete(long[:len("長長")], "1,"+long[len("長長"):])
+	used(1, "王小華")
+	complete("王小", "1,華")
+	used(2, "王小明")
+	complete("王小", "1,明")
+	used(2, "王小華") // 同一小時分不出先後
+	complete("王小", "1,")
+	used(3, "李大同學")
+	complete("李大", "1,同學")
+
 	// 常接著打別的字，原本有把握的提示就不再提示。
 	for range 30 {
 		commands, want = append(commands, "F\t我們\t天"), append(want, "0")

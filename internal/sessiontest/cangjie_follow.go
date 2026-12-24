@@ -1,12 +1,15 @@
 package sessiontest
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/0c-biggo/0c-ime/core/lexicon"
 	"github.com/0c-biggo/0c-ime/core/lm"
 	"github.com/0c-biggo/0c-ime/core/proto"
+	"github.com/0c-biggo/0c-ime/core/vocab"
 )
 
 // Follow 是聯想案例的詞庫：Pinyin 加上幾組很有把握的詞對（我→愛→你→好），與一個過半的長詞（中→中華）。
@@ -27,11 +30,36 @@ type CangjieFollow struct {
 	Neural     bool // 神經選字開著（評分器宣告需要前文）
 	Guess      bool
 	Simplified bool
+	Words      []string // 我的詞彙
+	Used       []string // 依序各在不同的整點用過
+}
+
+// VocabEntries 是 Words 的詞彙項目；讀音與倉頡補完無關，一律填佔位的音。
+func (c CangjieFollow) VocabEntries() []vocab.Entry {
+	var entries []vocab.Entry
+	for _, w := range c.Words {
+		entries = append(entries, vocab.Entry{Text: w, Readings: []string{strings.TrimSpace(strings.Repeat("ㄗˇ ", utf8.RuneCountInString(w)))}})
+	}
+	return entries
+}
+
+// UserJSON 是記著 Used 的個人資料檔。cmd 的測試依賴不能連到 core/personal，所以直接寫 JSON。
+func (c CangjieFollow) UserJSON() []byte {
+	used := map[string]any{}
+	for i, w := range c.Used {
+		used[w] = map[string]any{"Short": 1, "Long": 1, "Updated": (i + 1) * 3600}
+	}
+	b, err := json.Marshal(map[string]any{"Format": 8, "EvidenceByWord": used})
+	if err != nil {
+		panic(err)
+	}
+	return b
 }
 
 // RunCangjieFollow 用同一份案例檢查倉頡的聯想。畫面比 RunCangjie 多一項：⇥ 後面是快照的 suggestion。
 // @confirm 是外殼確認上一次送出的字就在游標前、也會顯示提示（提示只在這時出現），@lost 是外殼發現游標不在那裡了。
 func RunCangjieFollow(t *testing.T, open func(*testing.T, CangjieFollow) func(proto.Request) proto.Snapshot) {
+	long := strings.Repeat("中", vocab.MaxWordRunes-2)
 	for _, c := range []struct {
 		name  string
 		opt   CangjieFollow
@@ -94,6 +122,20 @@ func RunCangjieFollow(t *testing.T, open func(*testing.T, CangjieFollow) func(pr
 		{"外殼沒說會顯示就不提示，Tab 交給 App", CangjieFollow{}, []cangjieStep{{"h q i Space @unshown", "我⏎"}, {"Tab", "↩"}}},
 		{"關閉聯想", CangjieFollow{Off: true}, []cangjieStep{{"h q i Space @confirm", "我⏎"}, {"Tab", "↩"}}},
 		{"依前文選字關閉時不提示", CangjieFollow{ContextOff: true}, []cangjieStep{{"h q i Space @confirm", "我⏎"}, {"Tab", "↩"}}},
+		{"我的詞彙優先，打出兩個字後提示剩下的部分", CangjieFollow{Words: []string{"我愛中華"}}, []cangjieStep{
+			{"h q i Space @confirm", "我⏎ ⇥愛"}, {"Tab @confirm", "愛⏎ ⇥中華"},
+			{"Tab", "中華⏎"}, {"@confirm", ""},
+		}},
+		{"兩個字的詞不走詞彙規則", CangjieFollow{Words: []string{"我中"}}, []cangjieStep{{"h q i Space @confirm", "我⏎ ⇥愛"}}},
+		{"多個詞都沒用過就不提示", CangjieFollow{Words: []string{"我愛中", "我愛華"}}, []cangjieStep{
+			{"h q i Space @confirm Tab @confirm", "我愛⏎"}, {"Tab", "↩"},
+		}},
+		{"多個詞提示最近用過的", CangjieFollow{Words: []string{"我愛中", "我愛華"}, Used: []string{"我愛中", "我愛華"}}, []cangjieStep{
+			{"h q i Space @confirm Tab @confirm", "我愛⏎ ⇥華"},
+		}},
+		{"詞比八個字長也整個補完", CangjieFollow{Words: []string{"我愛" + long}}, []cangjieStep{
+			{"h q i Space @confirm Tab @confirm", "我愛⏎ ⇥" + long}, {"Tab", long + "⏎"},
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			handle := open(t, c.opt)

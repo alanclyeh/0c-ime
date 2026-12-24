@@ -61,6 +61,15 @@ func (m *Model) VocabEnglishWords(raw string, limit int) []string {
 	return m.Vocab.EnglishPrefix(raw, limit)
 }
 
+// LastUsed 回傳最近一次學到 w 的時間（整點的 Unix 秒），沒有使用紀錄時是 -1。
+// 讀的是 EvidenceByWord：Updated 只在學到這個詞時寫入，衰減與清理不改它。
+func (m *Model) LastUsed(w string) int64 {
+	if e, ok := m.Store.EvidenceByWord[w]; ok {
+		return e.Updated
+	}
+	return -1
+}
+
 // IsVocab 回報 w 是否為自訂詞。
 func (m *Model) IsVocab(w string) bool {
 	if m.vocabLen() == 0 {

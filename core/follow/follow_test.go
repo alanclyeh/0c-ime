@@ -72,3 +72,37 @@ func TestPredictUsesGivenProbability(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestComplete(t *testing.T) {
+	used := map[string]int64{}
+	words := []string{"王小明", "王小華", "大王小明", "王小明星"}
+	each := func(fn func(string)) {
+		for _, w := range words {
+			fn(w)
+		}
+	}
+	last := func(w string) int64 {
+		if at, ok := used[w]; ok {
+			return at
+		}
+		return -1
+	}
+	check := func(name, text, rest string, matched bool) {
+		t.Helper()
+		if got, ok := Complete(each, last, text); got != rest || ok != matched {
+			t.Errorf("%s：%q 得到 %q %v，應為 %q %v", name, text, got, ok, rest, matched)
+		}
+	}
+	check("只有一個字可比對", "王", "", false)
+	check("前面是別的字也算", "我大王", "小明", true)
+	check("接法不同又都沒用過", "王小", "", true)
+	check("標點之後重新開始", "王，小明", "", false)
+	check("尾端不是漢字", "王小a", "", false)
+	check("打完的詞不算", "王小明", "星", true)
+	used["王小華"] = 1
+	check("提示用過的", "王小", "華", true)
+	used["王小明"], used["大王小明"] = 2, 2
+	check("最近的幾個詞接法相同", "大王小", "明", true)
+	used["王小明星"] = 2
+	check("最近的幾個詞接法不同", "王小", "", true)
+}

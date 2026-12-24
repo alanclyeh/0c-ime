@@ -70,6 +70,7 @@ bool zc_confirm_document(zc_session *s, zc_request r, bool composing) {
     s->pending_quiet=false;
     // 聯想只在外殼確認剛送出的字就在游標前時提示；這次送出已經提示過碼的不再蓋掉它。
     if (!r.show_hint || quiet || s->options || !zc_follows(s)) return true;
+    if (zc_follow_complete(s->model,s->confirmed.recent,s->follow)) return true;
     return zc_follow(s->d->lm,s->model,s->confirmed.recent,false,s->follow);
 }
 

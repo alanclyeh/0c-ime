@@ -3,13 +3,17 @@
 package nativecheck
 
 import (
+	"bytes"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/0c-biggo/0c-ime/core/follow"
 	"github.com/0c-biggo/0c-ime/core/lexicon"
 	"github.com/0c-biggo/0c-ime/core/personal"
+	"github.com/0c-biggo/0c-ime/core/vocab"
 	"github.com/0c-biggo/0c-ime/internal/datapack"
 )
 
@@ -57,6 +61,66 @@ func TestFollow(t *testing.T) {
 		learned = append(learned, [2]string{"今天", "氣"}, [2]string{"他", "們"})
 	}
 	compareFollow(t, modelFiles(t, t.TempDir()), personal.NewModel(lex, sys), texts, learned...)
+}
+
+// 我的詞彙補完：兩個引擎對同一份詞彙與使用紀錄的回答相同。
+func TestFollowComplete(t *testing.T) {
+	lex, sys := testModel(t)
+	m := personal.NewModel(lex, sys)
+	words := vocab.New()
+	var entries []vocab.Entry
+	var texts []string
+	lex.EachSurface(func(w string, _ []lexicon.Entry) {
+		for _, word := range []string{w + "天氣", "今天" + w} {
+			n := len([]rune(word))
+			entries = append(entries, vocab.Entry{Text: word, Readings: []string{strings.TrimSpace(strings.Repeat("ㄗˇ ", n))}})
+			r := []rune(word)
+			for i := range r {
+				texts = append(texts, string(r[:i+1]), "我"+string(r[:i+1]), "，"+string(r[:i+1]))
+			}
+		}
+	})
+	entries = entries[:min(len(entries), vocab.MaxBatchItems)]
+	if _, err := words.Add(entries, vocab.SourceManual, 31); err != nil {
+		t.Fatal(err)
+	}
+	m.Vocab = words
+	var saved bytes.Buffer
+	if err := words.Save(&saved); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "vocab.json")
+	if err := os.WriteFile(file, saved.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	commands, want := []string{"custom\t" + file + "\t"}, []string{"0"}
+	for i, e := range entries {
+		if i%3 != 0 {
+			continue
+		}
+		hour := int64(1+i%5) * 3600
+		m.AdvanceTime(hour)
+		m.LearnFollow("我", e.Text)
+		commands = append(commands, "T\t"+strconv.FormatInt(hour, 10)+"\t", "F\t我\t"+e.Text)
+		want = append(want, "0", "0")
+	}
+	shown := 0
+	for _, text := range texts {
+		rest, matched := follow.Complete(words.EachHan, m.LastUsed, text)
+		commands, want = append(commands, "complete\t"+text+"\t"), append(want, strconv.Itoa(btoi(matched))+","+rest)
+		if rest != "" {
+			shown++
+		}
+	}
+	got := decodeLines(t, modelFiles(t, t.TempDir()), commands)[1:]
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("%q C %q，Go %q", commands[i], got[i], want[i])
+		}
+	}
+	if shown == 0 {
+		t.Fatal("沒有任何提示，測不出東西")
+	}
 }
 
 // 用完整資料包走過 repo 的說明文字，每個字之後兩個引擎的提示都相同。

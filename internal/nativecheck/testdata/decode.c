@@ -721,6 +721,10 @@ int run_driver(int argc, char **argv) {
             char next[ZC_FOLLOW_BYTES];
             if (!zc_follow(lm,personal,first,*second=='1',next)) return 3;
             puts(next);
+        } else if (!strcmp(line,"complete")) {
+            char rest[ZC_COMPLETE_BYTES];
+            bool matched=zc_follow_complete(personal,first,rest);
+            printf("%d,%s\n",matched,rest);
         } else if (!strcmp(line,"cangjie_near")) {
             zc_cangjie_guess *near;
             size_t count;

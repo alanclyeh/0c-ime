@@ -4642,7 +4642,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
             zc_close_private_palette(s)) zc_close_menu(s);
     }
     // 這次請求之前畫面上的聯想；上面的私人欄位與暫停已經收掉。
-    char offered[ZC_FOLLOW_BYTES]="";
+    char offered[ZC_COMPLETE_BYTES]="";
     if (r.action!=ZC_VIEW && r.action!=ZC_DISPLAY) {
         strcpy(offered,s->follow);
         *s->follow=0;
@@ -4694,7 +4694,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
     case ZC_KEY: {
         if (*offered && (!strcmp(r.key,"Tab") || !strcmp(r.key,"Escape"))) {
             // Tab 插入的字下面照倉頡選好的字直接送出。
-            if (*r.key=='T' && !insert_text(s,offered)) return false;
+            if (*r.key=='T' && (!reserve(s,s->n+ZC_CUSTOM_LENGTH) || !insert_text(s,offered))) return false;
             break;
         }
         bool edit=!strcmp(r.key,"Backspace") || !strcmp(r.key,"Escape");

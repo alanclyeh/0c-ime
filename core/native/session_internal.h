@@ -82,7 +82,7 @@ struct zc_session {
     size_t tail_count;
     bool document_enabled, digit_left;
     zc_document confirmed, pending;
-    char follow[ZC_FOLLOW_BYTES]; // 畫面上的聯想；只在下一個請求之前有效
+    char follow[ZC_COMPLETE_BYTES]; // 畫面上的聯想；只在下一個請求之前有效
     bool pending_quiet; // 待確認的這次送出已經提示過碼，不再聯想
     uint64_t request_id, pending_id;
     char *predictions[ZC_PREDICTIONS];
