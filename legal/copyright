@@ -100,7 +100,8 @@ Files: core/cangjie/cj3.tsv
 Copyright: 2025 朱邦復（發明）/倉頡之友·馬來西亞（修訂）/倉頡三代補完計劃（修訂）
 License: Expat
 Comment: Cangjie3-Plus（commit 26a3e71f6328ab3aa0505304803bb8d8092ee785）的 cj3-30000.txt，
- 由 scripts/cangjie_table.go 轉成每行「碼<Tab>字」並依字頻排列同碼字，碼與字不變。
+ 由 scripts/cangjie_table.go 轉成每行「碼<Tab>字」並依字頻排列同碼字，
+ 罕用字多一欄標記，碼與字不變。
 
 Files: platforms/linux-fcitx5/third_party/nlohmann/*
 Copyright: 2013-2023 Niels Lohmann <https://nlohmann.me>

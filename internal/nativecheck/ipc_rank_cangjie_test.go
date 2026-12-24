@@ -22,6 +22,9 @@ func TestCangjieRank(t *testing.T) {
 		if rank.English {
 			flags |= 4 // 英文模式自動補字
 		}
+		if rank.HideRare {
+			flags |= ipcHideRare
+		}
 		p := basicStyle()
 		p.Behavior.CapsLockEnglish = true
 		s := styledModelBox(t, sessiontest.Pinyin, flags, m, p)

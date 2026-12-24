@@ -58,10 +58,10 @@ $(NATIVE_OUT)/alnum.inc: core/english/alnum.tsv
 	@mkdir -p $(NATIVE_OUT)
 	awk -F '\t' '/^#/ || !NF {next} $$1 !~ /^[a-z0-9]+$$/ || $$2 !~ /^(literal|keys)$$/ {exit 1} {printf "{\"%s\",%s},\n", $$1, ($$2=="literal" ? "TOKEN" : "KEYS")}' $< > $@.tmp && mv $@.tmp $@
 
-# 碼表每行是「碼<Tab>字」（core/cangjie/README.md）。
+# 碼表每行是「碼<Tab>字」，罕用字多一欄 r（core/cangjie/README.md）。
 $(NATIVE_OUT)/cangjie.inc: core/cangjie/cj3.tsv
 	@mkdir -p $(NATIVE_OUT)
-	LC_ALL=C awk -F '\t' '/^#/ || !NF {next} NF!=2 || $$1 !~ /^[a-z]+$$/ || length($$1)>5 || length($$2)>4 || $$2 ~ /["\\]/ {exit 1} {printf "{\"%s\",\"%s\"},\n", $$1, $$2}' $< > $@.tmp && mv $@.tmp $@
+	LC_ALL=C awk -F '\t' '/^#/ || !NF {next} NF>3 || NF<2 || (NF==3 && $$3!="r") || $$1 !~ /^[a-z]+$$/ || length($$1)>5 || length($$2)>4 || $$2 ~ /["\\]/ {exit 1} {printf "{\"%s\",\"%s\",%d},\n", $$1, $$2, NF==3}' $< > $@.tmp && mv $@.tmp $@
 
 $(NATIVE_OUT)/zhconv.inc: scripts/native_zhconv_table.py $(wildcard internal/simplified/opencc/*.txt)
 	@mkdir -p $(NATIVE_OUT)

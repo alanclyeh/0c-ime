@@ -170,6 +170,8 @@ type Session struct {
 	toneRefused   *refusedTone // 這次請求擋下的聲調（#300）；下一個請求開始時移到 toneRetry
 	toneRetry     *refusedTone // 上一個請求擋下的聲調：這次在同一處再按同一個聲調就照舊收下
 	bell          bool         // 這次請求擋下了按鍵：快照的 Bell，送出後清掉
+	// HideRare 由宿主依「隱藏罕用字」設定：倉頡先不列罕用字，按 Tab 展開。
+	HideRare bool
 	// DocumentContextOff 由宿主依使用者設定：外殼送來的前文確認一律忽略，不以前文選字。
 	DocumentContextOff bool
 	// SpaceInsertsSpace 由宿主依使用者設定（關閉「空白鍵選字」）：注音打完後空白插入半形空白、↓ 選字，
@@ -266,6 +268,8 @@ type Session struct {
 	pyKeys string
 	// cjCode 是倉頡鍵盤（cangjie.go）打到一半的碼，它的字放在 cand。
 	cjCode string
+	// cjRare 是這個碼收起來的罕用字，按 Tab 才接到 cand 後面（HideRare）。
+	cjRare []string
 	// cjTyped 是看得出打錯時照打的鍵，含不收的鍵，猜字用；空字串表示不猜。
 	cjTyped string
 	// 查碼（cangjie_lookup.go）打到一半的注音，以及打完聲調的讀音。cjCode 是 cangjieLookup 時才有意義。

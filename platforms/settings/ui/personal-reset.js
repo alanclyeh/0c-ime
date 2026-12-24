@@ -26,6 +26,7 @@
   // ctx：h、clear、invoke、toast；onDone() 在清除成功後呼叫（vocab.js 重新讀「靈犀學到的」與「不再學的詞」）。
   window.ZcPersonalReset = function (ctx) {
     const { h, clear, invoke, toast } = ctx;
+    const bt = (text) => window.ZcBrand(ctx.platform ? ctx.platform() : '').text(text);
     const st = { ask: false, busy: false, done: false };
     let root = null;
 
@@ -65,7 +66,7 @@
       }, st.busy ? '清除中…' : '清除…');
       root.append(h('div', { class: 'card' }, h('div', { class: 'row' },
         h('div', {}, h('div', { class: 'label', id: 'label-personal-reset' }, TEXT.label),
-          h('div', { class: 'desc' }, st.done ? TEXT.done : TEXT.desc)),
+          h('div', { class: 'desc' }, st.done ? TEXT.done : bt(TEXT.desc))),
         button)));
       // 確認出現時焦點先放在「取消」（連按兩下不會誤清），取消後回到「清除…」。
       if (st.ask) {

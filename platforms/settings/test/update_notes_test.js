@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 globalThis.window = globalThis;
+require('../ui/brand.js');
 require('../ui/update-notes.js');
 const notes = window.ZcUpdateNotes;
 
@@ -127,6 +128,15 @@ test('入口：0.2.19 起的 0c-update 才有 notes 命令；由套件管理員�
   for (const none of [null, undefined, {}, { features: null }]) assert.strictEqual(notes.enabled(none), false);
 });
 
-test('完整更新紀錄的網址是官網那一頁（Rust 的 open_url 只放行這一個）', () => {
-  assert.strictEqual(notes.MORE_URL, 'https://0c.biggo.com/updates/');
+test('完整更新紀錄：Linux／Windows 開官網那一頁，macOS 開 repo 的 releases', () => {
+  const h = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat() });
+  for (const [platform, url] of [
+    ['linux/x86_64', 'https://0c.biggo.com/updates/'], ['windows/x86_64', 'https://0c.biggo.com/updates/'],
+    ['macos/aarch64', 'https://github.com/alanclyeh/0cj-ime/releases'],
+  ]) {
+    let opened = null;
+    const link = notes.build(h, null, (u) => { opened = u; }, platform).kids[0].kids[0];
+    link.attrs.onclick();
+    assert.deepStrictEqual([opened, link.attrs.title], [url, url], platform);
+  }
 });

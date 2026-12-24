@@ -3433,10 +3433,12 @@ typedef struct {
     const char *text;
     double uni, slip, score; // 單字頻率、手誤的分數（只有猜字用），以及排序用的總分
     size_t at;
+    bool rare; // 收起來的罕用字，排在要列出的字後面
 } cangjie_row;
 
 static int cangjie_order(const void *a, const void *b) {
     const cangjie_row *x=a, *y=b;
+    if (x->rare!=y->rare) return x->rare-y->rare;
     if (x->score!=y->score) return x->score<y->score ? 1 : -1;
     return (x->at>y->at)-(x->at<y->at);
 }
@@ -3537,20 +3539,43 @@ static bool cangjie_guess_menu(zc_session *s) {
     return ok;
 }
 
-static bool cangjie_menu(zc_session *s) {
-    zc_close_menu(s);
-    if (!*s->cj) return true;
-    if (looking_up(s)) return lookup_menu(s);
-    if (*s->cj_typed) return cangjie_guess_menu(s);
-    bool wild=zc_cangjie_wild(s->cj), ok=true;
+// 目前的碼的字。前 shown 個要列出，後面是收起來的罕用字；全是罕用字時全部列出。
+// rows 由呼叫者釋放，沒有字時是 NULL。記憶體不足時回傳 false。
+static bool cangjie_rows(zc_session *s, cangjie_row **out, size_t *count, size_t *shown) {
+    bool wild=zc_cangjie_wild(s->cj);
     uint16_t *found=NULL;
-    size_t at=0, n=0, best=0;
+    size_t at=0, n=0, rare=0;
     if (wild) { if (!zc_cangjie_match(s->cj,&found,&n)) return false; }
     else n=zc_cangjie_lookup(s->cj,&at);
     cangjie_row *rows=n ? malloc(n*sizeof(*rows)) : NULL;
     if (n && !rows) { free(found); return false; }
-    for (size_t i=0; i<n; ++i) rows[i]=cangjie_char(s,found ? found[i] : at+i,i);
+    for (size_t i=0; i<n; ++i) {
+        size_t row=found ? found[i] : at+i;
+        rows[i]=cangjie_char(s,row,i);
+        rows[i].rare=s->opt.hide_rare && zc_cangjie_rare(row);
+        if (!wild) rows[i].score=0; // 直接打的碼照碼表順序
+        rare+=rows[i].rare;
+    }
     free(found);
+    if (n) qsort(rows,n,sizeof(*rows),cangjie_order);
+    for (size_t i=0; i<n; ++i) rows[i].score=rows[i].uni;
+    *out=rows;
+    *count=n;
+    *shown=rare<n ? n-rare : n;
+    return true;
+}
+
+static bool cangjie_menu(zc_session *s) {
+    zc_close_menu(s);
+    s->cj_more=false;
+    if (!*s->cj) return true;
+    if (looking_up(s)) return lookup_menu(s);
+    if (*s->cj_typed) return cangjie_guess_menu(s);
+    bool wild=zc_cangjie_wild(s->cj), ok=true;
+    cangjie_row *rows;
+    size_t total, n, best=0;
+    if (!cangjie_rows(s,&rows,&total,&n)) return false;
+    s->cj_more=n<total;
     if (wild) {
         ok=cangjie_offer_sorted(s,rows,n);
         free(rows);
@@ -3566,6 +3591,18 @@ static bool cangjie_menu(zc_session *s) {
     for (size_t i=0; ok && i<n; ++i) ok=zc_offer(s,text(rows[i].text),s->cursor,0,true);
     free(rows);
     s->highlight=best;
+    return ok;
+}
+
+// 把收起來的罕用字接在候選後面，反白不動。
+static bool cangjie_expand(zc_session *s) {
+    cangjie_row *rows;
+    size_t n, shown;
+    if (!cangjie_rows(s,&rows,&n,&shown)) return false;
+    bool ok=true;
+    for (size_t i=shown; ok && i<n; ++i) ok=zc_offer(s,text(rows[i].text),s->cursor,0,true);
+    free(rows);
+    s->cj_more=false;
     return ok;
 }
 
@@ -3730,6 +3767,7 @@ static bool cangjie_key(zc_session *s, const char *k, zc_snapshot *out, bool *us
         return cangjie_menu(s);
     }
     if (!strcmp(k," ")) return choose(s,s->highlight);
+    if (!strcmp(k,"Tab") && s->cj_more) return cangjie_expand(s);
     *used=false;
     // 標點先送出反白的字，再照一般規則打標點。其他按鍵交給選單。
     if (k[1] || !zc_punct(s->opt.layout,(unsigned char)*k)) return true;

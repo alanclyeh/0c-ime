@@ -313,7 +313,7 @@ func keepRightShift(base string) bool {
 	wrote := false
 	err := autoupdate.WithLock(base, "settings-write.lock", func() error {
 		var err error
-		wrote, err = settings.KeepToggleKey(settingsFile(base), settings.ToggleRight)
+		wrote, err = keepToggleKeyUnlessImported(base, settingsFile(base))
 		return err
 	})
 	if err != nil {

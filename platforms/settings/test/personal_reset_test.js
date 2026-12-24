@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 globalThis.window = globalThis;
+require('../ui/brand.js');
 require('../ui/personal-reset.js');
 const L = window.ZcPersonalResetLogic;
 

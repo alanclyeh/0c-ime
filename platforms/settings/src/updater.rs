@@ -84,7 +84,7 @@ pub fn find_updater(
     if let Some(dir) = system_libexec {
         candidates.push(dir.join(updater_name()));
     }
-    candidates.into_iter().find(|p| usable(p)).ok_or_else(|| "找不到 0c-update；請重新安裝靈犀注音".to_string())
+    candidates.into_iter().find(|p| usable(p)).ok_or_else(|| format!("找不到 0c-update；請重新安裝{}", if cfg!(target_os = "macos") { " 0cj" } else { "靈犀注音" }))
 }
 
 fn valid_key(key: &str) -> bool {
@@ -245,16 +245,23 @@ pub fn update_notes_args() -> (Vec<String>, u64) {
     (vec!["notes".to_string(), "-json".to_string()], 30)
 }
 
-/// 設定視窗本身不離開本機頁面（local_origin），外部網址交給系統瀏覽器；只放行三種：Hugging Face 的模型頁
+/// 設定視窗本身不離開本機頁面（local_origin），外部網址交給系統瀏覽器；只放行四種：Hugging Face 的模型頁
 /// （0c-update models status 的 url）、官網的說明文件（#362，0c-update settings 每一項的 help_url，
 /// `https://0c.biggo.com/guide/settings/#<設定鍵名>`），以及官網的完整更新紀錄（#410，更新頁的連結，
-/// 就是 `https://0c.biggo.com/updates/` 這一個網址，不帶路徑、參數或錨點）。字元限制在網址路徑用得到的範圍，
+/// 就是 `https://0c.biggo.com/updates/` 這一個網址，不帶路徑、參數或錨點），以及 0cj 的 repo 首頁、issues 與
+/// releases 三個網址（macOS 版用）。字元限制在網址路徑用得到的範圍，
 /// 不會被當成參數或指令；說明文件可以帶一個錨點，只能是小寫英數與 `-`（設定的鍵名）。
 pub fn browser_url(url: &str) -> Result<&str, String> {
     const HUGGING_FACE: &str = "https://huggingface.co/";
     const GUIDE: &str = "https://0c.biggo.com/guide/";
     const UPDATES: &str = "https://0c.biggo.com/updates/";
-    if url == UPDATES {
+    // macOS 版（0cj）的說明、回報與更新紀錄在自己的 repo（ui/brand.js），只放行這三個網址本身。
+    const REPO_PAGES: [&str; 3] = [
+        "https://github.com/alanclyeh/0cj-ime",
+        "https://github.com/alanclyeh/0cj-ime/issues",
+        "https://github.com/alanclyeh/0cj-ime/releases",
+    ];
+    if url == UPDATES || REPO_PAGES.contains(&url) {
         return Ok(url);
     }
     let path_ok = |path: &str| {
@@ -269,7 +276,11 @@ pub fn browser_url(url: &str) -> Result<&str, String> {
                 None => path_ok(rest),
             }
         } else {
-            return Err("只能開啟 Hugging Face、靈犀注音說明文件或更新紀錄的網址".to_string());
+            return Err(if cfg!(target_os = "macos") {
+                "只能開啟 Hugging Face 或 0cj 的 GitHub 頁面".to_string()
+            } else {
+                "只能開啟 Hugging Face、靈犀注音說明文件或更新紀錄的網址".to_string()
+            });
         };
     if ok {
         Ok(url)
@@ -904,6 +915,32 @@ mod tests {
             "https://0c.biggo.com/download/",
             "https://evil.example/updates/",
             "https://0c.biggo.com/updates/ --flag",
+        ] {
+            assert!(browser_url(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn browser_url_allows_only_the_listed_repo_pages() {
+        for ok in [
+            "https://github.com/alanclyeh/0cj-ime",
+            "https://github.com/alanclyeh/0cj-ime/issues",
+            "https://github.com/alanclyeh/0cj-ime/releases",
+        ] {
+            assert_eq!(browser_url(ok), Ok(ok));
+        }
+        for bad in [
+            "http://github.com/alanclyeh/0cj-ime",
+            "https://github.com/alanclyeh/0cj-ime/",
+            "https://github.com/alanclyeh/0cj-ime/issues/new",
+            "https://github.com/alanclyeh/0cj-ime/issues?q=1",
+            "https://github.com/alanclyeh/0cj-ime/releases/download/x/y.pkg",
+            "https://github.com/alanclyeh/0cj-ime/#readme",
+            "https://github.com/alanclyeh/0cj-ime-evil",
+            "https://github.com/alanclyeh",
+            "https://github.com/evil/0cj-ime",
+            "https://github.com.evil.example/alanclyeh/0cj-ime",
+            "https://github.com/alanclyeh/0cj-ime --flag",
         ] {
             assert!(browser_url(bad).is_err(), "{bad:?}");
         }

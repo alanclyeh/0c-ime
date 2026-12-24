@@ -16,6 +16,7 @@ window.ZcVocab = function (ctx) {
   const KIND = { phrase: '常一起用', reading: '你選過的寫法' };
   // 文字檔格式、貼上的解析與詞的檢查在 vocab-text.js（#255，node 測試）。
   const VT = window.ZcVocabText;
+  const bt = (text) => window.ZcBrand(ctx.platform ? ctx.platform() : '').text(text);
   // 英文詞（#146）：終端機指令、工具名。沒有讀音，中英混打時打出完全相同的字母（大小寫照字面）就照英文送出；英文模式自動補字打前幾個字母（不分大小寫）就建議（#247）。
   const isEnglish = VT.isEnglish;
   const wordProblem = VT.wordProblem;
@@ -144,7 +145,7 @@ window.ZcVocab = function (ctx) {
     el.count = h('span', { class: 'vcount muted' });
     el.tabs = {};
     const tabBar = h('div', { class: 'tabs', role: 'tablist', 'aria-label': '詞彙分類' },
-      [['words', '我加的詞'], ['learned', '靈犀學到的'], ['phrases', '我的片語'], ['misses', '常打錯的字']].map(([key, label]) => {
+      [['words', '我加的詞'], ['learned', bt('靈犀學到的')], ['phrases', '我的片語'], ['misses', '常打錯的字']].map(([key, label]) => {
         el.tabs[key] = h('button', {
           type: 'button', role: 'tab', class: 'tab', id: 'vtab-' + key, 'aria-controls': 'vpanel-' + key,
           onclick: () => setTab(key), onkeydown: tabKeys,
@@ -204,7 +205,7 @@ window.ZcVocab = function (ctx) {
     el.io = h('div', {});
     el.root = h('div', { class: 'vocab' },
       h('div', { class: 'vtitle' }, h('h1', {}, '我的詞彙'), h('div', { class: 'vio' }, el.exportButton, el.importButton, el.fileInput)),
-      h('p', { class: 'lead' }, '加進來的人名、術語打得出來，也看得到靈犀自己學到了什麼。', ctx.helpLink ? ctx.helpLink() : null),
+      h('p', { class: 'lead' }, bt('加進來的人名、術語打得出來，也看得到靈犀自己學到了什麼。'), ctx.helpLink ? ctx.helpLink() : null),
       el.io, tabBar, el.notices, el.panels.words, el.panels.learned, el.panels.phrases, el.panels.misses,
       h('h2', {}, '最近變更'), el.batches, el.ai, el.undo);
     section.append(el.root);
@@ -611,7 +612,7 @@ window.ZcVocab = function (ctx) {
       const [words, phrases] = await Promise.all([allWords(), allPhrases()]);
       if (!words.length && !phrases.length) toast('還沒有詞彙可以匯出。', 'warn');
       else {
-        const r = await invoke('export_vocab', { text: VT.format({ words, phrases }) });
+        const r = await invoke('export_vocab', { text: VT.format({ words, phrases, platform: ctx.platform() }) });
         v.exported = { path: r.path, words: words.length, phrases: phrases.length };
       }
     } catch (error) {
@@ -927,7 +928,7 @@ window.ZcVocab = function (ctx) {
       ? h('button', { type: 'button', class: 'link', 'data-k': 'show-forgotten', onclick: () => setLearnedView('forgotten') }, '不再學的詞（' + num(v.forgottenCount) + '）›')
       : null;
     el.learned.append(h('div', { class: 'vhead' },
-      h('p', { class: 'muted vlead' }, '靈犀從你的選字自動學到的詞。可以勾選多個一起處理，做錯了按底部提示的「復原」。'), link));
+      h('p', { class: 'muted vlead' }, bt('靈犀從你的選字自動學到的詞。可以勾選多個一起處理，做錯了按底部提示的「復原」。')), link));
     el.learned.append(h('dl', { class: 'vhelp muted' },
       h('dt', {}, '保留'), h('dd', {}, '變成「我加的詞」，一直留著。'),
       h('dt', {}, '移除'), h('dd', {}, '清掉這個詞的學習紀錄。之後照常打字、選字，還會再學回來。'),
@@ -960,7 +961,7 @@ window.ZcVocab = function (ctx) {
 
   function drawForgottenNow() {
     el.learned.append(h('div', { class: 'vhead' },
-      h('button', { type: 'button', class: 'link vback', 'data-k': 'back-learned', onclick: () => setLearnedView('learned') }, '‹ 靈犀學到的'),
+      h('button', { type: 'button', class: 'link vback', 'data-k': 'back-learned', onclick: () => setLearnedView('learned') }, bt('‹ 靈犀學到的')),
       h('strong', { class: 'vsubtitle' }, '不再學的詞')));
     el.learned.append(h('p', { class: 'muted vlead' }, '你按過「不再學」或「忘記」、在候選窗用 ' + undoKey() + ' 忘記的詞，以及舊版刪掉的自訂詞，打字時都不會自動學它們。按「恢復學習」之後，照常打字、選字就會再學回來；已經清掉的紀錄不會回來。'));
     if (v.learnedError) {
@@ -1302,7 +1303,7 @@ window.ZcVocab = function (ctx) {
     const auth = 'Authorization: Bearer ' + token;
     switch (tool) {
       case 'chat': return [
-        '我的電腦上有靈犀注音的個人詞庫 API。',
+        bt('我的電腦上有靈犀注音的個人詞庫 API。'),
         '文件：' + (view.openapi_url || base + '/openapi.json'),
         '呼叫時加標頭 ' + auth,
         '請把我接下來給你的文字裡的人名、公司名和專有名詞挑出來，',

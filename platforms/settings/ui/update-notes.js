@@ -8,8 +8,7 @@
 (function () {
   'use strict';
 
-  // 官網的完整更新紀錄；Rust 的 open_url 只放行這個網址（platforms/settings/src/updater.rs 的 browser_url）。
-  const MORE_URL = 'https://0c.biggo.com/updates/';
+  // 完整更新紀錄的網址依平台（brand.js）；Rust 的 open_url 只放行列出的網址（platforms/settings/src/updater.rs 的 browser_url）。
   // 與 internal/releasenotes 的上限相同（MaxShown、MaxItems、MaxItemRunes）；0c-update 已經限制過，這裡是第二道。
   const MAX_VERSIONS = 12;
   const MAX_ITEMS = 40;
@@ -81,10 +80,11 @@
 
   // 那一塊畫面。h 是 app.js 的節點產生函式，open 是開官網的函式。內容放在高度有上限、可以捲動的框裡，
   // 版本再多也不會把頁面其他部分推到很遠；框可以用 Tab 取得焦點，再用方向鍵捲動。
-  function build(h, view, open) {
+  function build(h, view, open, platform) {
+    const moreUrl = window.ZcBrand(platform).updatesUrl;
     const link = h('button', {
-      type: 'button', class: 'link notes-more', 'data-focus': 'update-history', title: MORE_URL,
-      'aria-label': '完整更新紀錄（在瀏覽器開啟）', onclick: () => open(MORE_URL),
+      type: 'button', class: 'link notes-more', 'data-focus': 'update-history', title: moreUrl,
+      'aria-label': '完整更新紀錄（在瀏覽器開啟）', onclick: () => open(moreUrl),
     }, '完整更新紀錄', h('span', { 'aria-hidden': 'true' }, ' ↗'));
     if (!view) return h('div', { class: 'notes', 'data-notes': 'none' }, h('p', { class: 'notes-foot' }, link));
     const blocks = view.versions.map((version) => h('section', { class: 'notes-version', 'data-version': version.version },
@@ -102,5 +102,5 @@
         view.more ? h('span', { class: 'muted' }, '還有 ' + view.more + ' 個較早的版本沒有列出。') : null, link));
   }
 
-  window.ZcUpdateNotes = { model, key, enabled, build, MORE_URL };
+  window.ZcUpdateNotes = { model, key, enabled, build };
 })();

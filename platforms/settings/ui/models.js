@@ -224,7 +224,7 @@
       // 有進行中的作業時，下面的進度列就是狀態，不再重複一句。
       if (!op) root.append(h('div', { class: 'notice' + (sum.tone === 'warn' ? '' : ' info'), role: 'status' }, h('p', {}, sum.text)));
       if (runtimeMissing(s)) {
-        root.append(h('div', { class: 'notice' }, h('p', {}, '缺少推論程式，模型裝好也無法使用。請重新安裝靈犀注音。')));
+        root.append(h('div', { class: 'notice' }, h('p', {}, window.ZcBrand(ctx.platform()).text('缺少推論程式，模型裝好也無法使用。請重新安裝靈犀注音。'))));
       }
       if (s.last_error && s.last_error.message && !op) {
         const canceled = s.last_error.code === 'canceled';
