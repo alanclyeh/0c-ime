@@ -4,6 +4,7 @@ package nativecheck
 
 import (
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -132,6 +133,17 @@ func TestCangjie(t *testing.T) {
 			open = "s-both"
 		}
 		return openProbe(t, sessiontest.Pinyin, fmt.Sprintf("%s\t5\t%d,0,%d,%s", open, flags, opt.Columns, opt.SelectionKeys)).send
+	})
+}
+
+// 走完整的引擎行程，left_class 照外殼的 JSON 進來。
+func TestCangjieSpace(t *testing.T) {
+	sessiontest.RunCangjieSpace(t, func(t *testing.T, latin, digits, autocomplete bool) func(proto.Request) proto.Snapshot {
+		flags := ipcCangjieLayout | spacingFlags(latin, digits)
+		if autocomplete {
+			return mixedDataBox(t, englishBoundaryData(t), flags|ipcAutocomplete, false, "").send
+		}
+		return startDataBox(t, sessionData(t, sessiontest.Pinyin), filepath.Join(t.TempDir(), "user.json"), flags|ipcNoErrorHint, false).send
 	})
 }
 

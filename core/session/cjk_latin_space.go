@@ -3,6 +3,9 @@ package session
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
+
+	"github.com/0c-biggo/0c-ime/core/proto"
 )
 
 // spaceCJKLatin（#273，設定「中英文之間自動加空格」）在同一次送出的文字裡，漢字與 ASCII 英文字母直接相連的地方
@@ -72,6 +75,67 @@ func verbatimInside(text string, verbatim []string) []bool {
 		}
 	}
 	return inside
+}
+
+// 以下三個讓空格跨越兩次送出與中英切換：外殼回報游標前一個字的類別（proto.Request.LeftClass）時才作用。
+
+// spaceBetween：類別 left 的字後面接 r 時要不要補。
+func (s *Session) spaceBetween(left string, r rune) bool {
+	switch left {
+	case proto.LeftHan:
+		return s.CJKLatinSpace && isASCIILetter(r) || s.CJKDigitSpace && isASCIIDigit(r)
+	case proto.LeftLatin:
+		return s.CJKLatinSpace && isHan(r)
+	case proto.LeftDigit:
+		return s.CJKDigitSpace && isHan(r)
+	}
+	return false
+}
+
+// takeSpacedKey 處理原本要交還應用程式的按鍵：它是英數字、前面是漢字（這次送出的結尾，或外殼回報的游標前一個字）
+// 而且要補空格時，改由引擎送出，空格才插得進去。其他情況照舊交還。
+func (s *Session) takeSpacedKey(k, commit string) (handled bool, out string) {
+	if c, ok := proto.KeypadChar(k); ok {
+		k = string(c)
+	}
+	if s.leftClass == "" || len(k) != 1 {
+		return false, commit
+	}
+	left := s.leftClass
+	if commit != "" {
+		left = classAtEnd(commit)
+	}
+	if left != proto.LeftHan || !s.spaceBetween(left, rune(k[0])) {
+		return false, commit
+	}
+	return true, commit + k
+}
+
+// spaceAfterLeft 在送出的文字跟游標前一個字之間補空格；之後組字若接著，游標前就是這次送出的結尾。
+func (s *Session) spaceAfterLeft(commit string) string {
+	if s.leftClass == "" {
+		return commit
+	}
+	if first, _ := utf8.DecodeRuneInString(commit); s.spaceBetween(s.leftClass, first) {
+		commit = " " + commit
+	}
+	s.leftClass = classAtEnd(commit)
+	return commit
+}
+
+// classAtEnd 是非空字串 text 結尾的類別，同外殼回報 LeftClass 的分法。
+func classAtEnd(text string) string {
+	r, n := utf8.DecodeLastRuneInString(text)
+	before, _ := utf8.DecodeLastRuneInString(text[:len(text)-n])
+	switch {
+	case isHan(r):
+		return proto.LeftHan
+	case isASCIILetter(r):
+		return proto.LeftLatin
+	case isASCIIDigit(r) || r == '%' && isASCIIDigit(before):
+		return proto.LeftDigit
+	}
+	return proto.LeftOther
 }
 
 // isHan：漢字（unicode.Han，含擴充區與相容表意文字）；注音符號、假名、全形標點不算。

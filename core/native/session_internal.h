@@ -82,6 +82,7 @@ struct zc_session {
     zc_tail *tails[ZC_TAIL_HISTORY];
     size_t tail_count;
     bool document_enabled, digit_left;
+    zc_left left; // 游標前一個字的類別；只在沒有組字時由請求更新，送出後是送出文字的結尾
     zc_document confirmed, pending;
     char follow[ZC_COMPLETE_BYTES]; // 畫面上的聯想；只在下一個請求之前有效
     bool pending_quiet; // 待確認的這次送出已經提示過碼，不再聯想
@@ -228,6 +229,8 @@ void zc_document_tail(zc_session *s, zc_document *out);
 void zc_offer_document(zc_session *s, zc_document next);
 bool zc_output(zc_session *s, bool punctuate, zc_document *next);
 bool zc_space_commit(zc_session *s);
+// 游標前一個字與這次送出（或原本要交還的按鍵 key）之間的空格，只在外殼回報過類別時作用。
+bool zc_space_left(zc_session *s, const char *key, bool *handled);
 bool zc_resolve_segment(zc_session *s, segment g, bool for_output, zc_syllable *out);
 void zc_clear_verbatim(zc_session *s);
 void zc_remember_palette(zc_session *s, const char *word);

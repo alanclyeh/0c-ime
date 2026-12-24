@@ -75,6 +75,9 @@ typedef enum {
     ZC_FORGET, ZC_UNLEARN, ZC_LITERAL, ZC_ACCEPT_COMPLETION, ZC_UNHANDLED
 } zc_action;
 
+// 同 proto.Request.LeftClass。
+typedef enum { ZC_LEFT_UNKNOWN, ZC_LEFT_OTHER, ZC_LEFT_HAN, ZC_LEFT_LATIN, ZC_LEFT_DIGIT } zc_left;
+
 typedef struct {
     zc_action action;
     // LITERAL 用 length 指定尾端打過的音節數。它和 ACCEPT_COMPLETION、指定整句的 COMMIT 都以 key 傳入文字。
@@ -90,6 +93,7 @@ typedef struct {
     bool digit_known, digit_before; // 外殼可在未組字時告知游標前是否為半形數字
     bool restore; // ZC_TOGGLE 立即切回注音，外殼已確認中間沒有其他操作
     bool show_hint; // ZC_CONTEXT：外殼會顯示回應的 suggestion，倉頡聯想只在這時提示
+    zc_left left; // 游標前一個字的類別（自動加空格）；ZC_LEFT_UNKNOWN 是外殼沒回報
 } zc_request;
 
 enum { ZC_NINE_MAX=12 };

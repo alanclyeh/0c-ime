@@ -148,3 +148,65 @@ bool zc_space_commit(zc_session *s) {
     }
     return true;
 }
+
+static bool letter(uint32_t r) { return (r>='a' && r<='z') || (r>='A' && r<='Z'); }
+
+static bool space_between(const zc_options *opt, zc_left left, uint32_t r) {
+    switch (left) {
+    case ZC_LEFT_HAN: return space_next_to(opt,r);
+    case ZC_LEFT_LATIN: return opt->cjk_latin_space && zc_is_han(r);
+    case ZC_LEFT_DIGIT: return opt->cjk_digit_space && zc_is_han(r);
+    default: return false;
+    }
+}
+
+// 非空字串結尾的類別。
+static zc_left left_at_end(const char *text) {
+    const char *p=text, *end=text+strlen(text);
+    uint32_t r=0, before=0;
+    while (p<end) {
+        before=r;
+        if (!zc_next_scalar(&p,end,&r)) return ZC_LEFT_UNKNOWN;
+    }
+    if (zc_is_han(r)) return ZC_LEFT_HAN;
+    if (letter(r)) return ZC_LEFT_LATIN;
+    if (digit(r) || (r=='%' && digit(before))) return ZC_LEFT_DIGIT;
+    return ZC_LEFT_OTHER;
+}
+
+// 同 core/session 的 takeSpacedKey、spaceCommit 與 spaceAfterLeft。
+bool zc_space_left(zc_session *s, const char *key, bool *handled) {
+    if (!s->opt.cjk_latin_space && !s->opt.cjk_digit_space) return true;
+    bool commit=s->commit && *s->commit;
+    if (key && !*handled && s->left!=ZC_LEFT_UNKNOWN) {
+        if (!strncmp(key,"KP",2)) key+=2;
+        if (*key && !key[1] &&
+            (commit ? left_at_end(s->commit) : s->left)==ZC_LEFT_HAN &&
+            space_between(&s->opt,ZC_LEFT_HAN,(unsigned char)*key)) {
+            size_t n=commit ? strlen(s->commit) : 0;
+            char *joined=realloc(s->commit,n+2);
+            if (!joined) return false;
+            joined[n]=*key;
+            joined[n+1]=0;
+            s->commit=joined;
+            commit=true;
+            *handled=true;
+        }
+    }
+    if (!commit) return true;
+    if (!zc_space_commit(s)) return false;
+    if (s->left==ZC_LEFT_UNKNOWN) return true;
+    const char *p=s->commit;
+    uint32_t first;
+    if (zc_next_scalar(&p,p+strlen(p),&first) && space_between(&s->opt,s->left,first)) {
+        size_t n=strlen(s->commit);
+        char *spaced=malloc(n+2);
+        if (!spaced) return false;
+        *spaced=' ';
+        memcpy(spaced+1,s->commit,n+1);
+        free(s->commit);
+        s->commit=spaced;
+    }
+    s->left=left_at_end(s->commit);
+    return true;
+}

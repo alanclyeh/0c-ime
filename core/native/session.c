@@ -4397,6 +4397,7 @@ static zc_session *touch_copy(zc_session *s) {
     t->comp.base=s->comp.base;
     t->pending_keys=s->pending_keys;
     t->digit_left=s->digit_left;
+    t->left=s->left;
     t->confirmed=s->confirmed;
     t->document_enabled=s->document_enabled;
     t->privacy=s->privacy;
@@ -4651,6 +4652,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
     if (!reserve(s,s->n+16+extra*4+s->py_n+s->run_count+strlen(*s->accepted ? s->accepted : s->latin))) return false;
     s->privacy = r.private_input || (composing(s) && s->privacy);
     if (r.digit_known && !composing(s)) s->digit_left=r.digit_before;
+    if (!composing(s)) s->left=r.left;
     bool private_input=s->privacy; // commit 會重設組字狀態
     if (r.private_input || (r.action==ZC_PAUSE && r.on)) {
         zc_clear_document(s);
@@ -4867,7 +4869,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         zc_offer_document(s,next);
         if (keep) s->pending_quiet=quiet;
     }
-    if (s->commit && !private_input && !zc_space_commit(s)) return false;
+    if (!private_input && !zc_space_left(s,r.action==ZC_KEY ? r.key : NULL,&out->handled)) return false;
     if (!composing(s)) zc_clear_verbatim(s);
     if (s->segment_dirty && !s->options && !zc_resegment(s)) return false;
     out->personal_changed |= s->palette_changed;
