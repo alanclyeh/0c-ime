@@ -113,7 +113,7 @@
 - 每個輸入框分別以 `ZC_CONTEXT`、`context_enabled=true`、`on=false` 宣告支援前文確認。提交快照帶有非零 `context_id` 時，外殼確認送出的文字仍緊鄰游標左側，才在同一輸入框開始下一次組字前送 `ZC_CONTEXT`、`on=true` 和該次的 `context_id`。換欄位或無法確認時送 `on=false` 清除。私密輸入、暫停、確認碼錯誤或重複確認都會清除前文。`document_context_off` 可停用確認。
 - 統計選字和補全只在組字開頭使用確認過的末詞。`zc_options.document_weight` 控制末詞與句首機率的混合，宿主可傳入桌面預設值 0.1。值為零或超出 (0, 1] 時停用這項評分。用 `zc_set_document_weight` 更新現有輸入框。
 - 沒有組字或開啟中的選單時，`ZC_PREDICT` 最多列出八個[聯想詞](predict.c)。有已確認的末詞時合併系統與個人詞對，否則列出句首詞並標示 `kind="start"`。下一次互動用 `ZC_SELECT` 的 `index` 傳回候選 ID。私密輸入、暫停與英文模式不列出聯想詞。見[逐鍵對照與固定快照](../../internal/nativecheck/predict_test.go)。
-- [`zc_follow`](follow.h) 從最近送出的文字猜接下來的字詞，把每一種切法依機率算進去，超過一半才回傳。給逐字送出的倉頡用，輸入流程還沒有接上。規則同 Go 的 [`core/follow`](../follow/follow.go)，見[對照測試](../../internal/nativecheck/follow_test.go)。
+- [`zc_follow`](follow.h) 從最近送出的文字猜接下來的字詞，把每一種切法依機率算進去，超過一半才回傳。給逐字送出的倉頡用：外殼以 `ZC_CONTEXT` 確認剛送出的字在游標前、並設 `show_hint` 之後，快照的 `suggestion` 提示它，Tab 接受、Esc 關閉，「顯示中文補全提示」關閉時不提示。規則同 Go 的 [`core/follow`](../follow/follow.go)，見[對照測試](../../internal/nativecheck/follow_test.go)。
 
 ## 送出時轉簡體與加空格
 

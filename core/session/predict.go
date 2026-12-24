@@ -155,14 +155,14 @@ func (s *Session) commitPrediction(words []string, left string, id int) (string,
 	if !s.paused && !s.private && left != "" {
 		s.lastLearn = s.model.Undoable(func() { s.model.LearnFollow(left, w) })
 	}
-	neural := s.neuralCommitContext(w)
+	neural := s.recentCommit(w)
 	s.reset()
 	if utf8.RuneCountInString(w) <= decode.MaxWordLen {
 		s.pendingLeft = w
 		s.pendingContextID = uint64(s.rev + 1)
 	}
 	if neural != "" {
-		s.pendingNeural = neural
+		s.pendingRecent = neural
 		s.pendingContextID = uint64(s.rev + 1)
 	}
 	return s.output(w, w, nil), true

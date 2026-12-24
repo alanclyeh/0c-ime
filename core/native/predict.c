@@ -21,13 +21,13 @@ void zc_document_scoring(zc_session *s, size_t start) {
 
 // 已確認的上次前文加上本次補完標點的繁體文字，只保留評分器看得到的尾端。
 void zc_document_text(const zc_session *s, const char *word, zc_document *next) {
-    if (!s->opt.rerank || !s->opt.rerank->context_runes || !*word || !s->document_enabled || s->privacy ||
-        s->paused || s->english) return;
-    size_t left=s->opt.rerank->context_runes;
+    size_t left=s->opt.rerank ? s->opt.rerank->context_runes : 0;
+    if (zc_follows(s)) left=ZC_SEQ_CONTEXT; // 神經選字關著時聯想也要
+    if (!left || !*word || !s->document_enabled || s->privacy || s->paused || s->english) return;
     if (left>ZC_SEQ_CONTEXT) left=ZC_SEQ_CONTEXT;
-    char *p=next->neural+sizeof(next->neural)-1;
+    char *p=next->recent+sizeof(next->recent)-1;
     *p=0;
-    const char *parts[]={word,s->confirmed.neural};
+    const char *parts[]={word,s->confirmed.recent};
     for (size_t j=0; j<2 && left; ++j) {
         const char *start=parts[j], *end=start+strlen(start), *q=end;
         while (q>start && left) {
@@ -36,38 +36,45 @@ void zc_document_text(const zc_session *s, const char *word, zc_document *next) 
             --left;
         }
         size_t bytes=end-q;
-        if (bytes>(size_t)(p-next->neural)) return;
+        if (bytes>(size_t)(p-next->recent)) return;
         p-=bytes;
         memcpy(p,q,bytes);
     }
-    memmove(next->neural,p,strlen(p)+1);
+    memmove(next->recent,p,strlen(p)+1);
 }
 
 void zc_clear_document(zc_session *s) {
-    if (*s->confirmed.word || *s->confirmed.neural) s->dirty=true;
+    if (*s->confirmed.word || *s->confirmed.recent) s->dirty=true;
     s->confirmed=s->pending=(zc_document){0};
     s->pending_id=0;
+    s->pending_quiet=false;
+    *s->follow=0;
 }
 
-void zc_confirm_document(zc_session *s, zc_request r, bool composing) {
+bool zc_confirm_document(zc_session *s, zc_request r, bool composing) {
     if (s->opt.document_context_off) {
         s->document_enabled=false;
         zc_clear_document(s);
-        return;
+        return true;
     }
     if (r.context_enabled) s->document_enabled=true;
     if (!r.on || composing || s->privacy || s->paused || s->english ||
         !r.context_id || r.context_id!=s->pending_id) {
         zc_clear_document(s);
-        return;
+        return true;
     }
+    bool quiet=s->pending_quiet;
     s->confirmed=s->pending;
     s->pending=(zc_document){0};
     s->pending_id=0;
+    s->pending_quiet=false;
+    // 聯想只在外殼確認剛送出的字就在游標前時提示；這次送出已經提示過碼的不再蓋掉它。
+    if (!r.show_hint || quiet || s->options || !zc_follows(s)) return true;
+    return zc_follow(s->d->lm,s->model,s->confirmed.recent,false,s->follow);
 }
 
 void zc_offer_document(zc_session *s, zc_document next) {
-    if (!*next.word && !*next.neural) return;
+    if (!*next.word && !*next.recent) return;
     s->pending=next;
     s->pending_id=s->request_id;
 }

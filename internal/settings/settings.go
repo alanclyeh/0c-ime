@@ -875,6 +875,14 @@ func (s Settings) disabledReasonOn(goos, key string) string {
 	if s.KeyboardLayout == LayoutCangjie && cangjieUnused(key) {
 		return cangjieReason
 	}
+	if s.KeyboardLayout == LayoutCangjie {
+		switch {
+		case key == "space-selects" || key == "esc-clear":
+			return cangjieFixedReason
+		case key == "chinese-completion" && !s.DocumentContext:
+			return cangjieContextReason // 引擎不記送出的字，沒有聯想的依據
+		}
+	}
 	switch key {
 	case "mixed-input", "emoji-shortcut", "emoji-equals-first":
 		if s.KeyboardLayout == LayoutETen {
@@ -944,12 +952,21 @@ const shuangpinMixedReason = "小鶴雙拼時關閉"
 // 「依前文選字」照常作用在同碼的字與萬用字元。
 const cangjieReason = "倉頡時關閉"
 
+// cangjieFixedReason：倉頡一律空白選字、Esc 清掉整組碼，這兩項開或關都一樣，畫成固定開啟。
+const cangjieFixedReason = "倉頡固定開啟"
+
+// cangjieContextReason：倉頡的聯想看最近送出的字，「依前文選字」關著時引擎不記。
+const cangjieContextReason = "依前文選字關閉時不提示"
+
+// cangjieCompletionDescription 是倉頡時「顯示中文補全提示」的說明：它在倉頡是聯想的開關。
+const cangjieCompletionDescription = "字送出後有把握時提示接下來的字詞，按 Tab 接受。"
+
 // cangjieUnused 列出倉頡時不作用的設定。「打錯注音時提示」不在內：打不出字的碼照它決定要不要響鈴。
 func cangjieUnused(key string) bool {
 	switch key {
-	case "mixed-input", "toneless", "space-selects", // 字母都是倉頡碼，空白一律選字
-		"punctuation", "chinese-completion", "right-accepts-rewrite", // 整句選字
-		"candidate-cursor", "advance-after-select", "esc-clear": // 組字：字選好就送出，沒有整段組字
+	case "mixed-input", "toneless", // 字母都是倉頡碼
+		"punctuation", "right-accepts-rewrite", // 整句選字
+		"candidate-cursor", "advance-after-select": // 組字：字選好就送出，沒有整段組字
 		return true
 	}
 	return strings.HasPrefix(key, "fuzzy-") // 近音的字
@@ -974,7 +991,7 @@ func disabledBy(reason string) string {
 		return rule // 輸入習慣的規則（#233）
 	}
 	switch reason {
-	case "倚天 41 鍵時關閉", "許氏排列時關閉", pinyinMixedReason, shuangpinMixedReason, cangjieReason:
+	case "倚天 41 鍵時關閉", "許氏排列時關閉", pinyinMixedReason, shuangpinMixedReason, cangjieReason, cangjieFixedReason:
 		return "keyboard-layout"
 	case startModeLockedReason, shiftTapUnusedReason:
 		return "toggle-key"
@@ -982,6 +999,8 @@ func disabledBy(reason string) string {
 		return "toneless"
 	case allSymbolsCtrlReason, allSymbolsTonelessReason: // #282
 		return "shift-symbol-halfwidth"
+	case cangjieContextReason:
+		return "document-context"
 	case mixedSpaceReason, zhuyinHintMixedReason: // #288、#300
 		return "mixed-input"
 	}
@@ -1395,19 +1414,22 @@ func (s Settings) itemsOn(goos string) []Item {
 			continue
 		}
 		reason := s.disabledReasonOn(goos, sp.key)
-		value, effective := sp.value(s), ""
+		value, effective, description := sp.value(s), "", sp.description
+		if sp.key == "chinese-completion" && s.KeyboardLayout == LayoutCangjie {
+			description = cangjieCompletionDescription
+		}
 		if sp.key == "start-mode" && reason != "" && value != StartZhuyin {
 			effective = StartZhuyin
 		}
 		// #282：Ctrl＋標點固定開啟，標準注音暫停聲調選填。設定程式把停用的開關畫成關閉，固定開啟的要帶 effective 才畫成開，
 		// 設定檔本來就是 on 時也要帶。
-		if reason == allSymbolsCtrlReason {
+		if reason == allSymbolsCtrlReason || reason == cangjieFixedReason {
 			effective = "on"
 		}
 		if reason == allSymbolsTonelessReason {
 			effective = "off"
 		}
-		out = append(out, Item{Key: sp.key, Type: "choice", Values: sp.values, Default: sp.def, Value: value, Label: sp.label, Description: sp.description,
+		out = append(out, Item{Key: sp.key, Type: "choice", Values: sp.values, Default: sp.def, Value: value, Label: sp.label, Description: description,
 			Disabled: reason != "", DisabledReason: reason, DisabledBy: disabledBy(reason), Effective: effective, ValueLabels: s.valueLabels(sp.key),
 			ValueHints: s.valueHints(goos, sp.key), HelpURL: HelpURL(sp.key), Keywords: keywords(sp.key)})
 	}

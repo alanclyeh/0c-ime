@@ -108,3 +108,23 @@ func TestCangjieRank(t *testing.T) {
 		return s.Handle, func() []string { return contexts }
 	})
 }
+
+func TestCangjieFollow(t *testing.T) {
+	sessiontest.RunCangjieFollow(t, func(t *testing.T, opt sessiontest.CangjieFollow) func(proto.Request) proto.Snapshot {
+		lex, sys := sessiontest.Follow()
+		s := New(personal.NewModel(lex, sys))
+		s.SetLayout(layout.Cangjie)
+		s.CangjieFollow, s.CangjieGuess, s.DocumentContextOff = !opt.Off, opt.Guess, opt.ContextOff
+		if opt.Neural {
+			s.Rerank = rerank.Options{ContextRunes: rerank.MaxContextRunes}
+		}
+		if opt.Simplified {
+			conv, err := simplified.TW2S()
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.Simplified = conv
+		}
+		return s.Handle
+	})
+}

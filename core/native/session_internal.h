@@ -10,6 +10,7 @@
 #include "nine.h"
 #include "spatial.h"
 #include "cangjie.h"
+#include "follow.h"
 
 // 許氏按鍵能改變先前的聲母。暫存到字面文字時把組音器連同退格歷史移交給輸入框。
 typedef struct hsu_history {
@@ -63,7 +64,7 @@ enum { FACES, KAOMOJI, FIRST_SYMBOL };
 enum { ZC_PREDICTIONS=8, ZC_CONTEXT_WORD=8 };
 typedef struct {
     char word[4*ZC_CONTEXT_WORD+1];
-    char neural[4*ZC_SEQ_CONTEXT+1];
+    char recent[4*ZC_SEQ_CONTEXT+1]; // 最近送出的文字，給需要前文的評分器與倉頡聯想
 } zc_document;
 
 enum { ZC_TAIL_BYTES=48, ZC_TAIL_HISTORY=16 };
@@ -81,6 +82,8 @@ struct zc_session {
     size_t tail_count;
     bool document_enabled, digit_left;
     zc_document confirmed, pending;
+    char follow[ZC_FOLLOW_BYTES]; // 畫面上的聯想；只在下一個請求之前有效
+    bool pending_quiet; // 待確認的這次送出已經提示過碼，不再聯想
     uint64_t request_id, pending_id;
     char *predictions[ZC_PREDICTIONS];
     size_t prediction_count;
@@ -179,6 +182,11 @@ struct zc_session {
     zc_ranking ranking;
 };
 
+// 倉頡聯想開著：送出的字在外殼確認後提示接下來的字詞。
+static inline bool zc_follows(const zc_session *s) {
+    return s->opt.layout==ZC_CANGJIE && !s->opt.chinese_completion_off;
+}
+
 bool zc_repair_hint(zc_session *s, size_t start);
 bool zc_accept_repair(zc_session *s);
 bool zc_undo_repair(zc_session *s);
@@ -209,7 +217,7 @@ const char *zc_english_left(zc_session *s, size_t start);
 void zc_document_scoring(zc_session *s, size_t start);
 void zc_document_text(const zc_session *s, const char *text, zc_document *next);
 void zc_clear_document(zc_session *s);
-void zc_confirm_document(zc_session *s, zc_request r, bool composing);
+bool zc_confirm_document(zc_session *s, zc_request r, bool composing);
 void zc_document_tail(zc_session *s, zc_document *out);
 void zc_offer_document(zc_session *s, zc_document next);
 bool zc_output(zc_session *s, bool punctuate, zc_document *next);
