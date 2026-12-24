@@ -3508,13 +3508,12 @@ static bool cangjie_menu(zc_session *s) {
 // 把收起來的罕用字接在候選後面，反白不動。
 static bool cangjie_expand(zc_session *s) {
     cangjie_row *rows;
-    size_t n, shown, highlight=s->highlight;
+    size_t n, shown;
     if (!cangjie_rows(s,&rows,&n,&shown)) return false;
     bool ok=true;
     for (size_t i=shown; ok && i<n; ++i) ok=zc_offer(s,text(rows[i].text),s->cursor,0,true);
     free(rows);
     s->cj_more=false;
-    s->highlight=highlight;
     return ok;
 }
 

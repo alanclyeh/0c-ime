@@ -260,7 +260,7 @@ func runningValues(info map[string]string) map[string]string {
 	case "false":
 		out["zhuyin-error-hint"] = "off"
 	}
-	switch info["cangjie_hide_rare"] {
+	switch info["cangjie_hide_rare"] { // 只有倉頡三代時引擎才回報
 	case "true":
 		out["cangjie-hide-rare"] = "on"
 	case "false":

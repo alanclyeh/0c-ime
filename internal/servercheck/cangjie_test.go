@@ -5,6 +5,7 @@ package servercheck
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/0c-biggo/0c-ime/bridge/ipc"
@@ -40,7 +41,7 @@ func TestCangjieInServer(t *testing.T) {
 		startServer(t, serverBinary(t), "-data", toyData, "-user", filepath.Join(dir, "user.json"), "-socket", sock, "-legacy-socket", "")
 		waitDial(t, sock)
 		c := dialClient(t, sock)
-		if h := c.health(); h["keyboard_layout"] != "cangjie" {
+		if h := c.health(); h["keyboard_layout"] != "cangjie" || h["cangjie_hide_rare"] != strconv.FormatBool(hint) {
 			t.Fatalf("health：%+v", h)
 		}
 		id := c.call(ipc.Envelope{Op: ipc.OpOpen, Version: proto.Version}).Session

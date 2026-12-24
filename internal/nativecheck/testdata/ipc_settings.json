@@ -29,8 +29,7 @@
     "version": "dev",
     "vocab_keys": "true",
     "vocab_state": "loaded",
-    "zhuyin_error_hint": "true",
-    "cangjie_hide_rare": "true"
+    "zhuyin_error_hint": "true"
   },
   "profiles": {
     "0c": {

@@ -137,6 +137,8 @@ static bool input_info(zc_service *s, zc_ipc_info *out) {
     static const char *const layouts[]={"standard","eten","hsu","pinyin","xiaohe","cangjie"};
     const zc_options *o=zc_engine_settings(s->engine);
     if ((unsigned)o->layout>ZC_CANGJIE) return false;
+    // 只在倉頡時作用，其他排列不回報，設定程式就不會標示待套用。
+    if (o->layout==ZC_CANGJIE && !zc_ipc_info_set(out,"cangjie_hide_rare",boolean(o->hide_rare))) return false;
     return zc_ipc_info_set(out,"keyboard_layout",layouts[o->layout]) &&
         zc_ipc_info_set(out,"ctrl_punctuation",boolean(o->ctrl_punct)) &&
         zc_ipc_info_set(out,"ctrl_punctuation_keys",ZC_CTRL_PUNCT_KEYS) &&
@@ -149,7 +151,6 @@ static bool input_info(zc_service *s, zc_ipc_info *out) {
         zc_ipc_info_set(out,"english_autocomplete",boolean(o->english_autocomplete)) &&
         zc_ipc_info_set(out,"toneless",boolean(o->toneless)) &&
         zc_ipc_info_set(out,"zhuyin_error_hint",boolean(o->error_hint)) &&
-        zc_ipc_info_set(out,"cangjie_hide_rare",boolean(o->hide_rare)) &&
         zc_ipc_info_set(out,"personal_learning",boolean(!o->no_learning)) &&
         zc_ipc_info_set(out,"document_context",boolean(!o->document_context_off)) &&
         zc_ipc_info_set(out,"esc_clear",boolean(!o->esc_keep_composition)) &&

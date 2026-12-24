@@ -662,7 +662,7 @@ check "許氏時契約只標示混打與不打聲調停用並附原因，值保�
 import json,sys
 items={x['key']:x for x in json.load(open(sys.argv[1]))['items']}
 disabled=[k for k,x in items.items() if x.get('disabled') and k!='start-mode']
-ok=disabled==['mixed-input','toneless'] and items['mixed-input'].get('disabled_reason')=='許氏排列時關閉' and items['mixed-input']['value']=='on'
+ok=disabled==['mixed-input','toneless','cangjie-hide-rare'] and items['mixed-input'].get('disabled_reason')=='許氏排列時關閉' and items['mixed-input']['value']=='on'
 ok=ok and items['toneless'].get('disabled_reason')=='許氏排列時關閉'  # 不打聲調只在標準排列有效（#150）
 ok=ok and items['keyboard-layout']['value']=='hsu' and items['keyboard-layout']['values']==['standard','eten','hsu','pinyin','xiaohe','cangjie']
 ok=ok and items['keyboard-layout'].get('value_labels',{}).get('hsu')=='許氏'
@@ -690,7 +690,7 @@ check "漢語拼音時契約只標示混打停用並附原因，值保留，不�
 import json,sys
 items={x['key']:x for x in json.load(open(sys.argv[1]))['items']}
 disabled=[k for k,x in items.items() if x.get('disabled') and k!='start-mode']
-ok=disabled==['mixed-input'] and items['mixed-input'].get('disabled_reason')=='漢語拼音時關閉' and items['mixed-input']['value']=='on'
+ok=disabled==['mixed-input','cangjie-hide-rare'] and items['mixed-input'].get('disabled_reason')=='漢語拼音時關閉' and items['mixed-input']['value']=='on'
 ok=ok and items['toneless']['value']=='on' and not items['toneless'].get('disabled')
 ok=ok and items['keyboard-layout']['value']=='pinyin' and items['keyboard-layout'].get('value_labels',{}).get('pinyin')=='漢語拼音'
 sys.exit(0 if ok else 1)
@@ -706,7 +706,7 @@ check "小鶴雙拼時契約只標示混打停用並附原因，值保留，不�
 import json,sys
 items={x['key']:x for x in json.load(open(sys.argv[1]))['items']}
 disabled=[k for k,x in items.items() if x.get('disabled') and k!='start-mode']
-ok=disabled==['mixed-input'] and items['mixed-input'].get('disabled_reason')=='小鶴雙拼時關閉' and items['mixed-input']['value']=='on'
+ok=disabled==['mixed-input','cangjie-hide-rare'] and items['mixed-input'].get('disabled_reason')=='小鶴雙拼時關閉' and items['mixed-input']['value']=='on'
 ok=ok and items['toneless']['value']=='on' and not items['toneless'].get('disabled')
 kl=items['keyboard-layout']
 ok=ok and kl['value']=='xiaohe' and kl.get('value_labels',{}).get('xiaohe')=='小鶴雙拼' and 'nihc' in kl.get('value_hints',{}).get('xiaohe','')
