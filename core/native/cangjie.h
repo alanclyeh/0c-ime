@@ -26,6 +26,9 @@ typedef struct { uint16_t row; double slip; } zc_cangjie_guess;
 bool zc_cangjie_near(const char *keys, zc_cangjie_guess **guesses, size_t *count);
 // 碼本身有字，或再打下去還可能有字。可以含萬用字元。
 bool zc_cangjie_viable(const char *code);
+// 字 text 的所有碼在碼表的位置，順序同 Go 的 cangjie.CodesOf。回傳個數，碼表沒有這個字時是 0。
+enum { ZC_CANGJIE_CODES=8 };
+size_t zc_cangjie_codes(const char *text, size_t rows[ZC_CANGJIE_CODES]);
 // 把最多 ZC_CANGJIE_CODE 個小寫字母或萬用字元換成字根。
 void zc_cangjie_radicals(const char *code, char out[ZC_CANGJIE_TEXT]);
 

@@ -28,6 +28,7 @@ import (
 //   - * 是萬用字元，代表零到多個字根。只有 * 時不列候選；選了字就提示它的碼（「我：竹手戈 hqi」），
 //     下次可以直接打。只有 * 時接著打數字或標點，* 就是字面的星號，先放進組字再照一般規則處理那一鍵（5*3）；
 //     只要一個 * 時按空白或 Enter，或用數字鍵盤的 *。
+//   - ** 用注音查碼（cangjie_lookup.go）。
 //   - Backspace 刪一碼、Esc 清掉碼、Enter 照字面送出字母（同漢語拼音）。
 //   - 倉頡沒有整句組字：每個請求結束時，選好的字、標點與符號都直接送出（cangjieDone）。
 
@@ -37,20 +38,25 @@ func (s *Session) cangjiePending() bool { return s.cjCode != "" }
 // setCangjie 把碼換成 code 並開它的候選，空字串表示結束打碼。typed 不是空字串時由照打的鍵猜字。
 func (s *Session) setCangjie(code, typed string) {
 	s.cjCode, s.cjTyped, s.cjRare, s.cand = code, typed, nil, nil
-	chars, highlight := cangjie.Lookup(code), 0
-	if strings.Contains(code, cangjie.Wildcard) {
+	var chars, notes []string
+	highlight := 0
+	switch {
+	case code == cangjieLookup: // 查碼不收罕用字：查的多半正是少用字
+		chars = s.cangjieSort(s.lookupChars(), nil)
+		notes = lookupNotes(chars)
+	case strings.Contains(code, cangjie.Wildcard):
 		chars, _ = cangjie.Match(code)
 		chars, s.cjRare = s.splitRare(s.cangjieByFrequency(chars, nil))
 		chars = s.cangjieRerank(chars, nil)
-	} else if typed != "" {
-		chars = s.cangjieGuess(chars, typed)
-	} else {
-		chars, s.cjRare = s.splitRare(chars)
+	case typed != "":
+		chars = s.cangjieGuess(cangjie.Lookup(code), typed)
+	default:
+		chars, s.cjRare = s.splitRare(cangjie.Lookup(code))
 		highlight = s.cangjieHighlight(chars)
 	}
 	if len(chars) > 0 {
 		s.openSymbols(chars, s.cursor, 0, false)
-		s.cand.cursor = highlight
+		s.cand.cursor, s.cand.notes = highlight, notes
 	}
 }
 
@@ -196,9 +202,20 @@ func (s *Session) cangjieGuess(chars []string, typed string) []string {
 	return s.cangjieSort(chars, slip)
 }
 
-// endCangjie 在選了候選 char 後結束打碼。用萬用字元找到或猜到的字提示它的碼。
+// eraseCangjie 刪一碼。查碼時刪注音。
+func (s *Session) eraseCangjie() {
+	if s.cjCode == cangjieLookup {
+		s.eraseLookup()
+		return
+	}
+	s.setCangjie(s.cjCode[:len(s.cjCode)-1], "")
+}
+
+// endCangjie 在選了候選 char 後結束打碼。用萬用字元找到或猜到的字提示它的碼，查碼的字提示所有的碼。
 func (s *Session) endCangjie(char string) {
-	if s.cjTyped != "" && !slices.Contains(cangjie.Lookup(s.cjCode), char) {
+	if s.cjCode == cangjieLookup {
+		s.cangjieNotice(char, cangjie.CodesOf(char)...)
+	} else if s.cjTyped != "" && !slices.Contains(cangjie.Lookup(s.cjCode), char) {
 		for _, g := range cangjie.Near(s.cjTyped) {
 			if g.Char == char {
 				s.cangjieNotice(char, g.Code)
@@ -206,7 +223,7 @@ func (s *Session) endCangjie(char string) {
 			}
 		}
 	}
-	if strings.Contains(s.cjCode, cangjie.Wildcard) {
+	if s.cjCode != cangjieLookup && strings.Contains(s.cjCode, cangjie.Wildcard) {
 		chars, codes := cangjie.Match(s.cjCode)
 		if i := slices.Index(chars, char); i >= 0 {
 			s.cangjieNotice(char, codes[i])
@@ -215,8 +232,8 @@ func (s *Session) endCangjie(char string) {
 	s.cjCode, s.cjTyped, s.cjRare = "", "", nil
 }
 
-func (s *Session) cangjieNotice(char, code string) {
-	s.notices = append(s.notices, char+"："+cangjie.Radicals(code)+" "+code)
+func (s *Session) cangjieNotice(char string, codes ...string) {
+	s.notices = append(s.notices, char+"："+codeText(codes...))
 }
 
 // cangjieKey 在倉頡鍵盤處理一個按鍵。回傳 false 時照一般規則繼續：沒在打碼時的標點與符號選單，
@@ -232,10 +249,15 @@ func (s *Session) cangjieKey(k string) bool {
 	if s.cand == nil {
 		s.setCangjie(s.cjCode, s.cjTyped) // 宿主關過候選窗（proto.Close）時重開
 	}
+	if s.cjCode == cangjieLookup {
+		return s.lookupKey(k)
+	}
 	_, keypad := proto.KeypadChar(k)
 	switch {
 	case letter:
-		if code := s.cjCode + k; cangjie.Viable(code) {
+		if code := s.cjCode + k; code == cangjieLookup {
+			s.startLookup()
+		} else if cangjie.Viable(code) {
 			s.setCangjie(code, s.cangjieTyped(k, true))
 		} else {
 			if typed := s.cangjieTyped(k, false); typed != "" {
@@ -244,7 +266,7 @@ func (s *Session) cangjieKey(k string) bool {
 			s.bell = s.ZhuyinErrorHint
 		}
 	case k == proto.KeyBackspace, k == proto.KeyShiftBackspace:
-		s.setCangjie(s.cjCode[:len(s.cjCode)-1], "")
+		s.eraseCangjie()
 	case k == proto.KeyEscape:
 		s.setCangjie("", "")
 	case k == proto.KeyEnter:

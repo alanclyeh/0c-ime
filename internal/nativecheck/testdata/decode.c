@@ -743,6 +743,10 @@ int run_driver(int argc, char **argv) {
             size_t at, n=zc_cangjie_lookup(first,&at);
             for (size_t i=0; i<n; ++i) printf("%s%s",zc_cangjie_char(at+i),zc_cangjie_rare(at+i) ? "罕" : "");
             puts("");
+        } else if (!strcmp(line,"cangjie_codes")) {
+            size_t rows[ZC_CANGJIE_CODES], n=zc_cangjie_codes(first,rows);
+            for (size_t i=0; i<n; ++i) printf("%s ",zc_cangjie_code(rows[i]));
+            puts("");
         } else if (!strcmp(line,"nine_rank")) {
             printf("%d,%d\n",nine_ranker.preferred_mi,nine_ranker.reading_ok);
         } else if (*line == 's') {

@@ -9,9 +9,12 @@ import (
 
 	"github.com/0c-biggo/0c-ime/core/cangjie"
 	"github.com/0c-biggo/0c-ime/core/layout"
+	"github.com/0c-biggo/0c-ime/core/lexicon"
+	"github.com/0c-biggo/0c-ime/core/lm"
 	"github.com/0c-biggo/0c-ime/core/personal"
 	"github.com/0c-biggo/0c-ime/core/proto"
 	"github.com/0c-biggo/0c-ime/core/rerank"
+	"github.com/0c-biggo/0c-ime/core/zhuyin"
 	"github.com/0c-biggo/0c-ime/internal/sessiontest"
 	"github.com/0c-biggo/0c-ime/internal/simplified"
 )
@@ -80,6 +83,22 @@ func TestCangjieErrorHintOff(t *testing.T) {
 	if got := s.View().Text(); got != "人弓火" {
 		t.Errorf("z 不該收進來：%q", got)
 	}
+	s.Handle(proto.Request{Type: proto.Key, Key: proto.KeyEscape})
+	for _, k := range "**ji4" { // 查碼不收的聲調也一樣
+		if snap := s.Handle(proto.Request{Type: proto.Key, Key: string(k)}); snap.Bell || !snap.Handled {
+			t.Errorf("查碼 %q：bell=%v handled=%v", k, snap.Bell, snap.Handled)
+		}
+	}
+	if got := s.View().Text(); got != "查ㄨㄛ" {
+		t.Errorf("聲調不該收進來：%q", got)
+	}
+}
+
+func TestCangjieLookupWords(t *testing.T) {
+	lex, sys := sessiontest.CangjieLookupWords()
+	s := New(personal.NewModel(lex, sys))
+	s.SetLayout(layout.Cangjie)
+	sessiontest.RunCangjieLookup(t, s.Handle)
 }
 
 // 每個碼收起罕用字時都還有字可選，已列出的字編號不變；按 Tab 後跟關閉設定時完全相同。
@@ -124,6 +143,24 @@ func TestCangjieHideRareKeepsEveryCharacter(t *testing.T) {
 	}
 	if hidden == 0 {
 		t.Fatal("沒有任何碼收起罕用字")
+	}
+}
+
+// 查碼查的多半是少用字，隱藏罕用字開著時照樣列出。
+func TestCangjieLookupListsRareCharacters(t *testing.T) {
+	lex, sys := lexicon.NewMem(), lm.NewMem()
+	for i, word := range []string{"我", "牫"} {
+		lex.Add(lexicon.Entry{Surface: word, Reading: zhuyin.ParseReading("ㄨㄛˇ"), PRW: 1})
+		sys.SetUni(word, 0.02-0.001*float64(i))
+	}
+	s := New(personal.NewModel(lex, sys))
+	s.SetLayout(layout.Cangjie)
+	s.HideRare = true
+	for _, k := range "**ji3" {
+		s.Handle(proto.Request{Type: proto.Key, Key: string(k)})
+	}
+	if !cangjie.Rare("牫") || s.cand == nil || len(s.cand.items) != 2 {
+		t.Fatalf("查碼應列出 我 與罕用字 牫：%+v", s.cand)
 	}
 }
 
