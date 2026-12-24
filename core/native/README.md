@@ -127,6 +127,7 @@
 - 反引號開啟[符號選單](palette.c)，再按一次打出反引號。游標在符號上時按 ↑ 會開啟該符號所在的分類，選取後替換原符號。↓ 列出同組寫法。`shift_symbol_halfwidth` 和 `all_symbols_halfwidth` 控制符號鍵打半形，`ctrl_punct` 允許 Ctrl＋標點鍵打全形。
 - 宿主顯示 `zc_snapshot.items`、`kind` 和 `columns`，選取時以 `ids[i]` 作為 `ZC_SELECT` 的 `index`。最近使用順序會改變位置，不能從頁碼推算 ID。片語標籤只顯示前 24 字以內的摘要，選取時插入完整內容。含換行的片語會連同組字直接提交。
 - Emoji 和顏文字共用 64 項紀錄，符號另存 10 項。選取分數每 14 天減半，超過前一項的 1.5 倍才往前移。宿主透過 `zc_personal_advance` 提供秒數，選單紀錄有變更時 `personal_changed` 為真。私密欄位隱藏最近使用的符號。暫停學習仍可查看順序，兩者皆不更新紀錄。
+- 倉頡用萬用字元找到或猜字選到的字記進[常打錯的字](cangjie_misses.h)，最多 200 個，連續直接打對 3 次就移除。它只供設定頁列出，不影響候選與排序。規則見[規格](../cangjie/practice.md)。
 - 組字中可直接輸入單一可列印字元，例如混打英文後接漢字或 Emoji。判斷依 Go 的 `unicode.IsPrint`，更新 Unicode 版本時在專案根目錄執行 `go run scripts/native_print_table.go > core/native/print_table.h` 重建[字元表](print_table.h)。
 - 組字內移動、刪除與重選以[完整字素](grapheme.c)為單位，游標仍同時回報 Unicode 字元和 UTF-16 位置。緊接著按退格可移除整個剛插入的顏文字。Unicode 屬性表已內附，升級 Go 參考實作的字素版本時可在專案根目錄執行 `python3 scripts/native_grapheme_table.py` 重建。見[逐鍵對照及固定快照](../../internal/nativecheck/palette_test.go)。
 - 大千混打時，選「我2 」的「2」改成「ㄉ」，提交後會記住「我」後面單打 2 接空白的偏好。改回原鍵或漢字後提交可清除偏好。句首原本能出字的單鍵維持原來行為。見[注音文學習](zhuyin_keys.c)與[前字、神經重排和反悔測試](../../internal/nativecheck/zhuyin_keys_test.go)。

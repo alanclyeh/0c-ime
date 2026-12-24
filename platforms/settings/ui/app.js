@@ -1394,6 +1394,7 @@
       personalReset,
       personalResetEnabled: () => !!(state.settings && state.settings.features && state.settings.features.personal_reset),
       helpLink: () => pageHelpLink('vocab', '我的詞彙'),
+      cangjie: () => ((state.settings && state.settings.items) || []).some((item) => item.key === 'keyboard-layout' && item.value === 'cangjie'),
     });
     styles = window.ZcInputStyles({
       h, render, settings: () => state.settings, showKeyboard: () => show('keyboard'), helpLink: () => pageHelpLink('styles', '輸入習慣'),

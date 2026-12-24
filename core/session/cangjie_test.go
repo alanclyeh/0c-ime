@@ -2,6 +2,7 @@ package session
 
 import (
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -191,6 +192,40 @@ func TestCangjieRank(t *testing.T) {
 			})}
 		return s.Handle, func() []string { return contexts }
 	})
+}
+
+func TestCangjieMisses(t *testing.T) {
+	sessiontest.RunCangjieMisses(t, func(t *testing.T, noLearning bool) sessiontest.CangjieMissBox {
+		lex, sys := sessiontest.Pinyin()
+		s := New(personal.NewModel(lex, sys))
+		s.SetLayout(layout.Cangjie)
+		s.NoLearning, s.CangjieGuess = noLearning, true
+		return sessiontest.CangjieMissBox{Handle: s.Handle, Misses: func() map[string]sessiontest.CangjieMiss {
+			out := map[string]sessiontest.CangjieMiss{}
+			for w, m := range s.model.Store.CangjieMisses {
+				out[w] = sessiontest.CangjieMiss{Code: m.Code, Typed: m.Typed, Count: m.Count, Right: m.Right}
+			}
+			return out
+		}, Reset: func() {
+			s.model.ResetStore()
+			s.ForgetLearning()
+		}}
+	})
+}
+
+func TestCangjieMissesLoadDamaged(t *testing.T) {
+	st, err := personal.LoadStore(strings.NewReader(sessiontest.DamagedCangjieStore))
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(st.CangjieMisses, "丟")
+	got := map[string]sessiontest.CangjieMiss{}
+	for w, m := range st.CangjieMisses {
+		got[w] = sessiontest.CangjieMiss{Code: m.Code, Typed: m.Typed, Count: m.Count, Right: m.Right}
+	}
+	if !maps.Equal(got, sessiontest.KeptCangjieMisses) {
+		t.Fatalf("留下 %v", got)
+	}
 }
 
 func TestCangjieFollow(t *testing.T) {

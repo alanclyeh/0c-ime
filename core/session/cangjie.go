@@ -213,22 +213,37 @@ func (s *Session) eraseCangjie() {
 	s.setCangjie(s.cjCode[:len(s.cjCode)-1], "")
 }
 
-// endCangjie 在選了候選 char 後結束打碼。用萬用字元找到或猜到的字提示它的碼，查碼的字提示所有的碼。
+// endCangjie 在選了候選 char 後結束打碼。用萬用字元找到或猜到的字提示它的碼，並記進常打錯的字；其他的字算直接打對。
+// 查碼的字提示所有的碼，不記也不算打對。
 func (s *Session) endCangjie(char string) {
 	if s.cjCode == cangjieLookup {
 		s.cangjieNotice(char, cangjie.CodesOf(char)...)
-	} else if s.cjTyped != "" && !slices.Contains(cangjie.Lookup(s.cjCode), char) {
+		s.cjCode, s.cjTyped = "", ""
+		return
+	}
+	code, typed := "", s.cjCode // 正確的碼（空字串表示打對了）與實際打的鍵
+	if s.cjTyped != "" && !slices.Contains(cangjie.Lookup(s.cjCode), char) {
 		for _, g := range cangjie.Near(s.cjTyped) {
 			if g.Char == char {
-				s.cangjieNotice(char, g.Code)
+				code, typed = g.Code, s.cjTyped
 				break
 			}
 		}
 	}
-	if s.cjCode != cangjieLookup && strings.Contains(s.cjCode, cangjie.Wildcard) {
+	if strings.Contains(s.cjCode, cangjie.Wildcard) {
 		chars, codes := cangjie.Match(s.cjCode)
 		if i := slices.Index(chars, char); i >= 0 {
-			s.cangjieNotice(char, codes[i])
+			code = codes[i]
+		}
+	}
+	if code != "" {
+		s.cangjieNotice(char, code)
+	}
+	if s.cjCode != "" && !s.paused && !s.private && !s.localBlocked && !s.learningCleared && !s.NoLearning {
+		if code != "" {
+			s.model.CangjieMissed(char, code, typed)
+		} else {
+			s.model.CangjieTyped(char)
 		}
 	}
 	s.cjCode, s.cjTyped, s.cjRare = "", "", nil

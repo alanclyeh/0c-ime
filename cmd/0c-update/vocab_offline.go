@@ -23,7 +23,7 @@ var errEngineBusy = errors.New("另一個引擎正在使用個人資料")
 func offlineVocabOp(op string) bool {
 	switch op {
 	case proto.VocabLearned, proto.VocabKeep, proto.VocabForget, proto.VocabUnlearn, proto.VocabForgotten,
-		proto.VocabRelearn, proto.VocabLearnedUndo:
+		proto.VocabRelearn, proto.VocabLearnedUndo, proto.VocabCangjieMisses, proto.VocabCangjieForget:
 		return false // 要讀寫學習資料，只能交給引擎
 	}
 	return true

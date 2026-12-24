@@ -101,6 +101,10 @@ type Store struct {
 	// SymbolRecent 是 ` 符號選單「最近」分頁的顯示順序，最多 symbols.MaxRecent 項，只收目錄裡的符號；不參與文字學習（#290）。
 	SymbolRecent []string
 	SymbolStats  map[string]emoji.Stat // SymbolRecent 各項的常用分數，排序規則同表情
+
+	// CangjieMisses 是常打錯的倉頡字（cangjie_misses.go）。不參與選字，所以加入時沒有改 StoreFormat：
+	// C 引擎的舊版會原樣保留不認得的最上層欄位，加一反而會讓舊版拒絕整份個人資料。
+	CangjieMisses cangjieMisses `json:",omitempty"`
 }
 
 func NewStore() *Store {
@@ -114,6 +118,8 @@ func NewStore() *Store {
 		ZhuyinKeys: map[string]UsageEvidence{},
 		Pronouns:   map[string]PronounHabit{},
 		English:    map[string]EnglishEvidence{},
+
+		CangjieMisses: map[string]CangjieMiss{},
 	}
 }
 
@@ -142,6 +148,7 @@ func (s *Store) Clone() *Store {
 	c.EmojiStats = maps.Clone(s.EmojiStats)
 	c.SymbolRecent = slices.Clone(s.SymbolRecent)
 	c.SymbolStats = maps.Clone(s.SymbolStats)
+	c.CangjieMisses = maps.Clone(s.CangjieMisses)
 	return &c
 }
 
@@ -165,6 +172,7 @@ func LoadStore(r io.Reader) (*Store, error) {
 	if s.ZhuyinKeys == nil {
 		s.ZhuyinKeys = map[string]UsageEvidence{}
 	}
+	s.cleanCangjieMisses()
 	s.cleanReadings()
 	if s.Format < 6 { // 格式 5 以前沒有手選紀錄：由留下的更正推回
 		s.seedConfirmed()

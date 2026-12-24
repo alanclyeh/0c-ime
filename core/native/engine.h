@@ -31,6 +31,7 @@ const zc_personal *zc_engine_personal(const zc_engine *e);
 // 與輸入框的撤銷分開。只在記憶體保留最近 20 批，超過 600 秒或清除學習時丟棄。
 bool zc_engine_learning(zc_engine *e, zc_learning_op op, const char *const *words, size_t count, uint64_t *id);
 bool zc_engine_learning_undo(zc_engine *e, uint64_t id);
+bool zc_engine_cangjie_forget(zc_engine *e, const char *const *words, size_t count, bool *changed);
 void zc_engine_expire_learning(zc_engine *e);
 // 宿主序列化查詢。標音的詞頻表和排名的搜尋空間在第一次使用時才建立。
 bool zc_engine_annotate(zc_engine *e, const char *word, zc_annotation *out);

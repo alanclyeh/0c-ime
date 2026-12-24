@@ -9,7 +9,7 @@
 #include "fuzzy.h"
 #include "nine.h"
 #include "spatial.h"
-#include "cangjie.h"
+#include "cangjie_misses.h"
 #include "follow.h"
 
 // 許氏按鍵能改變先前的聲母。暫存到字面文字時把組音器連同退格歷史移交給輸入框。

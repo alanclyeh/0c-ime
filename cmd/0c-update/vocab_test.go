@@ -133,7 +133,7 @@ func TestVocabOffline(t *testing.T) {
 	if r, _ := vocabDo(noEngine, base, proto.VocabRequest{Op: proto.VocabList}); r.Total != 2 {
 		t.Fatalf("寫回檔案：%+v", r)
 	}
-	for _, op := range []string{proto.VocabLearned, proto.VocabUnlearn, proto.VocabForgotten, proto.VocabRelearn, proto.VocabLearnedUndo} {
+	for _, op := range []string{proto.VocabLearned, proto.VocabUnlearn, proto.VocabForgotten, proto.VocabRelearn, proto.VocabLearnedUndo, proto.VocabCangjieMisses, proto.VocabCangjieForget} {
 		if _, err := vocabDo(noEngine, base, proto.VocabRequest{Op: op, Texts: []string{"世傑"}}); err == nil || !strings.Contains(err.Error(), "學到的詞") {
 			t.Fatalf("%s：學到的詞只能交給引擎：%v", op, err)
 		}

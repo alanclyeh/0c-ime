@@ -168,6 +168,10 @@ bool zc_engine_learning(zc_engine *e, zc_learning_op op, const char *const *word
     return true;
 }
 
+bool zc_engine_cangjie_forget(zc_engine *e, const char *const *words, size_t count, bool *changed) {
+    return zc_cangjie_forget(e->model,words,count,changed);
+}
+
 bool zc_engine_learning_undo(zc_engine *e, uint64_t id) {
     zc_engine_expire_learning(e);
     for (size_t i=0; i<e->history_size; ++i) {

@@ -247,6 +247,7 @@ button.icon {
 .vactions { display: inline-flex; align-items: center; gap: 4px; }
 .vrow.learned { grid-template-columns: auto minmax(5.5em, max-content) minmax(0, 1fr) auto auto; }
 .vrow.forgotten { grid-template-columns: auto minmax(0, 1fr) auto; }
+.vrow.miss { grid-template-columns: 2.5em minmax(0, 1fr) auto 4em auto; }
 .vsel, .vcheck input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .vbulk { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .vbulk .vactions { margin-left: auto; }
@@ -328,6 +329,10 @@ input.port { width: 8em; }
 @media (max-width: 720px) {
   .vrow { grid-template-columns: minmax(0, 1fr) auto; }
   .vrow.learned { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .vrow.miss { grid-template-columns: 2.5em minmax(0, 1fr) auto; }
+  .vrow.miss > .vword { grid-row: 1 / span 3; }
+  .vrow.miss > :not(.vword, button) { grid-column: 2; }
+  .vrow.miss > button { grid-column: 3; grid-row: 1 / span 3; }
   .vrow.learned > .vsel { grid-row: 1 / span 3; }
   .vrow.learned > .vword, .vrow.learned > .vreading, .vrow.learned > .vmeta { grid-column: 2; }
   .vrow.learned > :last-child { grid-column: 3; grid-row: 1 / span 3; }

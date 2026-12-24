@@ -254,6 +254,8 @@ bool zc_vocab_command(doc *d, value *o, zc_engine *engine, const char *op, field
     if (!strcmp(op,"learned") || !strcmp(op,"forgotten") || !strcmp(op,"keep") ||
         !strcmp(op,"forget") || !strcmp(op,"unlearn") || !strcmp(op,"relearn") || !strcmp(op,"learned-undo"))
         return zc_vocab_learning(d,o,engine,op,req,changed);
+    if (!strcmp(op,"cangjie-misses") || !strcmp(op,"cangjie-forget"))
+        return zc_vocab_cangjie(d,o,engine,op,req,changed);
     field *arr=NULL;
     if (!strcmp(op,"add")) { q.op=ZC_CUSTOM_ADD; arr=get(req,"words"); }
     else if (!strcmp(op,"remove")) { q.op=ZC_CUSTOM_REMOVE; arr=get(req,"texts"); }

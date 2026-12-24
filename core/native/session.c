@@ -3620,8 +3620,10 @@ static void cangjie_typed(zc_session *s, char k, bool taken) {
     s->cj_typed[n+1]=0;
 }
 
-// 選了 word 就結束打碼。用萬用字元找到、猜到或查碼的字記下位置，請求結束時提示它的碼。
+// 選了 word 就結束打碼。用萬用字元找到或猜到的字記下位置，請求結束時提示它的碼，並記進常打錯的字；其他的字算直接打對。
+// 查碼的字提示所有的碼，不記也不算打對。
 static bool cangjie_end(zc_session *s, const char *word) {
+    const char *typed=s->cj; // 常打錯的字記下的「實際打的鍵」
     s->cj_all=looking_up(s);
     if (s->cj_all) {
         size_t codes[ZC_CANGJIE_CODES];
@@ -3633,7 +3635,10 @@ static bool cangjie_end(zc_session *s, const char *word) {
         for (size_t i=0; i<own && !listed; ++i) listed=!strcmp(zc_cangjie_char(first+i),word);
         if (!zc_cangjie_near(s->cj_typed,&near,&n)) return false;
         for (size_t i=0; i<n && !listed && !s->cj_found; ++i)
-            if (!strcmp(zc_cangjie_char(near[i].row),word)) s->cj_found=(size_t)near[i].row+1;
+            if (!strcmp(zc_cangjie_char(near[i].row),word)) {
+                s->cj_found=(size_t)near[i].row+1;
+                typed=s->cj_typed;
+            }
         free(near);
     }
     if (!s->cj_all && zc_cangjie_wild(s->cj)) {
@@ -3643,6 +3648,11 @@ static bool cangjie_end(zc_session *s, const char *word) {
         for (size_t i=0; i<n && !s->cj_found; ++i)
             if (!strcmp(zc_cangjie_char(rows[i]),word)) s->cj_found=(size_t)rows[i]+1;
         free(rows);
+    }
+    if (*s->cj && !s->cj_all && !s->privacy && !s->paused && !s->local_blocked && !s->learning_cleared && !s->opt.no_learning) {
+        bool ok=s->cj_found ? zc_cangjie_missed(s->model,word,zc_cangjie_code(s->cj_found-1),typed)
+                            : zc_cangjie_typed(s->model,word);
+        if (!ok) return false;
     }
     *s->cj=0;
     return true;

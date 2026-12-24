@@ -1,4 +1,5 @@
 #include "vocab.h"
+#include "cangjie_misses.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -100,6 +101,43 @@ static bool modify(doc *d, value *o, zc_engine *engine, const char *op, field *r
     }
     *changed=ZC_LEARNING_EDIT;
     return yyjson_mut_obj_add_true(d,o,"changed");
+}
+
+static bool misses(doc *d, value *o, const zc_personal *model) {
+    zc_cangjie_missed_word *rows;
+    size_t n;
+    if (!zc_cangjie_missed_list(model,&rows,&n)) return false;
+    value *arr=yyjson_mut_obj_add_arr(d,o,"cangjie_misses");
+    bool ok=arr!=NULL;
+    for (size_t i=0; ok && i<n; ++i) {
+        const zc_cangjie_miss *m=&rows[i].miss;
+        char radicals[ZC_CANGJIE_TEXT];
+        zc_cangjie_radicals(m->code,radicals);
+        value *v=yyjson_mut_arr_add_obj(d,arr);
+        ok=v && yyjson_mut_obj_add_strcpy(d,v,"word",rows[i].word) && yyjson_mut_obj_add_strcpy(d,v,"code",m->code) &&
+            yyjson_mut_obj_add_strcpy(d,v,"radicals",radicals) && yyjson_mut_obj_add_strcpy(d,v,"typed",m->typed) &&
+            yyjson_mut_obj_add_uint(d,v,"count",m->count);
+    }
+    free(rows);
+    return ok;
+}
+
+bool zc_vocab_cangjie(doc *d, value *o, zc_engine *engine, const char *op, field *req, zc_ipc_edit *changed) {
+    if (!strcmp(op,"cangjie-forget")) {
+        field *texts=yyjson_obj_get(req,"texts"), *v;
+        const char **words=calloc(yyjson_arr_size(texts)+1,sizeof(*words));
+        if (!words) return false;
+        size_t i,n;
+        yyjson_arr_foreach(texts,i,n,v) words[i]=string(v);
+        bool removed, ok=zc_engine_cangjie_forget(engine,words,n,&removed);
+        free(words);
+        if (!ok) return false;
+        if (removed) {
+            *changed=ZC_LEARNING_EDIT;
+            if (!yyjson_mut_obj_add_true(d,o,"changed")) return false;
+        }
+    }
+    return misses(d,o,zc_engine_personal(engine));
 }
 
 bool zc_vocab_learning(doc *d, value *o, zc_engine *engine, const char *op, field *req, zc_ipc_edit *changed) {
