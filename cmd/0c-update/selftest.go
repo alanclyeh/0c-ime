@@ -106,6 +106,9 @@ func runSelftest(ctx context.Context, env selftestEnv) (r selftestReport) {
 	if s.Feed != "" {
 		feed = s.Feed
 	}
+	if feed == "" {
+		return r // 沒有更新來源：沒有索引可以核對，讀得懂現有狀態就算通過
+	}
 	f, err := env.fetch(ctx, feed, s.FeedSerial)
 	if !add("feed", err) {
 		r.Result = selftestFail

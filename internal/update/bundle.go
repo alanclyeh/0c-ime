@@ -16,6 +16,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
 const MaxArchive = int64(1 << 30)
@@ -155,8 +157,8 @@ func Verify(root, targetOS, targetArch string) (*Release, error) {
 	}
 	switch targetOS {
 	case "darwin":
-		// 字典與神經模型放在 App 內，整個 0c.app 是一個版本單位。
-		required = []string{"0c-update", MacApp + "/Contents/Info.plist", MacApp + "/Contents/MacOS/0c", MacApp + "/Contents/MacOS/0c-server"}
+		// 字典與神經模型放在 App 內，整個 App 是一個版本單位。
+		required = []string{"0c-update", MacApp + "/Contents/Info.plist", MacApp + "/" + product.MacExecutable, MacApp + "/Contents/MacOS/0c-server"}
 		for _, n := range data {
 			required = append(required, MacApp+"/Contents/Resources/data/"+n)
 		}

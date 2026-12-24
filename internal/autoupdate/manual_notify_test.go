@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
 // #340：「手動更新」（manual）照常在背景檢查，有新版時跟「下載後詢問」一樣通知（系統通知、選單第一列、更新頁），
@@ -42,7 +44,7 @@ func TestManualModeChecksAndNotifiesButNeverDownloads(t *testing.T) {
 	if !slices.Equal(at, want) {
 		t.Fatalf("通知時間 %v，要 %v", at, want)
 	}
-	if p.notices[0] != "靈犀注音有新版本" {
+	if p.notices[0] != product.Title+"有新版本" {
 		t.Fatalf("通知標題 %q", p.notices[0])
 	}
 	n := notice(s)

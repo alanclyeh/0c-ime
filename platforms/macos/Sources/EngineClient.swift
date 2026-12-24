@@ -341,8 +341,8 @@ final class EngineHost {
     static let shared = EngineHost()
     private var process: Process?
     private let home = FileManager.default.homeDirectoryForCurrentUser
-    private var support: URL { home.appendingPathComponent("Library/Application Support/0c") }
-    private var runtime: URL { home.appendingPathComponent("Library/Caches/0c") }
+    private var support: URL { Product.support(home: home) }
+    private var runtime: URL { Product.runtime(home: home) }
 
     func session(inputAllowed: @escaping () -> Bool) -> EngineSession {
         EngineSession(connection: EngineConnection(path: runtime.appendingPathComponent("engine.sock").path) {

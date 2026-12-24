@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/0c-biggo/0c-ime/core/proto"
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
 // 引擎未常駐時，啟動 C 服務的一次性詞彙模式。由持有 engine.lock 的子行程
@@ -33,7 +34,7 @@ func offlineVocabOp(op string) bool {
 func vocabOffline(base string, req proto.VocabRequest) (proto.VocabResponse, error) {
 	var empty proto.VocabResponse
 	if !offlineVocabOp(req.Op) {
-		return empty, errors.New("引擎沒有在執行，學到的詞要在輸入法執行時才能管理；切換到靈犀注音打一個字後再試")
+		return empty, errors.New("引擎沒有在執行，學到的詞要在輸入法執行時才能管理；切換到" + product.Title + "打一個字後再試")
 	}
 	if err := os.MkdirAll(base, 0o700); err != nil {
 		return empty, err

@@ -19,6 +19,7 @@ import (
 	"github.com/0c-biggo/0c-ime/bridge/ipc"
 	"github.com/0c-biggo/0c-ime/core/proto"
 	"github.com/0c-biggo/0c-ime/internal/autoupdate"
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
 // #393：卡住的輸入法程式留在真的引擎裡的組字。結束那個輸入法程式（這裡關掉它的連線）之後，引擎收掉組字，
@@ -124,7 +125,7 @@ func TestReleaseStrandedCompositionOnlyAfterKeysStop(t *testing.T) {
 			asked := false
 			retireStrandedShell = func(app string) bool {
 				asked = true
-				if app != "/bundle/0c.app" {
+				if app != "/bundle/0cj.app" {
 					t.Fatalf("probe must use the bundle being installed: %s", app)
 				}
 				if tc.retired && tc.clears {
@@ -132,7 +133,7 @@ func TestReleaseStrandedCompositionOnlyAfterKeysStop(t *testing.T) {
 				}
 				return tc.retired
 			}
-			got := releaseStrandedComposition("/bundle/0c.app")(engine(tc.idle))
+			got := releaseStrandedComposition("/bundle/0cj.app")(engine(tc.idle))
 			if got != tc.want || asked != tc.asked {
 				t.Fatalf("got=%v asked=%v", got, asked)
 			}
@@ -143,7 +144,7 @@ func TestReleaseStrandedCompositionOnlyAfterKeysStop(t *testing.T) {
 // 背景項目服務卡住時（#393）：第一次排程查詢逾時後，同一次執行裡的查詢不再等，搬移後的重試也不再一輪輪等，
 // 而且逾時的 0c 不留在背景。
 func TestAgentStateStopsWaitingOnceServiceHangs(t *testing.T) {
-	app := filepath.Join(t.TempDir(), "0c.app")
+	app := filepath.Join(t.TempDir(), "0cj.app")
 	bin := filepath.Join(app, "Contents/MacOS")
 	if err := os.MkdirAll(filepath.Join(app, "Contents/Library/LaunchAgents"), 0o700); err != nil {
 		t.Fatal(err)
@@ -157,11 +158,11 @@ func TestAgentStateStopsWaitingOnceServiceHangs(t *testing.T) {
 	calls := filepath.Join(t.TempDir(), "calls")
 	pids := filepath.Join(t.TempDir(), "pids")
 	script := "#!/bin/sh\necho $$ >> " + pids + "\necho \"$*\" >> " + calls + "\nexec /bin/sleep 30\n"
-	if err := os.WriteFile(filepath.Join(bin, "0c"), []byte(script), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, product.MacName), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	savedTimeout := agentTimeout
-	agentTimeout = 2 * time.Second // 夠讓假的 0c 先寫下呼叫紀錄（建置機忙時也一樣）
+	agentTimeout = 2 * time.Second // 夠讓假的 0cj 先寫下呼叫紀錄（建置機忙時也一樣）
 	t.Cleanup(func() { agentTimeout = savedTimeout; agentServiceStuck.Store(false) })
 
 	started := time.Now()

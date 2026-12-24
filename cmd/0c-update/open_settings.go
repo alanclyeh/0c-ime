@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/0c-biggo/0c-ime/internal/product"
 	"github.com/0c-biggo/0c-ime/internal/settingsapp"
 )
 
@@ -64,6 +65,6 @@ func (o settingsOpener) open(page string) error {
 }
 
 func (o settingsOpener) fail(message string) error {
-	o.notify("靈犀注音設定無法開啟", message)
+	o.notify(product.Title+"設定無法開啟", message)
 	return errors.New(message)
 }

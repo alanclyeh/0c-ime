@@ -13,7 +13,7 @@ func TestStaleInputSourceMarkerDoesNotRequireRelogin(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(base, "update"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(inputSourceMarker(base), []byte("/x/0c.app/Contents/MacOS/0c\n/x/0c.app\n"), 0o600); err != nil {
+	if err := os.WriteFile(inputSourceMarker(base), []byte("/x/0cj.app/Contents/MacOS/0cj\n/x/0cj.app\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if macReloginRequired(base) {

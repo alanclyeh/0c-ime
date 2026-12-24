@@ -14,7 +14,7 @@ import (
 func TestInputSourceExport(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	app := installedApp()
-	tool := filepath.Join(app, "Contents/MacOS/0c")
+	tool := filepath.Join(app, "Contents/MacOS/0cj")
 	for _, dir := range []string{filepath.Dir(tool), basePath()} {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			t.Fatal(err)
@@ -39,7 +39,7 @@ echo '`+string(data)+`'
 		t.Helper()
 		write(filepath.Join(app, "Contents/Info.plist"), []byte(`<plist version="1.0"><dict><key>ZCBuildVersion</key><string>`+version+`</string></dict></plist>`))
 		r := update.MacReceipt{Schema: 1, Product: "0c", App: update.MacApp, Active: true, Version: version, Files: map[string]string{}}
-		for _, file := range []string{"Contents/MacOS/0c", "Contents/Info.plist"} {
+		for _, file := range []string{"Contents/MacOS/0cj", "Contents/Info.plist"} {
 			hash, err := update.Hash(filepath.Join(app, file))
 			if err != nil {
 				t.Fatal(err)

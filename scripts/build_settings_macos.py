@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""在 macOS 上建置「靈犀注音設定」（Tauri），輸出 0c-settings.app 與第三方授權聲明。
+"""在 macOS 上建置「0cj 設定」（Tauri），輸出 0c-settings.app 與第三方授權聲明。
 
 Apple Silicon 可建 arm64 與 amd64（Intel，交叉編譯；--test 的測試在 Rosetta 下跑），Intel Mac 只建 amd64。
 
@@ -10,7 +10,7 @@ scripts/package_macos.py --settings 只收這裡的輸出，所以打包機不�
   python3 scripts/build_settings_macos.py --version 0.1.0-dev.43 --test   # 另外跑 Rust 單元測試
   python3 scripts/build_settings_macos.py --version 0.1.0-dev.43 --arch amd64   # Intel 版
 
-App 在這裡只做 ad-hoc 簽章（讓本機可以跑）；正式簽章與公證由 package_macos.py 在整個 0c.app 完成後做，
+App 在這裡只做 ad-hoc 簽章（讓本機可以跑）；正式簽章與公證由 package_macos.py 在整個 0cj.app 完成後做，
 巢狀的 0c-settings.app 會先被簽成 bundle。需與 Python 3.9（macOS 內建）相容。
 """
 import argparse
@@ -33,8 +33,8 @@ ICON = ROOT / "platforms/macos/Icon/AppIcon.icns"
 # 套件架構（Go 的 GOARCH）對 Rust target；rustup 本身裝本機架構的版本。
 TARGETS = {"arm64": "aarch64-apple-darwin", "amd64": "x86_64-apple-darwin"}
 HOST = {"arm64": "arm64", "x86_64": "amd64"}
-BUNDLE_ID = "com.biggo.0c.settings"
-NAME = "靈犀注音設定"
+BUNDLE_ID = "io.github.alanclyeh.0cj.settings"
+NAME = "0cj 設定"
 EXECUTABLE = "0c-settings"
 APP_NAME = EXECUTABLE + ".app"
 MINIMUM_SYSTEM = "13.0"

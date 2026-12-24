@@ -814,7 +814,7 @@ func TestPendingShellExplainsOldShellStillLoaded(t *testing.T) {
 	run(t, co)
 	p.installed = p.feed.Version
 	since := mustLoad(t, co).Blocked.Since
-	lp.readyErr = fmt.Errorf("%w：/Users/test-user/Library/Application Support/0c/backups/macos-1/0c.app", ErrOldShellLoaded)
+	lp.readyErr = fmt.Errorf("%w：/Users/test-user/Library/Application Support/0cj/backups/macos-1/0cj.app", ErrOldShellLoaded)
 	clk.add(time.Hour)
 	s, err := co.Check(context.Background())
 	if err != nil {

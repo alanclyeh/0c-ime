@@ -5,9 +5,9 @@ struct Source {
     let enabled: Bool
 }
 
-let target = Source(id: "com.biggo.inputmethod.0c", enabled: false)
+let target = Source(id: "io.github.alanclyeh.inputmethod.0cj", enabled: false)
 let other = Source(id: "com.apple.keylayout.ABC", enabled: true)
-let legacy = Source(id: "org.zuin.inputmethod.Zuin", enabled: true)
+let official = Source(id: "com.biggo.inputmethod.0c", enabled: true)
 var passed = 0
 
 func check(_ name: String, snapshots: [[Source]], id: String = target.id,
@@ -40,16 +40,14 @@ check("第二次重查找到新來源", snapshots: [[], [other], [target]],
       queries: 3, delays: [0.5, 1.5], misses: [1, 2], expected: target)
 check("兩次重查後仍不存在，結束等待", snapshots: [[], [], []],
       queries: 3, delays: [0.5, 1.5], misses: [1, 2, 3], expected: nil)
-check("保留舊來源不代表新來源已登記", snapshots: [[legacy], [other, legacy], [legacy]],
+check("官方版的來源不代表這個 App 已登記", snapshots: [[official], [other, official], [official]],
       queries: 3, delays: [0.5, 1.5], misses: [1, 2, 3], expected: nil)
-check("回復舊版只尋找指定舊來源", snapshots: [[target], [target, legacy]], id: legacy.id,
-      queries: 2, delays: [0.5], misses: [1], expected: legacy)
 let enabled = Source(id: target.id, enabled: true)
 check("已啟用狀態完整保留給呼叫端", snapshots: [[other, enabled]],
       queries: 1, delays: [], misses: [], expected: enabled)
 
 // #87：Info.plist 宣告輸入模式時，啟用父項與模式、選取模式；沒有模式的舊版照舊。
-let mode = "com.biggo.inputmethod.0c.Bopomofo"
+let mode = "io.github.alanclyeh.inputmethod.0cj.Cangjie"
 let modern: [String: Any] = ["TISInputSourceID": target.id,
                              "ComponentInputModeDict": ["tsInputModeListKey": [mode: [:]],
                                                         "tsVisibleInputModeOrderedArrayKey": [mode]]]
@@ -61,16 +59,19 @@ func expect(_ name: String, _ condition: Bool) {
 }
 let withMode = InputSourcePlan(bundle: target.id, info: modern)!
 let withoutMode = InputSourcePlan(bundle: target.id, info: dev59)!
-let zuin = InputSourcePlan(bundle: legacy.id, info: [:])!
+let bare = InputSourcePlan(bundle: target.id, info: [:])!
 expect("有模式時先啟用父項再啟用模式，選取模式", withMode.enabled == [target.id, mode] && withMode.selectable == mode)
 expect("沒有模式的舊版只啟用頂層來源", withoutMode.enabled == [target.id] && withoutMode.selectable == target.id)
-expect("沒有 TISInputSourceID 時用 bundle ID", zuin.parent == legacy.id && zuin.mode == nil)
-expect("不是靈犀注音的 App 不處理", InputSourcePlan(bundle: "com.apple.inputmethod.TCIM", info: modern) == nil)
-expect("升級：停用舊名稱，保留父項與模式",
-       withMode.stale(id: legacy.id, bundle: legacy.id) && !withMode.stale(id: target.id, bundle: target.id)
+expect("沒有 TISInputSourceID 時用 bundle ID", bare.parent == target.id && bare.mode == nil)
+expect("不是這個 App 不處理", InputSourcePlan(bundle: "com.apple.inputmethod.TCIM", info: modern) == nil)
+expect("升級：保留父項與模式",
+       !withMode.stale(id: target.id, bundle: target.id)
        && !withMode.stale(id: mode, bundle: target.id))
 expect("回復到沒有模式的版本：停用留下的模式", withoutMode.stale(id: mode, bundle: target.id) && !withoutMode.stale(id: target.id, bundle: target.id))
-expect("回復到 Zuin：停用 0c 的父項與模式", zuin.stale(id: target.id, bundle: target.id) && zuin.stale(id: mode, bundle: target.id))
+expect("不碰同時安裝的官方版", InputSourcePlan(bundle: official.id, info: modern) == nil
+       && !withMode.stale(id: official.id, bundle: official.id)
+       && !withMode.stale(id: official.id + ".Bopomofo", bundle: official.id)
+       && !withMode.shouldSelect(currentID: official.id + ".Bopomofo", currentBundle: official.id))
 expect("不碰其他輸入法", !withMode.stale(id: "com.apple.inputmethod.TCIM.Zhuyin", bundle: "com.apple.inputmethod.TCIM")
        && !withMode.stale(id: other.id, bundle: nil))
 expect("正在用升級前的父項時改選模式", withMode.shouldSelect(currentID: target.id, currentBundle: target.id))
@@ -213,7 +214,6 @@ expect("讀不到清單、模式預設啟用：父項還沒啟用時模式不算
        following.effective(tis: [target.id: false, mode: true], listed: nil) == [target.id: false, mode: false]
        && following.effective(tis: [target.id: true, mode: true], listed: nil) == [target.id: true, mode: true])
 expect("沒有模式的舊版看頂層那筆", withoutMode.listed([parentEntry]) == [target.id: true])
-expect("Zuin 的清單不算 0c", zuin.listed([parentEntry, modeEntry]) == [legacy.id: false])
 let tisAll = [target.id: true, mode: true]
 expect("TIS 顯示啟用但模式不在清單：模式算未啟用",
        withMode.effective(tis: tisAll, listed: [target.id: true, mode: false]) == [target.id: true, mode: false])
