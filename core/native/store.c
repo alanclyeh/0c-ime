@@ -103,7 +103,7 @@ static uint64_t units(double count) {
 // 整點衰減不產生撤銷紀錄。已交給宿主的撤銷資料各自持有副本，
 // 可就地更新計數，避免為整張詞對表配置暫存資料。
 void scale_counts(zc_personal *p, double factor) {
-    const field counts[] = {UNI,BI,CTX,TOTAL};
+    const field counts[] = {UNI,BI,CTX,TOTAL,CANGJIE_PAIRS};
     for (size_t i = 0; i < sizeof(counts)/sizeof(*counts); ++i) {
         for (node *x = p->fields[counts[i]].head; x; x = x->next) {
             double old = number(x->v), scaled = old*factor;
@@ -269,7 +269,7 @@ static bool restore_item(zc_personal *p, change *c) {
     field f = c->f;
     if (equal(v,a) && f < TOTAL && number(b) <= 1e-12) return drop(p,f,c->key);
     if (equal(v,a)) return b ? putval(p,f,c->key,b->data,b->n) : drop(p,f,c->key);
-    if (f <= TOTAL) {
+    if (f <= TOTAL || f==CANGJIE_PAIRS) {
         double n = number(v)+number(b)-number(a);
         // 清理或其他輸入框可能已移除部分計數。先補回分母中不能重複扣除的量，
         // 等詞頻、詞對都處理完，再套用 TOTAL 與 CTX 原本的差額。

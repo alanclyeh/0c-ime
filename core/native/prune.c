@@ -139,6 +139,26 @@ static bool prune_table(zc_personal *p, const zc_lm *lm, zc_personal *marks,
     return !p->failed;
 }
 
+// 倉頡接連送出的紀錄：清掉衰減到低於門檻的，超過上限再淘汰最弱的，同 Go 的 pruneCangjiePairs。
+static bool prune_cangjie_pairs(zc_personal *p, double floor) {
+    enum { LIMIT=20000 };
+    size_t total=p->fields[CANGJIE_PAIRS].used, n=0;
+    if (!total) return true;
+    weak *xs=calloc(total,sizeof(*xs));
+    if (!xs) return false;
+    for (node *x=p->fields[CANGJIE_PAIRS].head; x; x=x->next) {
+        if (!x->v) continue;
+        if (number(x->v)<floor) drop(p,CANGJIE_PAIRS,x->key);
+        else xs[n++]=(weak){x,number(x->v),false,false};
+    }
+    if (n>LIMIT) {
+        qsort(xs,n,sizeof(*xs),compare);
+        for (size_t i=0; i<n-LIMIT; ++i) drop(p,CANGJIE_PAIRS,xs[i].item->key);
+    }
+    free(xs);
+    return !p->failed;
+}
+
 static bool sweep(zc_personal *p, const zc_lm *lm, zc_personal *marks, zc_prune_policy q,
                   zc_prune_stats *st) {
     if (!mark_words(p,marks) || !prune_table(p,lm,marks,q,BI,&st->bi)) return false;
@@ -159,7 +179,8 @@ static bool sweep(zc_personal *p, const zc_lm *lm, zc_personal *marks, zc_prune_
     if (p->fields[UNI].used == st->uni || number(get(p,TOTAL,"")) < 0) setnum(p,TOTAL,"",0);
     for (node *x = p->fields[USES].head; x; x = x->next)
         if (!get(p,UNI,x->key) && !get(marks,UNI,x->key)) { drop(p,USES,x->key); ++st->uses; }
-    return prune_table(p,lm,marks,q,PAIR_EV,&st->pair_evidence) &&
+    return prune_cangjie_pairs(p,q.evidence) &&
+           prune_table(p,lm,marks,q,PAIR_EV,&st->pair_evidence) &&
            prune_table(p,lm,marks,q,WORD_EV,&st->word_evidence) &&
            prune_table(p,lm,marks,q,CONFIRMED,&st->confirmed) &&
            prune_table(p,lm,marks,q,ZHUYIN_KEYS,&st->zhuyin_keys) &&

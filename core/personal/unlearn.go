@@ -32,11 +32,12 @@ type Undo struct {
 	english     patch[EnglishEvidence]
 
 	order, orderAfter []string
+	cangjiePairs      floatPatch
 }
 
 // Undoable 執行 f，回傳復原用的複本；f 沒有改到學習資料時回傳 nil。
 //
-// f 只能呼叫 Forget、Unlearn、Learn、LearnFollow：複本不是整份個人資料，而是這些
+// f 只能呼叫 Forget、Unlearn、Learn、LearnFollow、LearnSend：複本不是整份個人資料，而是這些
 // 操作改每一項之前用 note 記下的原值（m.undo 不是 nil 的期間）。Learn 不含英文學習（LearnEnglish 沒有記錄）。以前整份複製再逐類比對，個人資料到上限時一次要 20～30 ms，
 // 都在引擎鎖裡；現在只跟改到的項目數有關。其他會改學習資料的方法沒有記錄，不能放進 f。
 func (m *Model) Undoable(f func()) *Undo {
@@ -49,7 +50,8 @@ func (m *Model) Undoable(f func()) *Undo {
 		corrections: patch[Correction]{}, byContext: patch[UsageEvidence]{}, byWord: patch[UsageEvidence]{},
 		picked: patch[[]string]{}, phraseSeen: patch[int]{}, phrases: patch[string]{}, tombstones: patch[bool]{},
 		readings: patch[bool]{}, confirmed: patch[UsageEvidence]{}, zhuyinKeys: patch[UsageEvidence]{}, rejects: patch[int]{}, pronouns: patch[PronounHabit]{}, english: patch[EnglishEvidence]{},
-		order: slices.Clone(s.PhraseOrder),
+		order:        slices.Clone(s.PhraseOrder),
+		cangjiePairs: floatPatch{},
 	}
 	m.undo = u
 	defer func() { m.undo = nil }()
@@ -61,6 +63,7 @@ func (m *Model) Undoable(f func()) *Undo {
 	u.ctx.settle(s.Ctx)
 	u.uni.settle(s.Uni)
 	u.uses.settle(s.Uses)
+	u.cangjiePairs.settle(s.CangjiePairs)
 	u.total.after = s.Total
 	u.biReadings.settle(s.BiReadings, sameReadingCounts)
 	u.uniReadings.settle(s.UniReadings, sameReadingCounts)
@@ -142,7 +145,7 @@ func (p floatPatch) settle(m map[string]float64) {
 
 func (u *Undo) empty() bool {
 	return len(u.bi)+len(u.ctx)+len(u.uni)+len(u.uses)+len(u.biReadings)+len(u.uniReadings)+len(u.corrections)+len(u.byContext)+len(u.byWord)+len(u.picked)+
-		len(u.phraseSeen)+len(u.phrases)+len(u.tombstones)+len(u.readings)+len(u.confirmed)+len(u.zhuyinKeys)+len(u.rejects)+len(u.pronouns)+len(u.english) == 0
+		len(u.phraseSeen)+len(u.phrases)+len(u.tombstones)+len(u.readings)+len(u.confirmed)+len(u.zhuyinKeys)+len(u.rejects)+len(u.pronouns)+len(u.english)+len(u.cangjiePairs) == 0
 }
 
 // Restore 把 u 記下的項目放回去。操作之後沒再變過的項目回到操作前的值；之後又學到的（例如被移除的詞又打了幾次）
@@ -169,6 +172,7 @@ func (m *Model) Restore(u *Undo) bool {
 	u.ctx.apply(s.Ctx)
 	u.uni.apply(s.Uni)
 	u.uses.apply(s.Uses)
+	u.cangjiePairs.apply(s.CangjiePairs)
 	s.Total = u.total.restore(s.Total, true)
 	// 計數的讀音：沒再變過的放回去；之後又學到的留著新的（計數加回來的部分就不分讀音）。
 	if s.BiReadings == nil {

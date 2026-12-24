@@ -222,6 +222,28 @@ bool zc_personal_follow(zc_personal *p, const char *left, const char *w) {
     return zc_personal_follow_undo(p,left,w,NULL);
 }
 
+bool zc_personal_send(zc_personal *p, const char *left, const char *w, const char *recent, zc_undo **out) {
+    if (out) *out = NULL;
+    p->writing = true;
+    char *whole = join(left,"",w); // 分兩次打出忘記過的詞也不再記
+    if (!whole) p->failed = true;
+    else if (*left && !zc_personal_forgotten(p,w) && !zc_personal_forgotten(p,whole)) {
+        char *k = join(left,"\t",w);
+        if (!k || !addnum(p,CANGJIE_PAIRS,k,0.25)) p->failed = true;
+        free(k);
+    }
+    free(whole);
+    size_t chars = 0;
+    for (const char *c=recent; *c; ++c) chars += (*c&0xc0)!=0x80;
+    for (const char *c=recent; *c && !p->failed; ++c) {
+        if ((*c&0xc0)==0x80) continue;
+        if (chars--<2) break;
+        if (zc_custom_has(p->custom,(zc_entry){.surface=c,.bytes=strlen(c)}) &&
+            !zc_personal_forgotten(p,c) && !add_evidence(p,WORD_EV,c,0.25)) p->failed = true;
+    }
+    return finish(p,p->serial,out);
+}
+
 // 一筆讀音紀錄由 rd_count 與 NUL 結尾的讀音鍵構成，offset 是下一筆的相對位置。
 // 詞庫換版後依詞面與讀音重查 index，未收錄的讀音仍參與總量計算。
 bool add_reading(zc_personal *p, field f, const char *k, const char *rk, double weight) {

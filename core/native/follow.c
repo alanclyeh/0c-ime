@@ -13,6 +13,7 @@ typedef struct {
     zc_entry word;
     uint32_t id;
     double mass;
+    double cangjie; // 倉頡接連送出的紀錄裡，這個詞後面的權重和
 } ending;
 
 typedef struct {
@@ -46,7 +47,18 @@ static size_t characters(zc_entry w) {
 static double probability(const follow *f, const ending *left, zc_entry w, uint32_t id, double bi) {
     double uni=zc_lm_uni(f->lm,id);
     if (zc_custom_has(f->model->custom,w)) uni=fmax(uni,zc_lm_custom_floor(f->lm,characters(w)));
-    return zc_probability(f->model,left->word,w,uni,bi,false,NULL);
+    double base=zc_probability(f->model,left->word,w,uni,bi,false,NULL);
+    if (!left->cangjie) return base;
+    // 同 Go 的 personal.Model.Follow。
+    return (number(lookup(f->model,CANGJIE_PAIRS,left->word,w))+base)/(left->cangjie+1);
+}
+
+static double cangjie_total(const zc_personal *p, zc_entry left) {
+    double total=0;
+    for (node *x=p->fields[CANGJIE_PAIRS].head; x; x=x->next) {
+        if (x->v && !strncmp(x->key,left.surface,left.bytes) && x->key[left.bytes]=='\t') total+=number(x->v);
+    }
+    return total;
 }
 
 static double reach(const follow *f, const endings *lefts, zc_entry w, uint32_t id) {
@@ -72,6 +84,24 @@ static void successor(void *host, const char *word, size_t bytes, double bi) {
     if (f->failed) return;
     double p=probability(f,f->left,w,zc_lm_find(f->lm,word,bytes),bi);
     f->failed=!add(f,word,bytes,f->left->mass*p);
+}
+
+// 學過、系統沒有的配對也是接詞的候選；系統有的上面已經列過。兩張表都有的只算一次。
+static void learned(follow *f, const endings *lefts, field table) {
+    for (node *x=f->model->fields[table].head; x && !f->failed; x=x->next) {
+        const char *tab=x->v ? strchr(x->key,'\t') : NULL;
+        if (!tab) continue;
+        for (size_t i=0; i<lefts->count && !f->failed; ++i) {
+            const ending *left=&lefts->items[i];
+            if (left->word.bytes!=(size_t)(tab-x->key) || memcmp(left->word.surface,x->key,left->word.bytes)) continue;
+            // 左詞對上了才查另一張表：絕大多數的列對不上。
+            if (table==BI && get(f->model,CANGJIE_PAIRS,x->key)) break;
+            zc_entry w={.surface=tab+1,.bytes=strlen(tab+1)};
+            uint32_t id=zc_lm_find(f->lm,w.surface,w.bytes);
+            if (zc_lm_bi(f->lm,left->id,id)>0) continue;
+            f->failed=!add(f,w.surface,w.bytes,left->mass*probability(f,left,w,id,0));
+        }
+    }
 }
 
 // 第 at 位元組起的那個字的長度。結束或不是漢字時是 0。
@@ -173,13 +203,13 @@ bool zc_follow(const zc_lm *lm, const zc_personal *p, const char *text, bool sta
     follow f={.lm=lm,.model=p};
     endings ends[ZC_FOLLOW_TEXT+1]={0};
     zc_entry first=start ? zc_bos() : (zc_entry){.surface=""};
-    ends[0].items[ends[0].count++]=(ending){first,zc_lm_find(lm,first.surface,first.bytes),1};
+    ends[0].items[ends[0].count++]=(ending){first,zc_lm_find(lm,first.surface,first.bytes),1,cangjie_total(p,first)};
     for (size_t i=1; i<=n; ++i) for (size_t k=0; k<i; ++k) {
         zc_entry w={.surface=at[k],.bytes=(size_t)(at[i]-at[k])};
         uint32_t id=zc_lm_find(lm,w.surface,w.bytes);
         if (i-k>1 && id==ZC_UNSEEN_ID) continue;
         double mass=reach(&f,&ends[k],w,id);
-        if (mass>0) ends[i].items[ends[i].count++]=(ending){w,id,mass};
+        if (mass>0) ends[i].items[ends[i].count++]=(ending){w,id,mass,cangjie_total(p,w)};
     }
 
     double total=0;
@@ -200,6 +230,8 @@ bool zc_follow(const zc_lm *lm, const zc_personal *p, const char *text, bool sta
         total+=f.left->mass;
         zc_lm_successors(lm,f.left->id,successor,&f);
     }
+    learned(&f,&ends[n],CANGJIE_PAIRS);
+    learned(&f,&ends[n],BI);
     if (!f.failed && f.count) {
         size_t bytes=majority(f.rests,f.count,total/2);
         // 選出的字都留在第一筆，majority 至少留一筆。

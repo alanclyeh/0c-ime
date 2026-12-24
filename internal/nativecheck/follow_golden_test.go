@@ -104,11 +104,22 @@ func TestFollowFixed(t *testing.T) {
 	used(3, "李大同學")
 	complete("李大", "1,同學")
 
-	// 常接著打別的字，原本有把握的提示就不再提示。
+	// 常接著打別的字，提示換成常打的那個，系統沒有這組配對也一樣。
 	for range 30 {
 		commands, want = append(commands, "F\t我們\t天"), append(want, "0")
 	}
-	commands, want = append(commands, "follow\t我們\t0"), append(want, "")
+	commands, want = append(commands, "follow\t我們\t0"), append(want, "天")
+	// 系統沒有的配對，學過幾次就成為提示。
+	commands, want = append(commands, "follow\t丑\t0"), append(want, "")
+	for range 30 {
+		commands, want = append(commands, "F\t丑\t天"), append(want, "0")
+	}
+	commands, want = append(commands, "follow\t丑\t0"), append(want, "天")
+	// 倉頡接連送出的紀錄同樣成為提示。
+	for range 30 {
+		commands, want = append(commands, "send\t子丑\t天"), append(want, "0")
+	}
+	commands, want = append(commands, "follow\t子丑\t0"), append(want, "天")
 	got := decodeLines(t, []string{"--data", dir}, commands)[1:]
 	for i := range want {
 		if got[i] != want[i] {

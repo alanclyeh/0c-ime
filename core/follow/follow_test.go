@@ -52,7 +52,7 @@ func TestPredict(t *testing.T) {
 		{"句首的配對", "甲乙丙丁戊己庚辛", true, "癸"},
 		{"截掉開頭後不算句首", "子甲乙丙丁戊己庚辛", true, "壬"},
 	} {
-		if got := Predict(m, prob, c.text, c.start); got != c.want {
+		if got := Predict(m, prob, nil, c.text, c.start); got != c.want {
 			t.Errorf("%s：%q 之後是 %q，應為 %q", c.name, c.text, got, c.want)
 		}
 	}
@@ -67,7 +67,7 @@ func TestPredictUsesGivenProbability(t *testing.T) {
 			return .95
 		}
 		return prob(left, w) * .05
-	}, "我們", false)
+	}, nil, "我們", false)
 	if got != "輸入" {
 		t.Fatalf("%q", got)
 	}
@@ -105,4 +105,37 @@ func TestComplete(t *testing.T) {
 	check("最近的幾個詞接法相同", "大王小", "明", true)
 	used["王小明星"] = 2
 	check("最近的幾個詞接法不同", "王小", "", true)
+}
+
+// 學過、系統沒有的配對也是候選；系統有的配對不能因為學過就算兩次。
+func TestPredictPairs(t *testing.T) {
+	m, _ := toy(t)
+	m.SetBi("的", "我", .3)
+	prob := func(left, w string) float64 {
+		switch {
+		case left == "": // 尾端這個字本身
+			return 1
+		case w == "我":
+			return .4
+		}
+		return 0
+	}
+	// 另一半的機率在沒列出的詞，所以 0.4 不到一半。
+	pairs := func(add func(left, w string)) { add("的", "我") }
+	if got := Predict(m, prob, pairs, "的", false); got != "" {
+		t.Errorf("系統已有的配對算了兩次：%q", got)
+	}
+	learned := func(left, w string) float64 {
+		switch {
+		case left == "":
+			return 1
+		case left == "的" && w == "法":
+			return .9
+		}
+		return 0
+	}
+	pairs = func(add func(left, w string)) { add("的", "法"); add("今天", "法") }
+	if got := Predict(m, learned, pairs, "的", false); got != "法" {
+		t.Errorf("學過的配對沒有提示：%q", got)
+	}
 }

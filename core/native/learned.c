@@ -226,12 +226,12 @@ static bool remove_all(zc_personal *p, const word_set *set, const char *const *w
     for (size_t i=0; i<count; ++i) drop_uni(p,words[i]);
     for (node *x = p->fields[PICKED].head; x; x = x->next)
         if (!filter_list(p,PICKED,x->key,set)) return false;
-    const field remove[] = {WORD_EV,READINGS,CONFIRMED,SEEN,PHRASES,ZHUYIN_KEYS};
+    const field remove[] = {WORD_EV,READINGS,CONFIRMED,SEEN,PHRASES,ZHUYIN_KEYS,CANGJIE_PAIRS};
     for (size_t i = 0; i < sizeof(remove)/sizeof(*remove); ++i) {
         field f = remove[i];
         for (node *x = p->fields[f].head; x; x = x->next) {
             if (!x->v) continue;
-            if (f == ZHUYIN_KEYS) {
+            if (f == ZHUYIN_KEYS || f == CANGJIE_PAIRS) { // 左右接起來比
                 char *joined = join(x->key,"","");
                 if (!joined) return false;
                 char *tab = strchr(joined,'\t');

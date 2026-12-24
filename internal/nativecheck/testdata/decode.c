@@ -721,6 +721,9 @@ int run_driver(int argc, char **argv) {
             char next[ZC_FOLLOW_BYTES];
             if (!zc_follow(lm,personal,first,*second=='1',next)) return 3;
             puts(next);
+        } else if (!strncmp(line,"send",4)) {
+            assert(zc_decoder_set_personal(d, personal) && zc_personal_send(personal,first,second,"",out));
+            puts("0");
         } else if (!strcmp(line,"complete")) {
             char rest[ZC_COMPLETE_BYTES];
             bool matched=zc_follow_complete(personal,first,rest);

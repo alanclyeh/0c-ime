@@ -15,7 +15,7 @@ static const char *const names[] = {
     [SEEN]="PhraseSeen", [PHRASES]="Phrases", [ORDER]="PhraseOrder",
     [TOMBS]="Tombstones", [READINGS]="Readings", [REJECTS]="Rejects",
     [CORRECTIONS]="Corrections", [ENGLISH]="English", [PRONOUNS]="Pronouns",
-    [ZHUYIN_KEYS]="ZhuyinKeys", [CANGJIE_MISSES]="CangjieMisses"
+    [ZHUYIN_KEYS]="ZhuyinKeys", [CANGJIE_MISSES]="CangjieMisses", [CANGJIE_PAIRS]="CangjiePairs"
 };
 
 static const char *string_of(json *v) {
@@ -168,10 +168,10 @@ static bool read_item(zc_personal *p, field f, const char *k, json *v) {
     size_t i, count;
     json *key, *value;
     const char *s;
-    if ((f == BI || f == BI_RD || f == PAIR_EV || f == READINGS || f == REJECTS || f == CONFIRMED)
+    if ((f == BI || f == CANGJIE_PAIRS || f == BI_RD || f == PAIR_EV || f == READINGS || f == REJECTS || f == CONFIRMED)
         && !strchr(k,'\t')) return false;
     switch (f) {
-    case UNI: case BI: case CTX: case USES: case TOTAL:
+    case UNI: case BI: case CTX: case USES: case TOTAL: case CANGJIE_PAIRS:
         return yyjson_is_num(v) && setnum(p,f,k,yyjson_get_num(v));
     case UNI_RD: case BI_RD:
         if (!yyjson_is_obj(v)) return false;
@@ -440,7 +440,7 @@ static val *write_ev(doc *d, evidence e) {
 
 static val *write_item(doc *d, field f, const blob *v) {
     switch (f) {
-    case UNI: case BI: case CTX: case USES: case TOTAL: return yyjson_mut_real(d,number(v));
+    case UNI: case BI: case CTX: case USES: case TOTAL: case CANGJIE_PAIRS: return yyjson_mut_real(d,number(v));
     case READINGS: case TOMBS: return yyjson_mut_bool(d,integer(v) != 0);
     case REJECTS: case SEEN: return yyjson_mut_uint(d,integer(v));
     case ENGLISH: {
@@ -560,7 +560,7 @@ zc_store_status zc_personal_save(const zc_personal *p, char **data, size_t *size
         !write_recent(d,root,&p->symbols,"SymbolRecent","SymbolStats") ||
         (p->palette_tab && !yyjson_mut_obj_add_str(d,root,"PaletteTab",p->palette_tab))) goto done;
     for (field f = UNI; f <= EXTRA; ++f) {
-        if (f == TOTAL || (f == CANGJIE_MISSES && !p->fields[f].used)) continue; // 沒用過時不寫，同 Go 的 omitempty
+        if (f == TOTAL || ((f == CANGJIE_MISSES || f == CANGJIE_PAIRS) && !p->fields[f].used)) continue; // 沒用過時不寫，同 Go 的 omitempty
         if (f == ORDER) {
             const blob *v = get(p,f,"");
             if (v && !yyjson_mut_obj_add_val(d,root,names[f],write_item(d,f,v))) goto done;

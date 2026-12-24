@@ -60,6 +60,9 @@ typedef struct zc_undo zc_undo;
 // undo 可傳 NULL。取得的紀錄只在同一份個人資料上有效，使用後仍須 free。
 bool zc_personal_commit(zc_personal *p, const zc_commit *event, zc_undo **undo);
 bool zc_personal_follow_undo(zc_personal *p, const char *left, const char *word, zc_undo **undo);
+// 倉頡接連送出的字，規則同 Go 的 personal.Model.LearnSend。left 是空字串表示沒有可配的字，
+// recent 是含這次的最近送出文字。
+bool zc_personal_send(zc_personal *p, const char *left, const char *word, const char *recent, zc_undo **undo);
 bool zc_personal_remove(zc_personal *p, const char *word, bool forget, zc_undo **undo);
 bool zc_personal_relearn(zc_personal *p, const char *word, zc_undo **undo);
 bool zc_personal_restore(zc_personal *p, zc_undo *undo);

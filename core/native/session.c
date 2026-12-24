@@ -1994,6 +1994,26 @@ static bool commit(zc_session *s, bool blur) {
     return true;
 }
 
+static bool pairable(const char *w) {
+    const char *end=w+strlen(w);
+    size_t n=0;
+    while (w<end) {
+        uint32_t c;
+        if (!zc_next_scalar(&w,end,&c) || !zc_is_han(c) || ++n>ZC_FOLLOW_TEXT) return false;
+    }
+    return n>0;
+}
+
+// 倉頡送出 s->preedit 時學習，規則同 Go 的 learnCangjie。next->recent 是含這次的最近送出文字。
+static bool learn_cangjie(zc_session *s, zc_document *next) {
+    zc_undo_free(s->undo);
+    s->undo=NULL;
+    if (pairable(s->preedit)) strcpy(next->sent,s->preedit);
+    if (!zc_follows(s) || !*next->recent || s->local_blocked || s->learning_cleared || s->opt.no_learning) return true;
+    const char *left=*next->sent ? s->confirmed.sent : "";
+    return zc_personal_send(s->model,left,next->sent,next->recent,&s->undo);
+}
+
 static bool commit_prediction(zc_session *s, size_t index) {
     const char *word=s->predictions[index];
     char *sent=s->opt.output_simplified ? zc_tw2s(word,NULL,0) : copy_word(text(word));
@@ -4759,6 +4779,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         out->handled = zc_personal_restore(s->model,s->undo);
         zc_undo_free(s->undo);
         s->undo = NULL;
+        *s->confirmed.sent=*s->pending.sent=0; // 撤掉的那次不再跟下一次配對
         if (s->opt.rerank) s->dirty=true;
         break;
     case ZC_CONTEXT:
@@ -4822,7 +4843,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         break;
     }
     if (r.action==ZC_MODE || r.action==ZC_TOGGLE || r.action==ZC_CAPS_LOCK ||
-        (r.action==ZC_KEY && !out->handled)) zc_clear_document(s);
+        ((r.action==ZC_KEY || r.action==ZC_BACKSPACE) && !out->handled)) zc_clear_document(s);
     if (r.private_input || s->paused) s->digit_left=false;
     else if (!out->handled && (r.action==ZC_KEY || r.action==ZC_BACKSPACE)) {
         const char *k=r.key;
@@ -4837,7 +4858,11 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         // 倉頡逐字送出，每次都要接上前文。切換模式時送出的是英文模式留下的字，不算。
         bool keep=done && r.action!=ZC_TOGGLE && r.action!=ZC_MODE && r.action!=ZC_CAPS_LOCK;
         if (!refresh(s) || !render(s,&(zc_snapshot){0})) return false;
-        if (!zc_output(s,false,keep ? &next : NULL)) return false;
+        if (keep) {
+            zc_document_text(s,s->preedit,&next);
+            if (!learn_cangjie(s,&next)) return false; // 學的是轉簡體之前的繁體
+        }
+        if (!zc_output(s,false,NULL)) return false;
         reset(s);
         zc_offer_document(s,next);
         if (keep) s->pending_quiet=quiet;

@@ -2,7 +2,7 @@
 //
 // 送出的文字沒有分詞，所以把每一種切法都算進去：尾端可能是一個詞的開頭（「輸入」接「法」），也可能剛好在
 // 詞的邊界，接下一個詞。每種切法依語言模型的機率加權，接下來的字超過全部的一半才提示。C 引擎的
-// core/native/follow.c 用同樣的規則。
+// core/native/follow.c 用同樣的規則。個人學過、系統沒有的配對也是接下一個詞的候選。
 package follow
 
 import (
@@ -23,6 +23,8 @@ const minShare = 0.5
 // Words 是查詢用到的語言模型。
 type Words interface {
 	lm.Successors
+	// Bi 是系統的 P(w | left)，沒有這組配對回傳 0。
+	Bi(left, w string) float64
 	Has(w string) bool
 	// Prefixed 列出以 prefix 開頭、比 prefix 長的詞。
 	Prefixed(prefix string, fn func(w string))
@@ -84,8 +86,8 @@ func Complete(each func(func(word string)), used func(word string) int64, text s
 }
 
 // Predict 回傳 text 之後最有把握的字詞，沒有把握時是空字串。prob 是 P(w | left)。
-// start 表示 text 前面是句首或標點。
-func Predict(words Words, prob func(left, w string) float64, text string, start bool) string {
+// pairs 列出個人學過的配對（nil 表示沒有）：系統沒有的配對也是接下一個詞的候選。start 表示 text 前面是句首或標點。
+func Predict(words Words, prob func(left, w string) float64, pairs func(func(left, w string)), text string, start bool) string {
 	chars := []rune(text)
 	for i := len(chars); i > 0; i-- {
 		if !zhuyin.IsHan(chars[i-1]) {
@@ -139,6 +141,15 @@ func Predict(words Words, prob func(left, w string) float64, text string, start 
 		total += left.mass
 		words.Successors(left.word, func(w string, _ float64) {
 			rests = append(rests, rest{w, left.mass * prob(left.word, w)})
+		})
+	}
+	if pairs != nil {
+		pairs(func(word, w string) {
+			for _, left := range ends[n] {
+				if left.word == word && words.Bi(word, w) == 0 { // 系統有的配對上面已經列過
+					rests = append(rests, rest{w, left.mass * prob(word, w)})
+				}
+			}
 		})
 	}
 	return majority(rests, total*minShare)

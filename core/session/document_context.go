@@ -18,6 +18,8 @@ func (s *Session) clearDocumentContext() {
 	s.pendingLeft = ""
 	s.recentText = ""
 	s.pendingRecent = ""
+	s.lastSent = ""
+	s.pendingSent = ""
 	s.pendingContextID = 0
 	s.pendingQuiet = false
 	s.followHint = ""
@@ -47,16 +49,19 @@ func (s *Session) confirmDocumentContext(r proto.Request) {
 	}
 	s.documentLeft = s.pendingLeft
 	s.recentText = s.pendingRecent
+	s.lastSent = s.pendingSent
 	quiet := s.pendingQuiet
 	s.pendingLeft = ""
 	s.pendingRecent = ""
+	s.pendingSent = ""
 	s.pendingContextID = 0
 	s.pendingQuiet = false
 	// 聯想只在外殼確認剛送出的字就在游標前時提示；這次送出已經提示過碼的不再蓋掉它。
 	if r.ShowHint && !quiet && s.cand == nil && s.follows() {
 		rest, matched := follow.Complete(s.model.Vocab.EachHan, s.model.LastUsed, s.recentText)
 		if !matched {
-			rest = follow.Predict(s.model.LM.(follow.Words), s.model.Prob, s.recentText, false)
+			prob, pairs := s.model.Follow()
+			rest = follow.Predict(s.model.LM.(follow.Words), prob, pairs, s.recentText, false)
 		}
 		s.followHint = rest
 	}
@@ -64,6 +69,22 @@ func (s *Session) confirmDocumentContext(r proto.Request) {
 
 // follows 回報是否在送出後提示聯想。
 func (s *Session) follows() bool { return s.CangjieFollow && s.layout == layout.Cangjie }
+
+// learnCangjie 在倉頡送出 sent 時學習（reset 之前呼叫），recent 是 recentCommit(sent)。上一次送出經外殼確認就在游標前、
+// 兩次又都是最多 follow.MaxText 個漢字時，記成一組配對；送出的文字沒有分詞，所以配對就是相鄰的兩次送出。
+func (s *Session) learnCangjie(sent, recent string) {
+	s.lastLearn = nil
+	if !s.follows() || recent == "" || s.localBlocked || s.learningCleared || s.NoLearning {
+		return // 私密欄位、暫停學習與英文模式的 recent 是空的
+	}
+	left, word := s.lastSent, sent
+	if !pairable(left) || !pairable(word) {
+		left = ""
+	}
+	s.lastLearn = s.model.Undoable(func() { s.model.LearnSend(left, word, recent) })
+}
+
+func pairable(w string) bool { return allHan(w) && utf8.RuneCountInString(w) <= follow.MaxText }
 
 // recentCommit 在 reset 前計算待確認的最近送出文字：沿用同一個確認握手，評分器宣告需要前文或倉頡聯想開著
 // （神經選字關著時也要），外殼支援確認且非私人／暫停／英數時保留。評分器只看得到 neuralContext 截過的尾端。
