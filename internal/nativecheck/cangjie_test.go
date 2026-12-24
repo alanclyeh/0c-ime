@@ -4,6 +4,7 @@ package nativecheck
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -101,4 +102,18 @@ func TestCangjie(t *testing.T) {
 		}
 		return openProbe(t, sessiontest.Pinyin, fmt.Sprintf("%s\t5\t%d,0,%d,%s", open, flags, opt.Columns, opt.SelectionKeys)).send
 	})
+}
+
+// 整張碼表的每個碼，猜字開或關時 C 引擎每一鍵的畫面都相同。
+func TestCangjieGuessLeavesCorrectCodesAlone(t *testing.T) {
+	off := openProbe(t, sessiontest.Pinyin, "s\t5\t0,0,0,").send
+	on := openProbe(t, sessiontest.Pinyin, "s-guess\t5\t0,0,0,").send
+	for _, code := range cangjie.Codes() {
+		for _, k := range code + " " {
+			req := proto.Request{Type: proto.Key, Key: string(k)}
+			if a, b := off(req), on(req); !reflect.DeepEqual(a, b) {
+				t.Fatalf("%s 的 %q：關 %+v，開 %+v", code, k, a, b)
+			}
+		}
+	}
 }
