@@ -30,6 +30,10 @@ double zc_lm_bi(const zc_lm *lm, uint32_t left, uint32_t right);
 // 依詞面順序列舉後詞。word 借用唯讀模型的 bytes 個位元組，沒有結尾 NUL。
 typedef void (*zc_successor)(void *host, const char *word, size_t bytes, double probability);
 void zc_lm_successors(const zc_lm *lm, uint32_t left, zc_successor visit, void *host);
+// 以 prefix 開頭、比 prefix 長的詞是 [begin, end)。
+void zc_lm_prefixed(const zc_lm *lm, const char *prefix, size_t bytes, uint32_t *begin, uint32_t *end);
+// 詞 ID 的詞面，不以 0 結尾。
+const char *zc_lm_word(const zc_lm *lm, uint32_t id, size_t *bytes);
 bool zc_lm_has_left(const zc_lm *lm, uint32_t left);
 
 #endif

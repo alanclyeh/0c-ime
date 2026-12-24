@@ -1,0 +1,64 @@
+package follow
+
+import (
+	"testing"
+
+	"github.com/0c-biggo/0c-ime/core/lm"
+)
+
+func toy(t *testing.T) (*lm.Mem, func(left, w string) float64) {
+	t.Helper()
+	m := lm.NewMem()
+	for w, p := range map[string]float64{
+		"輸": .001, "入": .002, "法": .002, "輸入": .01, "輸入法": .02, "輸入法則": .001, "輸出": .004,
+		"我": .02, "們": .001, "我們": .02, "今天": .01, "天": .002, "的": .05, "台": .001, "台A": .05,
+	} {
+		m.SetUni(w, p)
+	}
+	m.SetBi("我們", "今天", .8)
+	m.SetBi("今天", "的", .2)
+	m.SetBi(lm.BOS, "輸出", .9)
+	return m, func(left, w string) float64 { return .7*m.Bi(left, w) + .3*m.Uni(w) }
+}
+
+func TestPredict(t *testing.T) {
+	m, prob := toy(t)
+	for _, c := range []struct {
+		name, text string
+		start      bool
+		want       string
+	}{
+		{"補完一個詞", "輸入", false, "法"},
+		{"接下一個詞", "我們", false, "今天"},
+		{"補完和接詞用同一套把握", "我們今", false, "天"},
+		{"配對的機率不到一半", "今天", false, ""},
+		{"沒有把握", "的", false, ""},
+		{"前面是標點", "輸", true, "出"},
+		{"前面不是標點", "輸", false, "入法"},
+		{"標點之後重新開始", "我們，輸", false, "出"},
+		{"最後是標點", "我們，", false, ""},
+		{"最後是英文", "輸入a", false, ""},
+		{"接著的不是漢字", "台", false, ""},
+		{"沒有前文", "", true, ""},
+		{"只看最後八個字", "我我我我我我我輸入", true, "法"},
+	} {
+		if got := Predict(m, prob, c.text, c.start); got != c.want {
+			t.Errorf("%s：%q 之後是 %q，應為 %q", c.name, c.text, got, c.want)
+		}
+	}
+}
+
+// 個人常接的字詞也要能蓋過系統的機率：prob 換了，結果就跟著換。
+func TestPredictUsesGivenProbability(t *testing.T) {
+	m, prob := toy(t)
+	m.SetBi("我們", "輸入", .01)
+	got := Predict(m, func(left, w string) float64 {
+		if left == "我們" && w == "輸入" {
+			return .95
+		}
+		return prob(left, w) * .05
+	}, "我們", false)
+	if got != "輸入" {
+		t.Fatalf("%q", got)
+	}
+}
