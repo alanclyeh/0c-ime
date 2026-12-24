@@ -92,7 +92,7 @@
 
 ```sh
 cp NTREX-128/newstest2019-ref.zho-TW.txt 新聞.txt
-(cd server/data/zh-TW && cat chatlogs.txt lms.txt sentence-collector.txt setences.txt taipei_city_gov.txt) > 口語短句.txt
+(cd server/data/zh-TW && awk 1 chatlogs.txt lms.txt sentence-collector.txt setences.txt taipei_city_gov.txt) > 口語短句.txt
 sed -n 's/^# text = //p' zh_gsd-ud-{train,dev,test}.conllu > 百科.txt
 sed -E 's/`[^`]*`|\[|\]\([^)]*\)|[*#|>]//g' CHANGELOG.md platforms/*/README.md > 技術文件.txt
 ```
