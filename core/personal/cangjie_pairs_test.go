@@ -28,6 +28,14 @@ func TestCangjiePairsStayOutOfZhuyin(t *testing.T) {
 	if len(m.Store.CangjiePairs) != 0 {
 		t.Fatalf("移除後留下 %v", m.Store.CangjiePairs)
 	}
+	// 分幾次送出打成的詞：左右接起來含它的配對也刪。
+	m.LearnSend("好", "中", "好中")
+	m.LearnSend("很好", "中文", "")
+	m.LearnSend("中", "好", "")
+	m.Forget("好中")
+	if len(m.Store.CangjiePairs) != 1 || m.Store.CangjiePairs["中\t好"] == 0 {
+		t.Fatalf("不再學後是 %v", m.Store.CangjiePairs)
+	}
 	m.LearnSend("好", "中", "好中")
 	m.AdvanceTime(3600)
 	m.AdvanceTime(3600 + 100*24*3600)

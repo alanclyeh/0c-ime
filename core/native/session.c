@@ -4779,6 +4779,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         out->handled = zc_personal_restore(s->model,s->undo);
         zc_undo_free(s->undo);
         s->undo = NULL;
+        *s->confirmed.sent=*s->pending.sent=0; // 撤掉的那次不再跟下一次配對
         if (s->opt.rerank) s->dirty=true;
         break;
     case ZC_CONTEXT:
@@ -4842,7 +4843,7 @@ bool zc_handle(zc_session *s, zc_request r, zc_snapshot *out) {
         break;
     }
     if (r.action==ZC_MODE || r.action==ZC_TOGGLE || r.action==ZC_CAPS_LOCK ||
-        (r.action==ZC_KEY && !out->handled)) zc_clear_document(s);
+        ((r.action==ZC_KEY || r.action==ZC_BACKSPACE) && !out->handled)) zc_clear_document(s);
     if (r.private_input || s->paused) s->digit_left=false;
     else if (!out->handled && (r.action==ZC_KEY || r.action==ZC_BACKSPACE)) {
         const char *k=r.key;

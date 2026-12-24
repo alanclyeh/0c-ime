@@ -5,6 +5,7 @@ package nativecheck
 import (
 	"bytes"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -161,21 +162,105 @@ func TestFollowPack(t *testing.T) {
 	}
 }
 
-// 倉頡配對在兩個引擎寫出的個人資料相同。
+// 倉頡配對經過衰減、移除、不再學、復原與清理，兩個引擎寫出的個人資料相同。
 func TestCangjiePairsSaved(t *testing.T) {
 	lex, sys := testModel(t)
 	m := personal.NewModel(lex, sys)
 	var commands []string
-	for _, pair := range [][2]string{{"好", "中"}, {"好", "中"}, {"中", "輸入"}} {
-		m.LearnSend(pair[0], pair[1], "")
-		commands = append(commands, "send\t"+pair[0]+"\t"+pair[1])
+	var want []map[string]float64 // 每個 w 指令當下 Go 的配對
+	do := func(command string) { commands = append(commands, command) }
+	send := func(left, w string) {
+		m.LearnSend(left, w, "")
+		do("send\t" + left + "\t" + w)
 	}
-	got := decodeLines(t, modelFiles(t, t.TempDir()), append(commands, "w\t\t"))
-	saved, err := personal.LoadStore(strings.NewReader(got[len(got)-1]))
-	if err != nil {
-		t.Fatal(err)
+	advance := func(hours int64) {
+		m.AdvanceTime(hours * 3600)
+		do("T\t" + strconv.FormatInt(hours*3600, 10) + "\t")
 	}
-	if !maps.Equal(saved.CangjiePairs, m.Store.CangjiePairs) || len(saved.Bi) != 0 {
-		t.Fatalf("C %v %v，Go %v", saved.CangjiePairs, saved.Bi, m.Store.CangjiePairs)
+	save := func() {
+		want = append(want, maps.Clone(m.Store.CangjiePairs))
+		do("w\t\t")
+	}
+	undoable := func(command string, f func()) *personal.Undo {
+		do(command)
+		return m.Undoable(f)
+	}
+	restore := func(u *personal.Undo) {
+		if !m.Restore(u) {
+			t.Fatal("Go 沒有復原")
+		}
+		do("Z\t1\t")
+	}
+
+	advance(1000)
+	send("舊", "的") // 到清理時衰減到門檻以下
+	advance(3000)
+	for _, p := range [][2]string{{"好", "中"}, {"好", "中"}, {"中", "好"}, {"好中", "文"}, {"很好", "中"}, {"中", "輸入"}, {"天", "氣"}} {
+		send(p[0], p[1])
+	}
+	advance(3100)
+	save()
+
+	// 左右接起來含這個詞的配對也刪。
+	u := undoable("X+\t好中\t0", func() { m.Unlearn("好中") })
+	save()
+	restore(u)
+	save()
+	u = undoable("X+\t好中\t1", func() { m.Forget("好中") })
+	save()
+	restore(u)
+	u = undoable("send+\t天\t氣", func() { m.LearnSend("天", "氣", "") })
+	advance(3200)
+	restore(u)
+	u = undoable("send+\t新\t詞", func() { m.LearnSend("新", "詞", "") })
+	advance(3300)
+	restore(u)
+	save()
+	m.Forget("輸入")
+	do("X\t輸入\t1")
+	save()
+	// 沒超過上限時只清掉衰減到門檻以下的。
+	m.Prune()
+	do("p\t\t0")
+	save()
+	if m.Store.CangjiePairs["舊\t的"] != 0 {
+		t.Fatal("Go 沒有清掉久未使用的配對")
+	}
+
+	// 超過 20,000 組：淘汰最弱的，同分依鍵排序。
+	for i := range 20010 {
+		send("甲", string(rune(0x5000+i)))
+		if i%1000 == 0 {
+			send("甲", string(rune(0x5000+i)))
+		}
+	}
+	m.Prune()
+	do("p\t\t0")
+	save()
+	if n := len(m.Store.CangjiePairs); n != 20000 {
+		t.Fatalf("Go 清理後剩 %d 組", n)
+	}
+
+	got := decodeLines(t, modelFiles(t, t.TempDir()), commands)[1:]
+	n := 0
+	for i, command := range commands {
+		if command != "w\t\t" {
+			continue
+		}
+		saved, err := personal.LoadStore(strings.NewReader(got[i]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		near := func(a, b float64) bool { return math.Abs(a-b) <= 1e-12 }
+		if !maps.EqualFunc(saved.CangjiePairs, want[n], near) || len(saved.Bi) != 0 {
+			for k, v := range want[n] {
+				if !near(saved.CangjiePairs[k], v) {
+					t.Errorf("%q：C %v，Go %v", k, saved.CangjiePairs[k], v)
+					break
+				}
+			}
+			t.Fatalf("第 %d 次存檔不同：C %d 組，Go %d 組", n+1, len(saved.CangjiePairs), len(want[n]))
+		}
+		n++
 	}
 }

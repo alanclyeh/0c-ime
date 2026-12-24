@@ -558,6 +558,7 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 	case proto.UndoLearn:
 		handled = s.model.Restore(s.lastLearn)
 		s.lastLearn = nil
+		s.lastSent, s.pendingSent = "", "" // 撤掉的那次不再跟下一次配對
 	case proto.Forget:
 		s.model.Forget(r.Word)
 		s.lastLearn = nil
@@ -591,7 +592,7 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 	default:
 		handled = false
 	}
-	if r.Type == proto.Toggle || r.Type == proto.Mode || r.Type == proto.CapsLock || !handled && r.Type == proto.Key {
+	if r.Type == proto.Toggle || r.Type == proto.Mode || r.Type == proto.CapsLock || !handled && (r.Type == proto.Key || r.Type == proto.Backspace) {
 		s.clearDocumentContext()
 	}
 	s.noteDigitBefore(r, !handled && (r.Type == proto.Key || r.Type == proto.Backspace))

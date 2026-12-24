@@ -90,10 +90,12 @@ static void successor(void *host, const char *word, size_t bytes, double bi) {
 static void learned(follow *f, const endings *lefts, field table) {
     for (node *x=f->model->fields[table].head; x && !f->failed; x=x->next) {
         const char *tab=x->v ? strchr(x->key,'\t') : NULL;
-        if (!tab || (table==BI && get(f->model,CANGJIE_PAIRS,x->key))) continue;
+        if (!tab) continue;
         for (size_t i=0; i<lefts->count && !f->failed; ++i) {
             const ending *left=&lefts->items[i];
             if (left->word.bytes!=(size_t)(tab-x->key) || memcmp(left->word.surface,x->key,left->word.bytes)) continue;
+            // 左詞對上了才查另一張表：絕大多數的列對不上。
+            if (table==BI && get(f->model,CANGJIE_PAIRS,x->key)) break;
             zc_entry w={.surface=tab+1,.bytes=strlen(tab+1)};
             uint32_t id=zc_lm_find(f->lm,w.surface,w.bytes);
             if (zc_lm_bi(f->lm,left->id,id)>0) continue;

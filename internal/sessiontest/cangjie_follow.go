@@ -66,7 +66,7 @@ func (c CangjieFollow) UserJSON() []byte {
 
 // RunCangjieFollow 用同一份案例檢查倉頡的聯想。畫面比 RunCangjie 多一項：⇥ 後面是快照的 suggestion。
 // @confirm 是外殼確認上一次送出的字就在游標前、也會顯示提示（提示只在這時出現），@lost 是外殼發現游標不在那裡了。
-// @resume 解除暫停學習，@undo 是 undo_learn。
+// @resume 解除暫停學習，@undo 是 undo_learn，@backspace 是交給應用程式的 backspace 請求。
 func RunCangjieFollow(t *testing.T, open func(*testing.T, CangjieFollow) func(proto.Request) proto.Snapshot) {
 	long := strings.Repeat("中", vocab.MaxWordRunes-2)
 	// 好之後系統沒有任何配對。pairs 連打「好、中」n 次，每次都有外殼確認；sent 是這幾次送出的字。
@@ -196,6 +196,15 @@ func RunCangjieFollow(t *testing.T, open func(*testing.T, CangjieFollow) func(pr
 			// 打到「好我」時提示「愛華」，不接受、照打「愛」：「好我愛華」沒用過，剛補完的「我愛中」較新。
 			{hao + "h q i Space @confirm b b p e Space @confirm", "好我愛⏎ ⇥中"},
 		}},
+		{"交給應用程式的 backspace 請求中斷配對", CangjieFollow{}, []cangjieStep{
+			{pairs(3) + hao + "@backspace " + zhong + "v n d Space @confirm", "好中好中好中好中好⏎"},
+		}},
+		{"undo_learn 中斷配對", CangjieFollow{}, []cangjieStep{
+			{pairs(3) + hao + "@undo " + zhong + "v n d Space @confirm", "好中好中好中好中好⏎"},
+		}},
+		{"沒中斷時第四次就提示", CangjieFollow{}, []cangjieStep{
+			{pairs(3) + hao + zhong + "v n d Space @confirm", "好中好中好中好中好⏎ ⇥中"},
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			handle := open(t, c.opt)
@@ -222,6 +231,8 @@ func RunCangjieFollow(t *testing.T, open func(*testing.T, CangjieFollow) func(pr
 						req = proto.Request{Type: proto.Pause, On: true}
 					case "@resume":
 						req = proto.Request{Type: proto.Pause}
+					case "@backspace":
+						req = proto.Request{Type: proto.Backspace}
 					case "@undo":
 						req = proto.Request{Type: proto.UndoLearn}
 					}

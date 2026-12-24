@@ -790,7 +790,7 @@ func (m *Model) Unlearn(w string) {
 		}
 	}
 	for k := range s.CangjiePairs {
-		if has(k) {
+		if has(strings.Replace(k, "\t", "", 1)) { // 分兩次送出打成的詞也算
 			noteFloat(r.cangjiePairs, s.CangjiePairs, k)
 			delete(s.CangjiePairs, k)
 		}
