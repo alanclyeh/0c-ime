@@ -1,6 +1,7 @@
 package session
 
 import (
+	"bytes"
 	"errors"
 	"reflect"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/0c-biggo/0c-ime/core/personal"
 	"github.com/0c-biggo/0c-ime/core/proto"
 	"github.com/0c-biggo/0c-ime/core/rerank"
+	"github.com/0c-biggo/0c-ime/core/vocab"
 	"github.com/0c-biggo/0c-ime/internal/sessiontest"
 	"github.com/0c-biggo/0c-ime/internal/simplified"
 )
@@ -128,7 +130,18 @@ func TestCangjieRank(t *testing.T) {
 func TestCangjieFollow(t *testing.T) {
 	sessiontest.RunCangjieFollow(t, func(t *testing.T, opt sessiontest.CangjieFollow) func(proto.Request) proto.Snapshot {
 		lex, sys := sessiontest.Follow()
-		s := New(personal.NewModel(lex, sys))
+		model := personal.NewModel(lex, sys)
+		store, err := personal.LoadStore(bytes.NewReader(opt.UserJSON()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		model.Store = store
+		if len(opt.Words) > 0 {
+			if _, err := model.VocabAdd(opt.VocabEntries(), vocab.SourceManual); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s := New(model)
 		s.SetLayout(layout.Cangjie)
 		s.CangjieFollow, s.CangjieGuess, s.DocumentContextOff = !opt.Off, opt.Guess, opt.ContextOff
 		if opt.Neural {

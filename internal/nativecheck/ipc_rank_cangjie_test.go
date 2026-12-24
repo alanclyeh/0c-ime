@@ -3,6 +3,7 @@
 package nativecheck
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -45,7 +46,18 @@ func TestCangjieFollow(t *testing.T) {
 			m := rankModel{TextMode: true, TextWeight: 2, ContextOff: opt.ContextOff, CangjieGuess: opt.Guess, Off: opt.Off, NoScorer: !opt.Neural}
 			return styledModelBox(t, sessiontest.Follow, flags, m, p).send
 		}
-		e := connectEngine(t, startStyledIPC(t, sessionData(t, sessiontest.Follow), flags|ipcNoErrorHint, filepath.Join(t.TempDir(), "user.json"), p, styleBits(p.Behavior, flags)))
+		user := filepath.Join(t.TempDir(), "user.json")
+		if len(opt.Used) > 0 {
+			if err := os.WriteFile(user, opt.UserJSON(), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e := connectEngine(t, startStyledIPC(t, sessionData(t, sessiontest.Follow), flags|ipcNoErrorHint, user, p, styleBits(p.Behavior, flags)))
+		if len(opt.Words) > 0 {
+			if r := e.vocab(proto.VocabRequest{Op: proto.VocabAdd, Words: opt.VocabEntries()}); !r.OK || !r.Changed {
+				t.Fatalf("%+v", r)
+			}
+		}
 		box := &sessionBox{engine: e, id: e.open(proto.ModeZhuyin)}
 		if opt.Simplified {
 			box.send(proto.Request{Type: proto.OutputSimplified, On: true})

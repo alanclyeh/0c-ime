@@ -6,6 +6,8 @@
 package follow
 
 import (
+	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/0c-biggo/0c-ime/core/lm"
@@ -36,6 +38,49 @@ type ending struct {
 type rest struct {
 	text string
 	mass float64
+}
+
+// Complete 用我的詞彙補完：text 尾端至少兩個連續漢字是某個詞的開頭時，回傳剩下的部分。each 列出詞彙，
+// used 回傳詞最近一次使用的時間，沒用過是 -1。matched 表示有詞符合，這時不再用其他來源：
+// 最近用過的那些詞接法不同（多個詞都沒用過也算）就分不出來，rest 是空字串。
+func Complete(each func(func(word string)), used func(word string) int64, text string) (rest string, matched bool) {
+	var starts []int // text 尾端漢字段裡，每個至少兩字的後綴起點，長的在前
+	for at, previous := len(text), -1; at > 0; {
+		r, size := utf8.DecodeLastRuneInString(text[:at])
+		if !zhuyin.IsHan(r) {
+			break
+		}
+		at -= size
+		if previous >= 0 {
+			starts = append(starts, at)
+		}
+		previous = at
+	}
+	if len(starts) == 0 {
+		return "", false
+	}
+	slices.Reverse(starts)
+	best, split := int64(0), false
+	each(func(w string) {
+		for _, at := range starts {
+			typed := text[at:]
+			if len(w) <= len(typed) || !strings.HasPrefix(w, typed) {
+				continue
+			}
+			switch r, u := w[len(typed):], used(w); {
+			case !matched || u > best:
+				rest, best, split = r, u, false
+			case u == best && r != rest:
+				split = true
+			}
+			matched = true
+			break
+		}
+	})
+	if split {
+		rest = ""
+	}
+	return rest, matched
 }
 
 // Predict 回傳 text 之後最有把握的字詞，沒有把握時是空字串。prob 是 P(w | left)。

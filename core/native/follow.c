@@ -112,6 +112,44 @@ static size_t majority(rest *rests, size_t count, double floor) {
     return at;
 }
 
+bool zc_follow_complete(const zc_personal *p, const char *text, char out[ZC_COMPLETE_BYTES]) {
+    // at 是尾端漢字段最後 ZC_CUSTOM_LENGTH 個字的起點；更長的後綴不可能是詞的開頭。
+    const char *at[ZC_CUSTOM_LENGTH], *end=text+strlen(text), *next=text;
+    size_t n=0;
+    *out=0;
+    while (next<end) {
+        const char *c=next;
+        uint32_t r;
+        if (!zc_next_scalar(&next,end,&r)) return false;
+        if (!zc_is_han(r)) { n=0; continue; }
+        if (n==ZC_CUSTOM_LENGTH) memmove(at,at+1,--n*sizeof(*at));
+        at[n++]=c;
+    }
+    bool matched=false, split=false;
+    int64_t best=0;
+    zc_entry w;
+    for (size_t i=0; zc_custom_entry(p->custom,i,&w,NULL); ++i) {
+        for (size_t k=0; k+1<n; ++k) {
+            size_t typed=(size_t)(end-at[k]);
+            if (w.bytes<=typed || memcmp(w.surface,at[k],typed)) continue;
+            const blob *v=wordval(p,WORD_EV,w);
+            int64_t used=v ? usage(v).updated : -1;
+            const char *rest=w.surface+typed;
+            size_t bytes=w.bytes-typed;
+            if (!matched || used>best) {
+                memcpy(out,rest,bytes);
+                out[bytes]=0;
+                best=used;
+                split=false;
+            } else if (used==best && (strlen(out)!=bytes || memcmp(out,rest,bytes))) split=true;
+            matched=true;
+            break;
+        }
+    }
+    if (split) *out=0;
+    return matched;
+}
+
 bool zc_follow(const zc_lm *lm, const zc_personal *p, const char *text, bool start, char out[ZC_FOLLOW_BYTES]) {
     // 只留最後一段連續的漢字，最多 ZC_FOLLOW_TEXT 個。at 是每個字的起點。
     const char *at[ZC_FOLLOW_TEXT+1]={text}, *end=text+strlen(text), *next=text;
