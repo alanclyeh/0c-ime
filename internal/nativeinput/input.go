@@ -35,6 +35,7 @@ type Options struct {
 	ChineseCompletionOff, RightAcceptsRewrite                 bool
 	CtrlPunct, ShiftSymbolHalfwidth, AllSymbolsHalfwidth      bool
 	CJKLatinSpace, CJKDigitSpace, ZhuyinErrorHint             bool
+	CangjieGuess                                              bool
 	NoLearning, CapsLockEnglish, OutputSimplified             bool
 }
 
