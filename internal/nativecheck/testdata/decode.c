@@ -743,6 +743,10 @@ int run_driver(int argc, char **argv) {
             size_t at, n=zc_cangjie_lookup(first,&at);
             for (size_t i=0; i<n; ++i) fputs(zc_cangjie_char(at+i),stdout);
             puts("");
+        } else if (!strcmp(line,"cangjie_codes")) {
+            size_t rows[ZC_CANGJIE_CODES], n=zc_cangjie_codes(first,rows);
+            for (size_t i=0; i<n; ++i) printf("%s ",zc_cangjie_code(rows[i]));
+            puts("");
         } else if (!strcmp(line,"nine_rank")) {
             printf("%d,%d\n",nine_ranker.preferred_mi,nine_ranker.reading_ok);
         } else if (*line == 's') {
@@ -817,7 +821,7 @@ int run_driver(int argc, char **argv) {
             uint64_t context=0;
             if (doc) assert(sscanf(first,"%*u,%*u,%*u,%*u,%*u,%" SCNu64,&context)==1);
             zc_request req={(zc_action)action,second,index,on,privacy,group,length,neighbors,nn,doc && length,context,
-                            strstr(line,"digit")!=NULL,strstr(line,"digit1")!=NULL,strstr(line,"restore")!=NULL};
+                            strstr(line,"digit")!=NULL,strstr(line,"digit1")!=NULL,strstr(line,"restore")!=NULL,false};
             if (!strncmp(line,"keybox",6)) {
                 if (!zc_engine_handle(engine,strtoull(line+6,NULL,10),req,&v)) {
                     puts("invalid");

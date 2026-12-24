@@ -41,6 +41,7 @@ type candState struct {
 	pending       bool            // 選取後消耗尚未完成的注音；取消時保留
 	raw           bool            // 一音節漢字候選的最後一項是原樣注音
 	matched       []string        // 與 items 等長（或 nil）：近音候選在詞庫中的讀音，原音為空字串
+	notes         []string        // 與 items 等長（或 nil）：倉頡查碼時附在候選旁的碼
 	labels        []string        // 開啟候選時算一次的顯示原因；不隨反白或翻頁改變
 	english       bool            // 英文模式的自動補字候選
 	mixed         bool            // 尚未定案的中英按鍵候選，保留原始按鍵
@@ -267,6 +268,9 @@ type Session struct {
 	cjCode string
 	// cjTyped 是看得出打錯時照打的鍵，含不收的鍵，猜字用；空字串表示不猜。
 	cjTyped string
+	// 查碼（cangjie_lookup.go）打到一半的注音，以及打完聲調的讀音。cjCode 是 cangjieLookup 時才有意義。
+	cjComp    zhuyin.Composer
+	cjReading zhuyin.Syllable
 	// spTone 是雙拼逐字轉換剛收成的音節（pinyin.go）：緊接著的 1–5 替它標聲調，之後任何請求都清掉。
 	spTone     shuangpinTone
 	nine       map[int][]zhuyin.Syllable
@@ -1253,7 +1257,7 @@ func (s *Session) backspace() bool {
 		return true
 	}
 	if s.cangjiePending() {
-		s.setCangjie(s.cjCode[:len(s.cjCode)-1], "")
+		s.eraseCangjie()
 		return true
 	}
 	if s.pinyinPending() {
@@ -2271,6 +2275,9 @@ func (s *Session) snapshot() proto.Snapshot {
 	}
 	if s.cangjiePending() {
 		pending = cangjie.Radicals(s.cjCode)
+		if s.cjCode == cangjieLookup {
+			pending = s.lookupText()
+		}
 	}
 	split := pending != ""
 	// commitComposed 不照畫面送出的未打完注音（#322）：見 proto.Segment.Unfinished。
@@ -2410,6 +2417,9 @@ func (s *Session) snapshot() proto.Snapshot {
 			}
 			if s.cand.keyLiterals[id] != "" {
 				item.Note = "原始按鍵"
+			}
+			if id < len(s.cand.notes) {
+				item.Note = s.cand.notes[id]
 			}
 			if id < len(s.cand.labels) && s.cand.keyLiterals[id] == "" {
 				item.Label = s.cand.labels[id]
