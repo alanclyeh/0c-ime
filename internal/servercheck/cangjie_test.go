@@ -5,6 +5,7 @@ package servercheck
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/0c-biggo/0c-ime/bridge/ipc"
@@ -24,7 +25,7 @@ func TestCangjieInServer(t *testing.T) {
 		t.Cleanup(func() { os.RemoveAll(dir) })
 		// 候選窗空白鍵的規則不限制排列，其他自訂風格規則不能和倉頡並存。
 		s := settings.Default()
-		s.MixedInput, s.Toneless, s.ZhuyinErrorHint = true, true, hint
+		s.MixedInput, s.Toneless, s.ZhuyinErrorHint, s.CangjieTypoGuess = true, true, hint, hint
 		if err := s.ProfileAction("copy", "0c", "倉頡"); err != nil {
 			t.Fatal(err)
 		}
@@ -67,6 +68,14 @@ func TestCangjieInServer(t *testing.T) {
 		if s := keys("z", "q"); s.Bell != hint || s.Commit != "" {
 			t.Fatalf("打不出字的碼照「打錯注音時提示」（%v）響鈴：%+v", hint, s)
 		}
+		// 「打錯碼時猜字」接到引擎：onfz 的 z 不收，開著時多列出 onfb 的字。
+		if h := c.health(); h["cangjie_typo_guess"] != strconv.FormatBool(hint) {
+			t.Fatalf("health：%+v", h)
+		}
+		if s := keys(proto.KeyEscape, "o", "n", "f", "z"); s.Candidates == nil || len(s.Candidates.Items) > 1 != hint {
+			t.Fatalf("打錯碼時猜字（%v）：%+v", hint, s.Candidates)
+		}
+		keys(proto.KeyEscape)
 		// 引擎若不接受倉頡加這項風格規則，會把設定檔當成唯讀，切換簡體就存不進去。
 		c.call(ipc.Envelope{Op: ipc.OpHandle, Session: id, Req: &proto.Request{Type: proto.OutputSimplified, On: true}})
 		if saved, err := settings.Load(filepath.Join(dir, settings.FileName)); err != nil || !saved.OutputSimplified {

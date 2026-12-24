@@ -725,7 +725,7 @@ items={x['key']:x for x in json.load(open(sys.argv[1]))['items']}
 disabled={k for k,x in items.items() if x.get('disabled') and k!='start-mode'}
 ok=disabled=={'mixed-input','toneless','space-selects','punctuation','chinese-completion','right-accepts-rewrite','candidate-cursor','advance-after-select','esc-clear'}|{k for k in items if k.startswith('fuzzy-')}
 ok=ok and all(items[k].get('disabled_reason')=='倉頡時關閉' and items[k].get('disabled_by')=='keyboard-layout' for k in disabled)
-ok=ok and items['mixed-input']['value']=='on' and items['toneless']['value']=='on'
+ok=ok and items['mixed-input']['value']=='on' and items['toneless']['value']=='on' and items['cangjie-typo-guess']['value']=='on'
 kl=items['keyboard-layout']
 ok=ok and kl['value']=='cangjie' and kl.get('value_labels',{}).get('cangjie')=='倉頡三代' and 'hqi' in kl.get('value_hints',{}).get('cangjie','')
 sys.exit(0 if ok else 1)
