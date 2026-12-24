@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/0c-biggo/0c-ime/core/personal"
 	"github.com/0c-biggo/0c-ime/core/vocab"
 	"github.com/0c-biggo/0c-ime/internal/settings"
+	"github.com/0c-biggo/0c-ime/internal/update"
 	"github.com/0c-biggo/0c-ime/internal/userlock"
 )
 
@@ -277,7 +277,7 @@ func TestOfficialDataHoldsTheLockThroughPublishAndToleratesCleanupFailure(t *tes
 func TestOfficialDataRefusesNewerFormats(t *testing.T) {
 	for _, tc := range []struct{ name, newer, current string }{
 		{"settings.json", `{"schema":99}`, fmt.Sprintf(`{"schema":%d}`, settings.SchemaVersion)},
-		{"user.json", `{"Format":99}`, fmt.Sprintf(`{"Format":%d}`, personal.StoreFormat)},
+		{"user.json", `{"Format":99}`, fmt.Sprintf(`{"Format":%d}`, update.UserStoreFormat)},
 		{"vocab.json", `{"format":99}`, fmt.Sprintf(`{"format":%d}`, vocab.Format)},
 	} {
 		d := newOfficialDirs(t)

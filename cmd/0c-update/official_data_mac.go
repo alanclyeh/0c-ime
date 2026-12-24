@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/0c-biggo/0c-ime/core/personal"
 	"github.com/0c-biggo/0c-ime/core/vocab"
 	"github.com/0c-biggo/0c-ime/internal/settings"
 	"github.com/0c-biggo/0c-ime/internal/update"
@@ -230,7 +229,7 @@ func checkDataFormats(dir string) error {
 			}
 			var header struct{ Format int } // user.json 是 "Format"，vocab.json 是 "format"
 			_ = json.Unmarshal(b, &header)
-			newest := personal.StoreFormat
+			newest := update.UserStoreFormat
 			if name == update.VocabStore {
 				newest = vocab.Format
 			}
