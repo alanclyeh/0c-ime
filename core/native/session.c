@@ -3483,11 +3483,10 @@ static bool lookup_menu(zc_session *s) {
     for (size_t i=r.begin; i<r.end; ++i) {
         zc_entry e;
         char word[5]={0};
-        size_t codes[ZC_CANGJIE_CODES], runes=0, utf16=0;
+        size_t codes[ZC_CANGJIE_CODES];
         if (!zc_lex_entry(s->model->lex,i,&e) || e.correction || e.bytes>=sizeof(word)) continue;
-        measure(e.surface,e.bytes,&runes,&utf16);
         memcpy(word,e.surface,e.bytes);
-        if (runes!=1 || !zc_cangjie_codes(word,codes)) continue;
+        if (!zc_cangjie_codes(word,codes)) continue; // 碼表只有單字
         rows[n]=(cangjie_row){zc_cangjie_char(codes[0]),zc_lm_uni(s->d->lm,zc_lm_find(s->d->lm,word,e.bytes)),n};
         ++n;
     }

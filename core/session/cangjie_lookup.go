@@ -2,7 +2,6 @@ package session
 
 import (
 	"strings"
-	"unicode/utf8"
 
 	"github.com/0c-biggo/0c-ime/core/cangjie"
 	"github.com/0c-biggo/0c-ime/core/layout"
@@ -40,7 +39,7 @@ func (s *Session) lookupChars() []string {
 	}
 	var chars []string
 	for _, e := range s.model.Lex.Exact([]zhuyin.Syllable{s.cjReading}) {
-		if !e.Correction && utf8.RuneCountInString(e.Surface) == 1 && cangjie.CodesOf(e.Surface) != nil {
+		if !e.Correction && cangjie.CodesOf(e.Surface) != nil {
 			chars = append(chars, e.Surface)
 		}
 	}
@@ -85,7 +84,7 @@ func (s *Session) pressLookup(key rune) bool {
 		s.cjComp = next
 		return true
 	}
-	done := next.Clone() // 注音留著，Backspace 從候選回來時接著改
+	done := next // 注音留著，Backspace 從候選回來時接著改
 	s.cjReading, _ = done.Add(sym)
 	s.setCangjie(cangjieLookup)
 	if s.cand == nil {

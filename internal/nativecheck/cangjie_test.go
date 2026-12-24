@@ -84,3 +84,7 @@ func TestCangjie(t *testing.T) {
 		return openProbe(t, sessiontest.Pinyin, fmt.Sprintf("s\t5\t%d,0,%d,%s", flags, opt.Columns, opt.SelectionKeys)).send
 	})
 }
+
+func TestCangjieLookupWords(t *testing.T) {
+	sessiontest.RunCangjieLookup(t, openProbe(t, sessiontest.CangjieLookupWords, "s\t5\t0,0,0,1234567890").send)
+}

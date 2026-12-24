@@ -6,7 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/0c-biggo/0c-ime/core/lexicon"
+	"github.com/0c-biggo/0c-ime/core/lm"
 	"github.com/0c-biggo/0c-ime/core/proto"
+	"github.com/0c-biggo/0c-ime/core/zhuyin"
 )
 
 // CangjieOptions 是倉頡案例會改的設定，其餘用預設值。
@@ -137,6 +140,50 @@ func checkCangjiePreedit(t *testing.T, key string, s proto.Snapshot) {
 	}
 }
 
+// CangjieLookupWords 是查碼候選案例的詞庫：碼表沒有的字、不只一個字的詞與自動修正用的錯誤讀音都不該列出。
+func CangjieLookupWords() (*lexicon.Mem, *lm.Mem) {
+	lex, sys := lexicon.NewMem(), lm.NewMem()
+	add := func(word string, p float64, correction bool) {
+		lex.Add(lexicon.Entry{Surface: word, Reading: zhuyin.ParseReading("ㄕˋ"), PRW: 1, Correction: correction})
+		sys.SetUni(word, p)
+	}
+	for i, char := range []rune("是事市式世示視試室勢適釋") {
+		add(string(char), 0.02-0.001*float64(i), false)
+	}
+	add("😀", 0.03, false)
+	add("世事", 0.03, false)
+	add("我", 0.03, true)
+	return lex, sys
+}
+
+// RunCangjieLookup 用同一份案例檢查兩個引擎查碼列出的字與翻頁。open 以 CangjieLookupWords 建立輸入框。
+func RunCangjieLookup(t *testing.T, handle func(proto.Request) proto.Snapshot) {
+	list := func(s proto.Snapshot) string {
+		var out []string
+		if s.Candidates != nil {
+			for _, it := range s.Candidates.Items {
+				out = append(out, it.Text+it.Note)
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	var snap proto.Snapshot
+	for _, step := range []struct{ keys, want string }{
+		{"* * g 4", "是日一卜人 amyo 事十中中弓 jlln 市卜中月 ylb 式戈心一 ipm 世心廿 pt 示一一火 mmf 視戈火月山山 ifbuu 試卜口戈心一 yripm 室十一戈土 jmig 勢土戈大尸 giks"},
+		{"PageDown", "適卜卜金月 yycb 釋竹木田中十 hdwlj"},
+	} {
+		for key := range strings.FieldsSeq(step.keys) {
+			snap = handle(cangjieRequest(key))
+		}
+		if got := list(snap); got != step.want {
+			t.Errorf("%s：\n得到 %s\n應為 %s", step.keys, got, step.want)
+		}
+	}
+	if snap = handle(cangjieRequest("2")); snap.Commit != "釋" || len(snap.Notices) != 1 {
+		t.Errorf("第二頁選字：%q %q", snap.Commit, snap.Notices)
+	}
+}
+
 var cangjieCases = []cangjieCase{
 	{name: "常用字", steps: []cangjieStep{
 		{"o n f", "人弓火 [1你]"}, {"Space", "你⏎"},
@@ -179,6 +226,7 @@ var cangjieCases = []cangjieCase{
 	}},
 	{name: "只有萬用字元", steps: []cangjieStep{
 		{"* q i", "＊手戈 [1我] 2找 3払 4扩 5牫 6螣 7鋨 8涐 9俄 0哦 1/4"}, {"Escape", ""},
+		{"h * *", "竹＊ [1的] 2我 3先 4反 5竹 6丿 7白 8乊 9禾 0夂 1/232 ♪"}, {"Escape", ""}, // 只有單獨兩個 * 才是查碼
 		{"* Backspace", ""}, {"* Enter", "*⏎"}, {"h * i Enter", "h*i⏎"}, {"KP*", "↩"},
 	}},
 	{name: "用注音查碼", steps: []cangjieStep{
