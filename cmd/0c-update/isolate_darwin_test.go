@@ -70,5 +70,9 @@ func TestMacSupportFollowsTestHome(t *testing.T) {
 		if got, want := basePath(), filepath.Join(home, "Library/Application Support/0cj"); got != want {
 			t.Fatalf("使用了其他 HOME 的設定目錄 %q，預期 %q", got, want)
 		}
+		// 安裝測試會複製官方版的個人資料，來源也要留在測試的 HOME。
+		if got := officialSupportDir(); filepath.Dir(got) != filepath.Join(home, "Library/Application Support") {
+			t.Fatalf("官方版的目錄沒有跟著 HOME：%q", got)
+		}
 	}
 }

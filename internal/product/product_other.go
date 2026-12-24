@@ -6,6 +6,8 @@ package product
 const (
 	Title     = "靈犀注音"
 	LongTitle = "靈犀注音（0c）"
+	// Short 是句子裡指稱自家操作習慣的簡稱；前後的空格是中英文之間的間隔，單獨使用時去掉。
+	Short = "靈犀"
 	// Feed 是正式發布的已簽章索引（S3 bucket 0c-releases，公開路徑 https://s3.biggo.com/0c-releases/<key>）。
 	Feed = "https://s3.biggo.com/0c-releases/feeds/public-beta.json"
 )

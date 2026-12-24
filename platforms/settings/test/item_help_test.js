@@ -8,6 +8,7 @@ const path = require('node:path');
 
 globalThis.window = globalThis;
 require('../ui/input-styles.js');
+require('../ui/brand.js');
 require('../ui/item-help.js');
 const H = window.ZcItemHelp;
 const state = window.ZcInputStylesLogic.controlState;
@@ -87,7 +88,7 @@ test('三頁的頁首接上連結，F1 開目前這一頁的說明', () => {
   assert.match(app, /helpLink: \(\) => pageHelpLink\('vocab', '我的詞彙'\)/);
   assert.match(app, /helpLink: \(\) => pageHelpLink\('styles', '輸入習慣'\)/);
   assert.match(app, /event\.key !== 'F1' \|\| event\.defaultPrevented/);
-  assert.match(app, /window\.ZcItemHelp\.pageUrl\(page\)/);
+  assert.match(app, /window\.ZcItemHelp\.pageUrl\(page, platformId\(\)\)/);
   assert.match(fs.readFileSync(path.join(ui, 'input-styles.js'), 'utf8'), /helpLink \? helpLink\(\) : null/);
   assert.match(fs.readFileSync(path.join(ui, 'vocab.js'), 'utf8'), /ctx\.helpLink \? ctx\.helpLink\(\) : null/);
 });

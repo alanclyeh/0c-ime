@@ -1,6 +1,6 @@
 # 靈犀注音設定（Tauri）
 
-macOS 版屬於修改版 [0cj](../macos/independent-app.md)，程式與視窗名稱是「0cj 設定」，bundle ID 是 `io.github.alanclyeh.0cj.settings`。Linux 與 Windows 沿用官方的名稱、路徑與更新來源。畫面內文仍寫「靈犀注音」，「說明」與更新紀錄連結仍開官方官網。
+macOS 版屬於修改版 [0cj](../macos/independent-app.md)，程式與視窗名稱是「0cj 設定」，bundle ID 是 `io.github.alanclyeh.0cj.settings`。Linux 與 Windows 沿用官方的名稱、路徑與更新來源。macOS 上畫面也稱自己 0cj（`ui/brand.js`，「靈犀注音」只出現在「關於」頁的來源說明）：問題回報開 repo 的 issues，「完整更新紀錄」開 releases，搜尋不到時開 repo 首頁，逐項與頁首的「說明」連結因為 repo 沒有對應內容而不顯示。Linux 與 Windows 的畫面與連結不變。以下各節描述的官網連結是 Linux 與 Windows 的行為。
 
 獨立的設定程式（#47）：Rust 外殼＋系統 WebView，畫面是純 HTML／CSS／JS，沒有 npm、沒有打包器。設定邏輯與更新驗證都在 Go；這個程式只呼叫 `0c-update` 的 JSON 契約（[JSON 契約實作](../../cmd/0c-update/contract.go)），沒有網路、登入或機密。
 
@@ -103,7 +103,7 @@ UI 測試：`python3 scripts/test_settings_ui.py --settings <輸出>/0c-settings
 | 指令 | 參數 | 說明 |
 |---|---|---|
 | `models_command` | `action`：`status`／`download`／`cancel`／`remove` | 對應 `0c-update models <action> -json`，結果原樣回傳；status 逾時 20 秒，其他 60 秒（download 在背景開始、立刻回傳） |
-| `open_url` | `url` | 交給系統瀏覽器（Linux `xdg-open`、macOS `open`、Windows `rundll32 url.dll,FileProtocolHandler`）；只放行三種：官網更新紀錄 `https://0c.biggo.com/updates/`、`https://huggingface.co/` 開頭、路徑只有英數與 `/._-` 的網址，以及官網的說明文件 `https://0c.biggo.com/guide/…`（#362，設定項目的「說明」連結；路徑同樣只有英數與 `/._-`，可帶一個小寫英數與 `-` 的錨點，即設定的鍵名）。設定視窗本身照舊不離開本機頁面 |
+| `open_url` | `url` | 交給系統瀏覽器（Linux `xdg-open`、macOS `open`、Windows `rundll32 url.dll,FileProtocolHandler`）；只放行這幾種：0cj repo 的首頁、`/issues`、`/releases` 三個網址本身，官網更新紀錄 `https://0c.biggo.com/updates/`、`https://huggingface.co/` 開頭、路徑只有英數與 `/._-` 的網址，以及官網的說明文件 `https://0c.biggo.com/guide/…`（#362，設定項目的「說明」連結；路徑同樣只有英數與 `/._-`，可帶一個小寫英數與 `-` 的錨點，即設定的鍵名）。設定視窗本身照舊不離開本機頁面 |
 
 UI 測試：`python3 scripts/test_settings_ui.py --settings <輸出>/0c-settings [--only models]`，`fake-update.py --models` 依契約模擬內建、未安裝、下載中、已安裝、需要重新下載、缺推論元件、發行版關閉下載、字典不在配對清單上；外部網址交給 PATH 上假的 `xdg-open` 記下來。
 

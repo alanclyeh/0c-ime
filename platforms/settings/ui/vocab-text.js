@@ -112,11 +112,12 @@ window.ZcVocabText = (function () {
   function pad(n) { return String(n).padStart(2, '0'); }
 
   // 匯出：words 是 list 指令回傳的詞（{word, readings}），phrases 是片語（{text} 或字串）。
-  function format({ words = [], phrases = [], date = new Date() } = {}) {
+  function format({ words = [], phrases = [], date = new Date(), platform = '' } = {}) {
+    const bt = window.ZcBrand(platform).text;
     const day = date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
     const lines = [
-      '# 靈犀注音「我的詞彙」（' + day + ' 匯出，' + words.length + ' 個詞、' + phrases.length + ' 則片語）',
-      '# 到另一台電腦開「靈犀注音設定」→「我的詞彙」，按「匯入」選這個檔案，就能加回去；原本有的詞不會被刪掉。',
+      bt('# 靈犀注音「我的詞彙」（') + day + ' 匯出，' + words.length + ' 個詞、' + phrases.length + ' 則片語）',
+      bt('# 到另一台電腦開「靈犀注音設定」→「我的詞彙」，按「匯入」選這個檔案，就能加回去；原本有的詞不會被刪掉。'),
       '# 一行一個詞：詞、Tab、讀音。同一個詞有幾個讀音就寫幾行；英文詞只有詞。',
       '# 「' + PHRASES + '」以下一行一則；有換行的片語寫成 "第一行\\n第二行"。',
       '',
