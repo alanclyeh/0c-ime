@@ -1133,10 +1133,19 @@ Successfully verified: 0c-update.exe
         node = shutil.which("node")
         if not node:
             self.skipTest("沒有 node")
-        for name in ("app.js", "models.js", "vocab.js", "vocab-text.js", "personal-reset.js", "search.js", "update-notes.js"):
+        for name in ("app.js", "brand.js", "models.js", "vocab.js", "vocab-text.js", "personal-reset.js", "search.js", "update-notes.js"):
             app = Path(__file__).resolve().parents[1] / "platforms/settings/ui" / name
             result = subprocess.run([node, "--check", str(app)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, name + "：" + result.stderr)
+
+    def test_settings_ui_brand(self):
+        # #24 macOS 版（0cj）的畫面不自稱靈犀注音、說明與回報連到自己的 repo；Linux 與 Windows 照舊。
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("沒有 node")
+        test = Path(__file__).resolve().parents[1] / "platforms/settings/test/brand_test.js"
+        result = subprocess.run([node, "--test", str(test)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_settings_ui_engine_state(self):
         # 總覽「輸入法仍未全部切換」的判斷：核心更新後不誤報、外殼等重新登入時要提示（0.2.1 候選版冒煙）。

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,6 +37,23 @@ func paths() update.MacPaths {
 }
 func basePath() string    { return paths().Support }
 func receiptPath() string { return filepath.Join(basePath(), "install-receipt.json") }
+
+// officialSupportDir 是官方版的個人資料目錄，跟 supportDir 一樣依 HOME 決定。
+func officialSupportDir() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "Library/Application Support", product.OfficialMacDataSource)
+}
+
+// stopOfficialEngine 請官方版的引擎存檔退出；有組字或無法確認時回錯誤。不結束它的輸入法程式。
+func stopOfficialEngine() error {
+	home, _ := os.UserHomeDir()
+	socket := filepath.Join(home, "Library/Caches", product.OfficialMacDataSource, "engine.sock")
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	return prepareMacInstall(ctx, []autoupdate.Dialer{func(timeout time.Duration) (net.Conn, error) {
+		return net.DialTimeout("unix", socket, timeout)
+	}}, nil)
+}
 
 const restartHint = "完成組字後執行 pkill -f " + product.MacApp + "/Contents/MacOS/0c-server，下一個按鍵會以新設定啟動引擎；或登出再登入。"
 
@@ -79,16 +97,22 @@ func install(bundle string, release *update.Release) error {
 	}
 	// 簽章身分（Team ID）改變時系統會撤銷原本的輸入法核准，要在安裝後主動觸發重新核准。
 	before := installedTeam()
-	// #167：0.2.1 以前 macOS 預設單按右 Shift 切換中英，升級的人保留；全新安裝採「不用 Shift」。
-	// 在交接引擎之前寫好，新版引擎一啟動就讀到。
-	if prev, err := readMacReceiptFile(receiptPath()); (err == nil || os.IsNotExist(err)) && macKeepsRightShift(prev, before != nil) {
-		keepRightShift(basePath())
-	}
 	// 先確認引擎沒有組字，再正常存檔交接；交接失敗不改 App 或收據。
 	// 組字是卡住的輸入法程式留下的時候，判斷與結束它另外要一點時間（strandedAllowance，#393）。
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second+strandedAllowance)
 	defer cancel()
-	if err := prepareMacInstall(ctx, []autoupdate.Dialer{dialEngine}, releaseStrandedComposition(app)); err != nil {
+	if err := handOverMacData(func() error {
+		return prepareMacInstall(ctx, []autoupdate.Dialer{dialEngine}, releaseStrandedComposition(app))
+	}, func() {
+		// 第一次安裝時從官方版複製個人資料。放在 0cj 自己的引擎退出之後、新引擎啟動之前；複製失敗不影響安裝。
+		copyOfficialData(os.Stdout, officialSupportDir(), basePath(), stopOfficialEngine)
+	}, func() {
+		// #167：0.2.1 以前 macOS 預設單按右 Shift 切換中英，升級的人保留；全新安裝採「不用 Shift」。
+		// 在新引擎啟動前寫好，一啟動就讀到。
+		if prev, err := readMacReceiptFile(receiptPath()); (err == nil || os.IsNotExist(err)) && macKeepsRightShift(prev, before != nil) {
+			keepRightShift(basePath())
+		}
+	}); err != nil {
 		return err
 	}
 	// 舊 App 只有父項在啟用清單裡時，換掉它之前先以它補上模式（換上模式預設啟用的新 App 之後就補不進去了，#348）。
@@ -126,7 +150,7 @@ func install(bundle string, release *update.Release) error {
 		fmt.Printf("這一版的程式簽章與上一版不同（%s → %s），macOS 會再詢問一次是否允許「"+product.Title+"」；請在「系統設定」的詢問中按「允許」，否則無法打字。\n",
 			teamLabel(*before), teamLabel(after))
 	}
-	keepRightShiftAfterUpgrade(basePath()) // 記下這次安裝已判斷過（安裝前已寫好）
+	keepRightShiftAfterUpgrade(basePath()) // 記下這次安裝已判斷過（啟動引擎前已寫好）
 	if err = activateInputSource(tool, installed, signatureChanged); err != nil {
 		fmt.Printf("輸入來源尚未完成啟用：%v\n", err)
 		// 保留實際失敗原因，再由登入時的排程補做啟用。舊的輸入法程式照常能打字，留到重新登入。

@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/0c-biggo/0c-ime/core/inputstyle"
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
 // Profile stores a complete immutable rule snapshot. Built-in catalog updates do
@@ -86,6 +87,9 @@ func (s Settings) profileValues() map[string]string {
 	return values
 }
 func builtinProfile(p inputstyle.Preset) Profile {
+	if p.ID == "0c" {
+		p.Name = product.Title // macOS 版不叫靈犀注音
+	}
 	b := p.Behavior
 	values := map[string]string{
 		"toggle-key": b.ToggleKey, "caps-lock-english": onOff(b.CapsLockEnglish), "esc-clear": onOff(b.EscClear), "space-selects": onOff(b.SpaceSelects), "advance-after-select": onOff(b.AdvanceAfterSelect), "candidate-cursor": b.CandidateCursor, "candidate-layout": b.CandidateLayout, "selection-keys": b.SelectionKeys, "mixed-input": onOff(b.MixedInput), "english-autocomplete": onOff(b.EnglishAutocomplete), "emoji-shortcut": b.EmojiShortcut, "emoji-equals-first": onOff(b.EmojiEqualsFirst), "ctrl-punctuation": onOff(b.CtrlPunctuation), "toneless": onOff(b.Toneless),
@@ -190,6 +194,8 @@ func (s Settings) Profiles() ProfileView {
 		p := builtinProfile(preset)
 		for _, saved := range st.Items {
 			if saved.ID == p.ID {
+				// 內建風格的名稱跟著這個 App：從官方版複製來的資料裡是靈犀注音。
+				saved.Name = p.Name
 				p = saved
 				break
 			}
@@ -210,10 +216,10 @@ func (s Settings) profileItem(p Profile) ProfileItem {
 	if !p.Builtin {
 		description = "你自己的操作習慣，可以在各設定頁微調。"
 	} else if p.ID != "0c" {
-		description = "參考這個輸入法的常用操作；選字、候選窗和其他功能仍是靈犀注音。"
+		description = "參考這個輸入法的常用操作；選字、候選窗和其他功能仍是" + product.Title + "。"
 	}
 	shift := map[string]string{"disabled": "Shift＋空白不切換字寬", "fullwidth": "Shift＋空白切換全半形（含英數）", "space": "Shift＋空白插入空白"}[p.Rules.ShiftSpace]
-	tab := map[string]string{"0c": "Tab 使用靈犀候選操作", "cycle": "Tab／Shift＋Tab 輪換字詞", "segment": "Tab 調整斷詞"}[p.Rules.Tab]
+	tab := map[string]string{"0c": "Tab 使用" + product.Short + "候選操作", "cycle": "Tab／Shift＋Tab 輪換字詞", "segment": "Tab 調整斷詞"}[p.Rules.Tab]
 	values := map[string]string{}
 	for k, v := range p.Values {
 		values[k] = v
@@ -411,7 +417,7 @@ func styleConflicts() []styleConflict {
 		{"style-shift-letter", "mixed-input", "Shift＋英文字母送出組字時關閉", func(r inputstyle.Rules) bool { return r.ShiftLetter == "commit" }},
 		{"style-shift-letter", "mixed-input", "Shift＋英文字母打小寫時關閉", func(r inputstyle.Rules) bool { return r.ShiftLetter == "lower" }},
 		// 聲調選填用 ' 切字、\ 打頓號；微軟參考的半形 ' 會吃掉沒打完的音節，小麥與新酷音的 \ 是全形反斜線。
-		{"style-punctuation", "toneless", "標點操作不是靈犀時關閉", func(r inputstyle.Rules) bool { return r.Punctuation != "0c" }},
+		{"style-punctuation", "toneless", "標點操作不是" + product.Short + "時關閉", func(r inputstyle.Rules) bool { return r.Punctuation != "0c" }},
 	}
 }
 

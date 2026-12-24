@@ -363,7 +363,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("靈犀注音設定無法啟動")
+        .unwrap_or_else(|e| panic!("{TITLE}無法啟動：{e}"))
         .run(|app, event| {
             // 程式結束時一併結束 watch，不留下常駐的 0c-update。
             if let RunEvent::Exit = event {

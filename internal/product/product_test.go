@@ -2,6 +2,7 @@ package product_test
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -114,6 +115,27 @@ func TestMacIdentityDiffersFromTheOfficialApp(t *testing.T) {
 	// 官方更新器把所有以 .app/Contents/MacOS/0c 結尾的程序當成自己的外殼。
 	if strings.HasSuffix("/"+product.MacExecutable, "/0c") {
 		t.Errorf("執行檔不能叫 0c：%s", product.MacExecutable)
+	}
+}
+
+// 官方版的目錄名稱只給複製個人資料用；其他地方引用它，就可能又和官方版共用檔案。
+func TestOfficialDataSourceIsOnlyReadByTheImport(t *testing.T) {
+	allowed := map[string]bool{"cmd/0c-update/platform_darwin.go": true, "internal/product/product.go": true}
+	for _, dir := range []string{"cmd", "internal"} {
+		err := filepath.WalkDir(filepath.Join(root, dir), func(f string, e fs.DirEntry, err error) error {
+			if err != nil || e.IsDir() || !strings.HasSuffix(f, ".go") || strings.HasSuffix(f, "_test.go") {
+				return err
+			}
+			rel, _ := filepath.Rel(root, f)
+			rel = filepath.ToSlash(rel)
+			if !allowed[rel] && strings.Contains(read(t, rel), "OfficialMacDataSource") {
+				t.Errorf("%s 引用了官方版的目錄名稱", rel)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
