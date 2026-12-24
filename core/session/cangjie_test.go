@@ -79,6 +79,22 @@ func TestCangjieErrorHintOff(t *testing.T) {
 	if got := s.View().Text(); got != "人弓火" {
 		t.Errorf("z 不該收進來：%q", got)
 	}
+	s.Handle(proto.Request{Type: proto.Key, Key: proto.KeyEscape})
+	for _, k := range "**ji4" { // 查碼不收的聲調也一樣
+		if snap := s.Handle(proto.Request{Type: proto.Key, Key: string(k)}); snap.Bell || !snap.Handled {
+			t.Errorf("查碼 %q：bell=%v handled=%v", k, snap.Bell, snap.Handled)
+		}
+	}
+	if got := s.View().Text(); got != "查ㄨㄛ" {
+		t.Errorf("聲調不該收進來：%q", got)
+	}
+}
+
+func TestCangjieLookupWords(t *testing.T) {
+	lex, sys := sessiontest.CangjieLookupWords()
+	s := New(personal.NewModel(lex, sys))
+	s.SetLayout(layout.Cangjie)
+	sessiontest.RunCangjieLookup(t, s.Handle)
 }
 
 func TestCangjieRank(t *testing.T) {

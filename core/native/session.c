@@ -142,6 +142,7 @@ void zc_session_free(zc_session *s) {
     reset(s);
     zc_destroy(&s->comp);
     zc_destroy(&s->toggle.comp);
+    zc_destroy(&s->cj_comp);
     zc_destroy(&s->retype);
     free(s->english_left);
     free(s->py);
@@ -1340,6 +1341,10 @@ static bool menu_title(zc_session *s, zc_snapshot *out) {
     return true;
 }
 
+// 查碼時 cj 的值。連續兩個萬用字元不是能查的碼，所以不會跟打碼混淆。
+static const char CANGJIE_LOOKUP[]="**";
+static bool looking_up(const zc_session *s) { return !strcmp(s->cj,CANGJIE_LOOKUP); }
+
 static bool render(zc_session *s, zc_snapshot *out) {
     zc_syllable pending = zc_pending(&s->comp);
     zc_nine_snapshot(s,out);
@@ -1355,6 +1360,11 @@ static bool render(zc_session *s, zc_snapshot *out) {
     if (*s->cj) {
         zc_cangjie_radicals(s->cj,radicals);
         temp=radicals;
+    }
+    char asked[sizeof("查")+sizeof(zc_syllable)]="查";
+    if (looking_up(s)) {
+        strcat(asked,*s->cj_reading.text ? s->cj_reading.text : zc_pending(&s->cj_comp).text);
+        temp=asked;
     }
     if (s->py_n) {
         temp=s->py;
@@ -3462,6 +3472,45 @@ static cangjie_row cangjie_char(zc_session *s, size_t row, size_t at) {
     return (cangjie_row){.text=w,.uni=uni,.score=uni,.at=at};
 }
 
+// 「竹手戈 hqi」
+enum { CODE_TEXT=ZC_CANGJIE_TEXT+1+ZC_CANGJIE_CODE };
+static void code_text(size_t row, char out[CODE_TEXT]) {
+    zc_cangjie_radicals(zc_cangjie_code(row),out);
+    strcat(strcat(out," "),zc_cangjie_code(row));
+}
+
+// 查碼：讀音 cj_reading 在碼表裡有的字，附上最好打的碼。規則同 Go 的 core/session/cangjie_lookup.go。
+// 只查系統詞庫，不看個人資料。還沒打完聲調時沒有字。
+static bool lookup_menu(zc_session *s) {
+    zc_range r={0};
+    if (*s->cj_reading.text) r=zc_lex_find(s->model->lex,&s->cj_reading,1,false);
+    if (r.begin==r.end) return true;
+    cangjie_row *rows=malloc((r.end-r.begin)*sizeof(*rows));
+    if (!rows) return false;
+    size_t n=0;
+    for (size_t i=r.begin; i<r.end; ++i) {
+        zc_entry e;
+        char word[5]={0};
+        size_t codes[ZC_CANGJIE_CODES];
+        if (!zc_lex_entry(s->model->lex,i,&e) || e.correction || e.bytes>=sizeof(word)) continue;
+        memcpy(word,e.surface,e.bytes);
+        if (!zc_cangjie_codes(word,codes)) continue; // 碼表只有單字
+        rows[n]=cangjie_char(s,codes[0],n);
+        ++n;
+    }
+    bool ok=cangjie_offer_sorted(s,rows,n);
+    for (size_t i=0; ok && i<n; ++i) { // 候選的順序同排好的 rows
+        size_t codes[ZC_CANGJIE_CODES];
+        ok=zc_cangjie_codes(rows[i].text,codes)!=0;
+        if (!ok) break;
+        char *note=s->menu[i].note=malloc(CODE_TEXT);
+        if (note) code_text(codes[0],note);
+        ok=note!=NULL;
+    }
+    free(rows);
+    return ok;
+}
+
 // 列出碼本身的字與由 cj_typed 猜到的字，規則同 Go 的 cangjieGuess。
 static bool cangjie_guess_menu(zc_session *s) {
     zc_cangjie_guess *near;
@@ -3491,6 +3540,7 @@ static bool cangjie_guess_menu(zc_session *s) {
 static bool cangjie_menu(zc_session *s) {
     zc_close_menu(s);
     if (!*s->cj) return true;
+    if (looking_up(s)) return lookup_menu(s);
     if (*s->cj_typed) return cangjie_guess_menu(s);
     bool wild=zc_cangjie_wild(s->cj), ok=true;
     uint16_t *found=NULL;
@@ -3534,9 +3584,14 @@ static void cangjie_typed(zc_session *s, char k, bool taken) {
 }
 
 // 選了 word 就結束打碼。用萬用字元找到或猜到的字記下位置，請求結束時提示它的碼，並記進常打錯的字；其他的字算直接打對。
+// 查碼的字提示所有的碼，不記也不算打對。
 static bool cangjie_end(zc_session *s, const char *word) {
     const char *typed=s->cj; // 常打錯的字記下的「實際打的鍵」
-    if (*s->cj && *s->cj_typed) {
+    s->cj_all=looking_up(s);
+    if (s->cj_all) {
+        size_t codes[ZC_CANGJIE_CODES];
+        if (zc_cangjie_codes(word,codes)) s->cj_found=codes[0]+1;
+    } else if (*s->cj && *s->cj_typed) {
         zc_cangjie_guess *near;
         size_t n, first, own=zc_cangjie_lookup(s->cj,&first);
         bool listed=false;
@@ -3549,7 +3604,7 @@ static bool cangjie_end(zc_session *s, const char *word) {
             }
         free(near);
     }
-    if (zc_cangjie_wild(s->cj)) {
+    if (!s->cj_all && zc_cangjie_wild(s->cj)) {
         uint16_t *rows;
         size_t n;
         if (!zc_cangjie_match(s->cj,&rows,&n)) return false;
@@ -3557,7 +3612,7 @@ static bool cangjie_end(zc_session *s, const char *word) {
             if (!strcmp(zc_cangjie_char(rows[i]),word)) s->cj_found=(size_t)rows[i]+1;
         free(rows);
     }
-    if (*s->cj && !s->privacy && !s->paused && !s->local_blocked && !s->learning_cleared && !s->opt.no_learning) {
+    if (*s->cj && !s->cj_all && !s->privacy && !s->paused && !s->local_blocked && !s->learning_cleared && !s->opt.no_learning) {
         bool ok=s->cj_found ? zc_cangjie_missed(s->model,word,zc_cangjie_code(s->cj_found-1),typed)
                             : zc_cangjie_typed(s->model,word);
         if (!ok) return false;
@@ -3568,11 +3623,53 @@ static bool cangjie_end(zc_session *s, const char *word) {
 
 static void cangjie_hint(zc_session *s, zc_snapshot *out) {
     if (!s->cj_found) return;
-    size_t i=s->cj_found-1;
-    char radicals[ZC_CANGJIE_TEXT];
-    zc_cangjie_radicals(zc_cangjie_code(i),radicals);
-    zc_notice(s,out,"%s：%s %s",zc_cangjie_char(i),radicals,zc_cangjie_code(i));
+    size_t codes[ZC_CANGJIE_CODES]={s->cj_found-1};
+    const char *word=zc_cangjie_char(codes[0]);
+    size_t n=s->cj_all ? zc_cangjie_codes(word,codes) : 1;
+    char list[ZC_CANGJIE_CODES*(CODE_TEXT+sizeof("、"))]={0};
+    for (size_t i=0; i<n; ++i) {
+        char code[CODE_TEXT];
+        code_text(codes[i],code);
+        strcat(strcat(list,i ? "、" : ""),code);
+    }
+    zc_notice(s,out,"%s：%s",word,list);
     s->cj_found=0;
+}
+
+static bool lookup_erase(zc_session *s) {
+    if (*s->cj_reading.text) *s->cj_reading.text=0;
+    else if (!zc_backspace(&s->cj_comp)) *s->cj=0;
+    return cangjie_menu(s);
+}
+
+// 收一個注音鍵。不是注音鍵或打不出字的聲調時 *used 是 false。
+static bool lookup_press(zc_session *s, const char *k, bool *used) {
+    zc_step step=zc_press(&s->cj_comp,ZC_STANDARD,(unsigned char)*k);
+    *used=step.status==ZC_PENDING;
+    if (step.status!=ZC_COMPLETE) return step.status!=ZC_NO_MEMORY;
+    s->cj_reading=step.done; // 注音留著，Backspace 從候選回來時接著改
+    if (!cangjie_menu(s)) return false;
+    *used=s->options!=0;
+    if (!*used) *s->cj_reading.text=0;
+    return true;
+}
+
+// 查碼時的按鍵。*used 是 false 時照一般規則繼續：候選開著時的方向鍵、翻頁與選字鍵。
+static bool lookup_key(zc_session *s, const char *k, zc_snapshot *out, bool *used) {
+    *used=true;
+    if (!strcmp(k,"Backspace") || !strcmp(k,"ShiftBackspace")) return lookup_erase(s);
+    if (!strcmp(k,"Escape")) { *s->cj=0; return cangjie_menu(s); }
+    if (!strcmp(k,"Delete") || !strcmp(k,"ShiftDelete")) return true; // 注音的後面沒有東西可刪
+    bool taken=false;
+    if (s->options) {
+        if (!strcmp(k," ") || !strcmp(k,"Enter")) return choose(s,s->highlight);
+        if (k[1] || (*k>='0' && *k<='9' && (size_t)((*k-'0'+9)%10)<s->opt.candidate_page_size)) {
+            *used=false;
+            return true;
+        }
+    } else if (!k[1] && !lookup_press(s,k,&taken)) return false;
+    if (!taken) out->bell=s->opt.error_hint;
+    return true;
 }
 
 static bool cangjie_key(zc_session *s, const char *k, zc_snapshot *out, bool *used) {
@@ -3580,9 +3677,17 @@ static bool cangjie_key(zc_session *s, const char *k, zc_snapshot *out, bool *us
     *used=false;
     if (s->english || (!*s->cj && (!letter || s->options))) return true;
     if (!s->options && !cangjie_menu(s)) return false; // 宿主關過候選窗（ZC_CLOSE）時重開
+    if (looking_up(s)) return lookup_key(s,k,out,used);
     size_t n=strlen(s->cj);
     *used=true;
     if (letter) {
+        if (*k=='*' && !strcmp(s->cj,"*")) {
+            strcpy(s->cj,CANGJIE_LOOKUP);
+            *s->cj_typed=0;
+            zc_reset(&s->cj_comp);
+            *s->cj_reading.text=0;
+            return cangjie_menu(s);
+        }
         if (n<ZC_CANGJIE_CODE) {
             char code[sizeof(s->cj)];
             strcpy(code,s->cj);

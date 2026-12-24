@@ -62,6 +62,9 @@ func RunCangjieMisses(t *testing.T, open func(t *testing.T, noLearning bool) Can
 		{name: "打別的字不影響", steps: []step{
 			{"h q * i Space o n f Space", "我 hqi hq*i 1 0"},
 		}},
+		{name: "查碼選到的字不記也不算打對", steps: []step{
+			{"* * j i 3 1", ""}, {"h q * i Space * * j i 3 1", "我 hqi hq*i 1 0"},
+		}},
 		{name: "猜字選到的字記照打的鍵", steps: []step{
 			{"o n f z 2", "㲵 onfb onfz 1 0"}, {"o n f b Space", "㲵 onfb onfz 1 1"},
 			{"o n f z 2", "㲵 onfb onfz 2 0"},
