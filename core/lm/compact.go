@@ -210,6 +210,20 @@ func (c *Compact) Successors(left string, fn func(w string, p float64)) {
 	}
 }
 
+// Has 回報詞表有沒有 w。
+func (c *Compact) Has(w string) bool { _, ok := c.find(w); return ok }
+
+// Prefixed 依序列出以 prefix 開頭、比 prefix 長的詞。
+func (c *Compact) Prefixed(prefix string, fn func(w string)) {
+	i, ok := c.find(prefix)
+	if ok {
+		i++
+	}
+	for ; i < len(c.uni) && strings.HasPrefix(c.word(i), prefix); i++ {
+		fn(c.word(i))
+	}
+}
+
 // EachBigram 依前詞、後詞的順序列出所有 bigram 與量化後的機率，供離線檢查（例如單字排序閘門）使用。
 func (c *Compact) EachBigram(fn func(left, w string, p float64)) {
 	for l := 0; l+1 < len(c.leftStart); l++ {
