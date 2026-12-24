@@ -615,6 +615,8 @@ func describeUpdate(v autoupdate.UpdateView) string {
 		return "尚未檢查更新。"
 	case autoupdate.CheckUpdateAvailable:
 		return fmt.Sprintf("有新版 %s。", v.Target.Version)
+	case autoupdate.CheckNoSource:
+		return v.Error + "。"
 	case autoupdate.CheckFailed:
 		return fmt.Sprintf("目前無法連線更新伺服器（%s），目前版本仍可使用；上次成功查詢：%s。", v.Error, at(v.LastSuccess))
 	}

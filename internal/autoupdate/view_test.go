@@ -22,6 +22,7 @@ func TestViewOfDistinguishesTheFourStates(t *testing.T) {
 		{"查過且成功、沒有待更新", State{Stage: StageIdle, LastCheck: at, LastSuccess: at}, CheckUpToDate},
 		{"離線失敗不能說已是最新", State{Stage: StageIdle, LastCheck: at, CheckFailures: 2, LastError: "offline"}, CheckFailed},
 		{"曾成功、最近一次失敗", State{Stage: StageIdle, LastCheck: at, LastSuccess: at.Add(-time.Hour), CheckFailures: 1, LastError: "offline"}, CheckFailed},
+		{"沒有更新來源不是連線失敗", State{Stage: StageIdle, LastCheck: at, LastError: ErrNoSource.Error()}, CheckNoSource},
 		{"有新版", State{Stage: StageFound, Target: target, LastCheck: at, LastSuccess: at}, CheckUpdateAvailable},
 		{"已下載準備好", State{Stage: StagePrepared, Target: target, LastCheck: at, LastSuccess: at}, CheckUpdateAvailable},
 		{"已知有新版時離線仍如實顯示有新版", State{Stage: StageDownloaded, Target: target, LastCheck: at, CheckFailures: 1, LastError: "offline"}, CheckUpdateAvailable},

@@ -16,7 +16,7 @@ func TestShellRetiringActivatesWithoutRelogin(t *testing.T) {
 	co, clk := newCoordinator(t, p)
 	lp := &loginShellPlatform{fakePlatform: p}
 	co.Platform = provingShellPlatform{lp}
-	lp.readyErr = fmt.Errorf("%w：/Users/lily/Library/Input Methods/0c.app", ErrShellRetiring)
+	lp.readyErr = fmt.Errorf("%w：/Users/lily/Library/Input Methods/0cj.app", ErrShellRetiring)
 	// 安裝器交接過引擎；新版引擎已在跑。
 	p.installHook = func() { p.installed, p.running = p.feed.Version, p.feed.Version }
 	s := run(t, co)

@@ -14,7 +14,7 @@ import (
 	"github.com/0c-biggo/0c-ime/internal/update"
 )
 
-// 每次更新都把舊 0c.app 整包移入 backups/，移動後 LaunchServices 仍記著它，且與新版同一個 bundle ID。
+// 每次更新都把舊 App 整包移入 backups/，移動後 LaunchServices 仍記著它，且與新版同一個 bundle ID。
 // dev.58 以前各版的 CFBundleVersion 都是 1，系統分不出哪份較新，可能開到備份裡的舊外殼：候選窗回到
 // #67 的位置，更新也一直停在「重新登入後生效」（#77）。這裡把備份裡的 App 從 LaunchServices 取消登記；
 // 回復時 RollbackMac 把 App 搬回 Input Methods，再由 registerInstalledApp 重新登記。

@@ -11,12 +11,13 @@ import (
 	"path/filepath"
 	"syscall"
 
+	"github.com/0c-biggo/0c-ime/internal/product"
 	"github.com/0c-biggo/0c-ime/internal/update"
 )
 
 const (
-	MacLauncherName       = "靈犀注音設定（0c）.app"
-	MacLauncherID         = "com.biggo.0c.settings-launcher"
+	MacLauncherName       = product.MacSettingsTitle + ".app"
+	MacLauncherID         = product.MacSettingsLauncherID
 	MacLauncherExecutable = "0c-settings-launcher"
 )
 
@@ -128,7 +129,7 @@ func EnsureMacLauncher(applications, source string, files map[string]string) (bo
 		return false, err
 	}
 	if !owned {
-		return false, errors.New("不是靈犀注音設定啟動器")
+		return false, errors.New("不是" + product.MacSettingsTitle + "啟動器")
 	}
 	program := filepath.Join(source, "Contents/MacOS", MacLauncherExecutable)
 	if err := Verify(program, files["Contents/MacOS/"+MacLauncherExecutable]); err != nil {

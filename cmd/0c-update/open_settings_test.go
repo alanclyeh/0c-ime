@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/0c-biggo/0c-ime/internal/product"
 	"github.com/0c-biggo/0c-ime/internal/settingsapp"
 )
 
@@ -91,7 +92,7 @@ func TestOpenSettingsExplainsEveryWayItCannotOpenAndNeverLaunches(t *testing.T) 
 			t.Errorf("%s：不可啟動", c.name)
 		}
 		// 從選單或捷徑啟動時看不到 stderr：同一段說明要以通知送出。
-		if len(p.notices) != 1 || !strings.Contains(p.notices[0], "靈犀注音設定無法開啟") || !strings.Contains(p.notices[0], err.Error()) {
+		if len(p.notices) != 1 || !strings.Contains(p.notices[0], product.Title+"設定無法開啟") || !strings.Contains(p.notices[0], err.Error()) {
 			t.Errorf("%s：通知 %v", c.name, p.notices)
 		}
 	}

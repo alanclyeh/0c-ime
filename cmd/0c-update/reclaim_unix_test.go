@@ -69,7 +69,7 @@ func TestReclaimOwnershipWalksOnlyOurTree(t *testing.T) {
 	mustWrite(t, filepath.Join(outside, "secret"))
 	mustWrite(t, filepath.Join(outside, "dir", "file"))
 
-	support := filepath.Join(home, "Library/Application Support/0c")
+	support := filepath.Join(home, "Library/Application Support/0cj")
 	mustWrite(t, filepath.Join(support, "install-receipt.json"))
 	mustWrite(t, filepath.Join(support, "bin", "0c-update"))
 	mustWrite(t, filepath.Join(support, "backups", "macos-1", "previous.json"))
@@ -99,7 +99,7 @@ func TestReclaimOwnershipWalksOnlyOurTree(t *testing.T) {
 	l.Close()
 
 	got := recordReclaim(t, home)
-	n, err := reclaimOwnership(home, "Library/Application Support/0c", me, me)
+	n, err := reclaimOwnership(home, "Library/Application Support/0cj", me, me)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,13 +109,13 @@ func TestReclaimOwnershipWalksOnlyOurTree(t *testing.T) {
 	}
 	sort.Strings(*got)
 	want := []string{
-		"Library/Application Support/0c",
-		"Library/Application Support/0c/backups",
-		"Library/Application Support/0c/backups/macos-1",
-		"Library/Application Support/0c/backups/macos-1/previous.json",
-		"Library/Application Support/0c/bin",
-		"Library/Application Support/0c/bin/0c-update",
-		"Library/Application Support/0c/install-receipt.json",
+		"Library/Application Support/0cj",
+		"Library/Application Support/0cj/backups",
+		"Library/Application Support/0cj/backups/macos-1",
+		"Library/Application Support/0cj/backups/macos-1/previous.json",
+		"Library/Application Support/0cj/bin",
+		"Library/Application Support/0cj/bin/0c-update",
+		"Library/Application Support/0cj/install-receipt.json",
 		"Library/Caches/0c",
 	}
 	if strings.Join(*got, "\n") != strings.Join(want, "\n") {
@@ -137,13 +137,13 @@ func TestReclaimOwnershipWalksOnlyOurTree(t *testing.T) {
 // 擁有者不是 from 的不改，但仍往下找（使用者自己的目錄裡可能有 root 的檔案）；不存在的路徑跳過。
 func TestReclaimOwnershipOnlyFromOwner(t *testing.T) {
 	home := t.TempDir()
-	mustWrite(t, filepath.Join(home, "Library/Input Methods/0c.app/Contents/Info.plist"))
+	mustWrite(t, filepath.Join(home, "Library/Input Methods/0cj.app/Contents/Info.plist"))
 	got := recordReclaim(t, home)
-	n, err := reclaimOwnership(home, "Library/Input Methods/0c.app", os.Getuid()+12345, 501)
+	n, err := reclaimOwnership(home, "Library/Input Methods/0cj.app", os.Getuid()+12345, 501)
 	if err != nil || n != 0 || len(*got) != 0 {
 		t.Errorf("別人的檔案不改：%d %v %v", n, *got, err)
 	}
-	if n, err := reclaimOwnership(home, "Library/Input Methods/Zuin.app", os.Getuid(), 501); n != 0 || err != nil {
+	if n, err := reclaimOwnership(home, "Library/Input Methods/0c.app", os.Getuid(), 501); n != 0 || err != nil {
 		t.Errorf("不存在的路徑跳過：%d %v", n, err)
 	}
 }
@@ -179,13 +179,13 @@ func TestReclaimOwnershipRefusesLinkedParents(t *testing.T) {
 // 使用者身分的檢查：列出擁有者不是自己的項目個數與例子，不跟隨連結。
 func TestForeignOwned(t *testing.T) {
 	home := t.TempDir()
-	mustWrite(t, filepath.Join(home, "Library/Application Support/0c/settings.json"))
-	mustWrite(t, filepath.Join(home, "Library/Input Methods/0c.app/Contents/Info.plist"))
+	mustWrite(t, filepath.Join(home, "Library/Application Support/0cj/settings.json"))
+	mustWrite(t, filepath.Join(home, "Library/Input Methods/0cj.app/Contents/Info.plist"))
 	if count, _ := foreignOwned(home, macOwnedPaths, os.Getuid(), 3); count != 0 {
 		t.Errorf("都是自己的：%d", count)
 	}
 	count, sample := foreignOwned(home, macOwnedPaths, os.Getuid()+1, 2)
-	if count != 5 || len(sample) != 2 || !strings.HasSuffix(sample[0], "Library/Input Methods/0c.app") {
+	if count != 5 || len(sample) != 2 || !strings.HasSuffix(sample[0], "Library/Input Methods/0cj.app") {
 		t.Errorf("當成別人的：%d %v", count, sample)
 	}
 }

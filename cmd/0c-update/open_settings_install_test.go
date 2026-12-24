@@ -18,7 +18,7 @@ func macBundle(t *testing.T, version string, withSettings bool) string {
 	t.Helper()
 	root := t.TempDir()
 	release := update.Release{Schema: 1, Product: "0c", Version: version, Channel: "internal-preview", OS: "darwin", Arch: "arm64", Files: map[string]string{}}
-	names := []string{"0c-update", update.MacApp + "/Contents/Info.plist", update.MacApp + "/Contents/MacOS/0c", update.MacApp + "/Contents/MacOS/0c-server"}
+	names := []string{"0c-update", update.MacApp + "/Contents/Info.plist", update.MacApp + "/Contents/MacOS/0cj", update.MacApp + "/Contents/MacOS/0c-server"}
 	for _, n := range []string{"manifest.json", "lexicon.bin", "lm.bin", "NOTICE.txt", "report.txt"} {
 		names = append(names, update.MacApp+"/Contents/Resources/data/"+n)
 	}
@@ -48,7 +48,7 @@ func macBundle(t *testing.T, version string, withSettings bool) string {
 // 要通過 LocateBundle 的檢查；升級到沒有設定程式的版本後不再找到它；回復後又找得到。
 func TestInstalledMacAppExposesTheNestedSettingsApp(t *testing.T) {
 	home := t.TempDir()
-	p := update.MacPaths{InputMethods: filepath.Join(home, "Library/Input Methods"), Support: filepath.Join(home, "Library/Application Support/0c")}
+	p := update.MacPaths{InputMethods: filepath.Join(home, "Library/Input Methods"), Support: filepath.Join(home, "Library/Application Support/0cj")}
 	receipt := filepath.Join(p.Support, "install-receipt.json")
 	locate := func() (string, error) {
 		app, files := settingsAppFromReceipt(receipt, p.InputMethods)

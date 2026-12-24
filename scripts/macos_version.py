@@ -1,6 +1,6 @@
 """macOS bundle 版本號：CFBundleVersion 必須隨版本遞增。
 
-每次更新都把舊 0c.app 整包移入備份，備份與新版是同一個 bundle ID。各版都寫 1 時，LaunchServices
+每次更新都把舊 0cj.app 整包移入備份，備份與新版是同一個 bundle ID。各版都寫 1 時，LaunchServices
 分不出哪一份較新，可能開到備份裡的舊外殼（#77）。CFBundleVersion 只接受至多三段整數，所以把預發行
 階段與編號併進第三段：patch×10⁷ ＋ 階段×10⁶ ＋ 編號×1000 ＋ 子編號；正式版的階段為 9，排在所有預發行之後。
 dev.58 以前一律寫 1，第一段若是 0 會被當成比 1 舊，所以第一段用 100＋major。

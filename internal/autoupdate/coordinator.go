@@ -13,6 +13,7 @@ import (
 
 	"github.com/0c-biggo/0c-ime/internal/e2esync"
 	"github.com/0c-biggo/0c-ime/internal/filelock"
+	"github.com/0c-biggo/0c-ime/internal/product"
 	"github.com/0c-biggo/0c-ime/internal/update"
 )
 
@@ -216,6 +217,9 @@ func (c *Coordinator) Run(ctx context.Context) (*State, error) {
 	return s, errors.Join(err, c.save(s))
 }
 
+// ErrNoSource：這個版本還沒有自己的更新來源，由 Platform.Fetch 回報。文字直接顯示給使用者。
+var ErrNoSource = errors.New("這個版本目前沒有更新來源，要手動安裝新版")
+
 // ErrUpdateInProgress：更新協調器忙碌或切換／回復進行中，等協調器收尾後再檢查。
 var ErrUpdateInProgress = errors.New("更新作業進行中，請稍後再檢查")
 
@@ -375,6 +379,12 @@ func (c *Coordinator) discover(ctx context.Context, s *State, now time.Time) {
 	c.phase(s, "checking")
 	s.LastCheck = now
 	feed, err := c.Platform.Fetch(ctx, s.FeedSerial)
+	if errors.Is(err, ErrNoSource) {
+		// 不是連線失敗：不累計次數、不退避，也不每次寫進歷史。
+		s.CheckFailures, s.LastError = 0, ErrNoSource.Error()
+		s.NextCheck = now.Add(c.CheckEvery)
+		return
+	}
 	if err != nil {
 		s.CheckFailures++
 		s.LastError = err.Error()
@@ -1031,19 +1041,19 @@ func notice(s *State) Notice {
 	v := s.Target.Version
 	switch s.Blocked.Reason {
 	case "needs_consent":
-		return Notice{Title: "靈犀注音有新版本", Body: fmt.Sprintf("%s 已下載，需要你確認安裝。", v), Action: "finish", TargetVersion: v, TargetSHA256: s.Target.SHA256}
+		return Notice{Title: product.Title + "有新版本", Body: fmt.Sprintf("%s 已下載，需要你確認安裝。", v), Action: "finish", TargetVersion: v, TargetSHA256: s.Target.SHA256}
 	case "needs_download":
 		// 手動更新（#340）：按鈕是「立即下載」，下載好後另有「立即安裝」的通知。
-		return Notice{Title: "靈犀注音有新版本", Body: fmt.Sprintf("可以更新到 %s。按「立即下載」下載，下載好後再按「立即安裝」。", v), Action: "download", TargetVersion: v, TargetSHA256: s.Target.SHA256}
+		return Notice{Title: product.Title + "有新版本", Body: fmt.Sprintf("可以更新到 %s。按「立即下載」下載，下載好後再按「立即安裝」。", v), Action: "download", TargetVersion: v, TargetSHA256: s.Target.SHA256}
 	case "needs_relogin":
 		if s.Blocked.Detail == "登出再登入時自動完成安裝" {
-			return Notice{Title: "靈犀注音有新版本", Body: fmt.Sprintf("%s 已下載，登出再登入時自動完成安裝。", v)}
+			return Notice{Title: product.Title + "有新版本", Body: fmt.Sprintf("%s 已下載，登出再登入時自動完成安裝。", v)}
 		}
-		return Notice{Title: "靈犀注音已更新", Body: fmt.Sprintf("%s 已安裝，請登出再登入後使用。", v)}
+		return Notice{Title: product.Title + "已更新", Body: fmt.Sprintf("%s 已安裝，請登出再登入後使用。", v)}
 	case "health_failed":
-		return Notice{Title: "靈犀注音更新未完成", Body: fmt.Sprintf("%s 未通過檢查，已保留原版本。", v)}
+		return Notice{Title: product.Title + "更新未完成", Body: fmt.Sprintf("%s 未通過檢查，已保留原版本。", v)}
 	}
-	return Notice{Title: "靈犀注音更新待完成", Body: fmt.Sprintf("%s 已準備好，將在閒置時完成；也可以現在完成。", v), Action: "finish", TargetVersion: v, TargetSHA256: s.Target.SHA256}
+	return Notice{Title: product.Title + "更新待完成", Body: fmt.Sprintf("%s 已準備好，將在閒置時完成；也可以現在完成。", v), Action: "finish", TargetVersion: v, TargetSHA256: s.Target.SHA256}
 }
 
 // newer 回報 a 是否比已安裝版本 b 新；b 無法判讀（例如 legacy）時視為較舊。

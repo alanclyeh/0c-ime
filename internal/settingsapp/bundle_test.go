@@ -44,7 +44,7 @@ func fakeApp(t *testing.T) (string, map[string]string) {
 
 func TestBundleFilesKeepsOnlyTheSubtreeRelativeToIt(t *testing.T) {
 	receipt := map[string]string{
-		"Contents/MacOS/0c": "a",
+		"Contents/MacOS/0cj": "a",
 		"Contents/Helpers/0c-settings.app/Contents/Info.plist": "b",
 		"Contents/Helpers/0c-settings.app/Contents/MacOS/x":    "c",
 		"Contents/Helpers/0c-settings.app-evil/Contents/y":     "d",
@@ -140,10 +140,10 @@ func fakeNotify(t *testing.T, body string) string {
 
 func TestNavigateNotificationNamesAreScopedToTheUser(t *testing.T) {
 	// 與 platforms/settings/src/updater.rs 的 navigate_notification 測試是同一個字串。
-	if got := NavigateNotification(501, "vocab"); got != "user.uid.501.com.biggo.0c.settings.page.vocab" {
+	if got := NavigateNotification(501, "vocab"); got != "user.uid.501.io.github.alanclyeh.0cj.settings.page.vocab" {
 		t.Fatal(got)
 	}
-	if got := NavigateNotification(501, "../x"); got != "user.uid.501.com.biggo.0c.settings.page.overview" {
+	if got := NavigateNotification(501, "../x"); got != "user.uid.501.io.github.alanclyeh.0cj.settings.page.overview" {
 		t.Fatalf("不認得的頁面送總覽：%s", got)
 	}
 }
@@ -156,7 +156,7 @@ func TestLaunchAppAsksARunningAppToSwitchPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(notified)
-	if want := fmt.Sprintf("-p user.uid.%d.com.biggo.0c.settings.page.vocab", os.Getuid()); strings.TrimSpace(string(b)) != want {
+	if want := fmt.Sprintf("-p user.uid.%d.io.github.alanclyeh.0cj.settings.page.vocab", os.Getuid()); strings.TrimSpace(string(b)) != want {
 		t.Fatalf("%q，要 %q", b, want)
 	}
 	// open 失敗時不送；notifyutil 失敗或不在都不影響結果（視窗已帶到前面，只是不切頁）。
@@ -183,11 +183,11 @@ func TestLaunchAppPassesTheBundleAndPageToLaunchServices(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "args")
 	fakeOpen(t, `echo "$@" > `+out)
 	fakeNotify(t, "")
-	if err := LaunchApp("/Users/u/Library/Input Methods/0c.app/Contents/Helpers/0c-settings.app", LaunchOptions{Page: "update"}); err != nil {
+	if err := LaunchApp("/Users/u/Library/Input Methods/0cj.app/Contents/Helpers/0c-settings.app", LaunchOptions{Page: "update"}); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(out)
-	if got := strings.TrimSpace(string(b)); got != "/Users/u/Library/Input Methods/0c.app/Contents/Helpers/0c-settings.app --args --page update" {
+	if got := strings.TrimSpace(string(b)); got != "/Users/u/Library/Input Methods/0cj.app/Contents/Helpers/0c-settings.app --args --page update" {
 		t.Fatalf("%q", got)
 	}
 	if err := LaunchApp("/x.app", LaunchOptions{Page: "--evil"}); err != nil {

@@ -33,9 +33,9 @@ type retryFixture struct {
 func newRetryFixture(t *testing.T) *retryFixture {
 	t.Helper()
 	home := t.TempDir()
-	app := filepath.Join(home, "Library/Input Methods/0c.app")
-	tool := filepath.Join(app, "Contents/MacOS/0c")
-	base := filepath.Join(home, "Library/Application Support/0c")
+	app := filepath.Join(home, "Library/Input Methods/0cj.app")
+	tool := filepath.Join(app, "Contents/MacOS/0cj")
+	base := filepath.Join(home, "Library/Application Support/0cj")
 	for _, dir := range []string{filepath.Dir(tool), filepath.Join(base, "update")} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
@@ -375,14 +375,13 @@ func TestQueryInputSourceSupported(t *testing.T) {
 
 func TestConfirmedInputSource(t *testing.T) {
 	for out, want := range map[string]bool{
-		"com.biggo.inputmethod.0c enabled\ncom.biggo.inputmethod.0c.Bopomofo enabled\n":                                             true,
-		"com.biggo.inputmethod.0c disabled\ncom.biggo.inputmethod.0c.Bopomofo enabled\n":                                            true, // 父項要等「允許」，模式啟用即可
-		"com.biggo.inputmethod.0c enabled\ncom.biggo.inputmethod.0c.Bopomofo enabled\ncom.biggo.inputmethod.0c.Bopomofo selected\n": true,
-		"com.biggo.inputmethod.0c enabled\ncom.biggo.inputmethod.0c.Bopomofo disabled\n":                                            false,
-		"com.biggo.inputmethod.0c enabled\ncom.biggo.inputmethod.0c.Bopomofo missing\n":                                             false,
-		"org.zuin.inputmethod.Zuin enabled\n":                                                                                       true, // 回復到沒有模式的版本
-		"":                                                                                                                          false,
-		"不是靈犀注音的 App\n":                                                                                                             false,
+		"io.github.alanclyeh.inputmethod.0cj enabled\nio.github.alanclyeh.inputmethod.0cj.Cangjie enabled\n":                                                       true,
+		"io.github.alanclyeh.inputmethod.0cj disabled\nio.github.alanclyeh.inputmethod.0cj.Cangjie enabled\n":                                                      true, // 父項要等「允許」，模式啟用即可
+		"io.github.alanclyeh.inputmethod.0cj enabled\nio.github.alanclyeh.inputmethod.0cj.Cangjie enabled\nio.github.alanclyeh.inputmethod.0cj.Cangjie selected\n": true,
+		"io.github.alanclyeh.inputmethod.0cj enabled\nio.github.alanclyeh.inputmethod.0cj.Cangjie disabled\n":                                                      false,
+		"io.github.alanclyeh.inputmethod.0cj enabled\nio.github.alanclyeh.inputmethod.0cj.Cangjie missing\n":                                                       false,
+		"":               false,
+		"不是 0cj 的 App\n": false,
 	} {
 		if got := confirmedInputSource(out); got != want {
 			t.Errorf("confirmedInputSource(%q) = %v, want %v", out, got, want)

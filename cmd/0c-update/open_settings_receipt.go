@@ -11,7 +11,7 @@ import (
 	"github.com/0c-biggo/0c-ime/internal/update"
 )
 
-// settingsAppPrefix 是設定程式在輸入法 App 內的位置。整個 0c.app 是一個版本單位，所以它的每個檔案
+// settingsAppPrefix 是設定程式在輸入法 App 內的位置。整個 App 是一個版本單位，所以它的每個檔案
 // 都在安裝收據裡，隨輸入法一起安裝、備份、回復。
 const settingsAppPrefix = "Contents/Helpers/0c-settings.app"
 const settingsLauncherPrefix = "Contents/Helpers/0c-settings-launcher.app"
@@ -48,10 +48,7 @@ func readMacSettingsReceipt(receiptFile string) (macReceipt, error) {
 	if r.Active != nil && !*r.Active {
 		return r, settingsapp.ErrNotFound
 	}
-	if r.App == "" {
-		r.App = update.LegacyMacApp // 0.1.0-dev.21 以前的收據
-	}
-	if r.App != update.MacApp && r.App != update.LegacyMacApp {
+	if r.App != update.MacApp {
 		return r, fmt.Errorf("收據的 App 名稱無效：%q", r.App)
 	}
 	return r, nil

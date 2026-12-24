@@ -18,7 +18,7 @@ import tempfile
 from linux_install_helpers import digest
 from macos_version import bundle_version
 
-IDENTIFIER = "com.biggo.inputmethod.0c.pkg"
+IDENTIFIER = "io.github.alanclyeh.inputmethod.0cj.pkg"
 
 POSTINSTALL = """#!/bin/sh
 # 雙擊安裝時由 macOS 安裝程式以目前使用者身分執行；輸出記在 /var/log/install.log。
@@ -30,7 +30,7 @@ exec "$BUNDLE/0c-update" install -bundle "$BUNDLE" -channel {channel} </dev/null
 
 DISTRIBUTION = """<?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
-    <title>靈犀注音 {version}</title>
+    <title>0cj {version}</title>
     <options customize="never" require-scripts="false" hostArchitectures="{host}"/>
     <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
     <volume-check>
@@ -44,14 +44,14 @@ DISTRIBUTION = """<?xml version="1.0" encoding="utf-8"?>
 function checkInstalledVersion() {{
     var home = system.env.HOME;
     if (!home) {{ return true; }}
-    var app = system.files.bundleAtPath(home + "/Library/Input Methods/0c.app");
+    var app = system.files.bundleAtPath(home + "/Library/Input Methods/0cj.app");
     if (!app || !app.CFBundleVersion) {{ return true; }}
     if (system.compareVersions(app.CFBundleVersion, "{bundle_version}") <= 0) {{ return true; }}
     var installed = app.CFBundleShortVersionString || app.CFBundleVersion;
     my.result.type = "Fatal";
-    my.result.title = "已安裝較新的靈犀注音";
-    my.result.message = "這台電腦已經裝了較新的靈犀注音（" + installed + "），這個安裝檔是 {version}，不能直接覆蓋成舊版。"
-        + "要回到上一個版本，請在終端機執行 \\"$HOME/Library/Application Support/0c/bin/0c-update\\" rollback；"
+    my.result.title = "已安裝較新的 0cj";
+    my.result.message = "這台電腦已經裝了較新的 0cj（" + installed + "），這個安裝檔是 {version}，不能直接覆蓋成舊版。"
+        + "要回到上一個版本，請在終端機執行 \\"$HOME/Library/Application Support/0cj/bin/0c-update\\" rollback；"
         + "要改裝這個版本，請先執行同一個程式的 uninstall（個人學習的詞與設定會保留），再重新打開這個安裝檔。";
     return false;
 }}
@@ -59,7 +59,7 @@ function checkInstalledVersion() {{
     <welcome file="welcome.html" mime-type="text/html"/>
     <conclusion file="conclusion.html" mime-type="text/html"/>
     <choices-outline><line choice="0c"/></choices-outline>
-    <choice id="0c" title="靈犀注音"><pkg-ref id="{identifier}"/></choice>
+    <choice id="0c" title="0cj"><pkg-ref id="{identifier}"/></choice>
     <pkg-ref id="{identifier}" version="{version}" onConclusion="none">0c.pkg</pkg-ref>
 </installer-gui-script>
 """
@@ -69,18 +69,18 @@ body {{ font: 13px -apple-system, "PingFang TC", sans-serif; line-height: 1.6; }
 </style></head><body>{body}</body></html>
 """
 
-WELCOME = """<h2>靈犀注音 {version}</h2>
-<p>這會把靈犀注音輸入法安裝到你的帳號（<code>~/Library/Input Methods</code>），不需要系統管理員密碼。</p>
+WELCOME = """<h2>0cj {version}</h2>
+<p>這會把 0cj 輸入法安裝到你的帳號（<code>~/Library/Input Methods</code>），不需要系統管理員密碼。</p>
 <p>已安裝舊版時會直接升級，不必登出；個人學習的詞與設定都會保留，舊版另存備份。</p>
-<p>安裝後會自動在背景檢查更新。</p>"""
+<p>0cj 是靈犀注音（0c）的修改版，加入倉頡，和官方無關。目前不會自動更新，要手動安裝新版。</p>"""
 
 CONCLUSION = """<h2>安裝完成</h2>
-<p>如果系統詢問是否允許「靈犀注音」，請按「允許」（第一次安裝只問一次）；按下後選單列就有「靈犀注音」。</p>
-<p>從舊版升級時不必登出：下一次切換到「靈犀注音」或開始打字，就是新版。</p>
-<p>第一次安裝時，選單列找不到的話，到「系統設定 → 鍵盤 → 文字輸入 → 編輯 → ＋ → 繁體中文」加入「靈犀注音」。</p>
-<p><b>如果輸入來源清單一直沒有出現「靈犀注音」，請先儲存工作，登出目前帳號再重新登入，然後回到上述設定加入。</b></p>
-<p>切換：第一次安裝預設用系統的輸入來源切換（例如 Control＋空白鍵或地球鍵）；從舊版升級的保留原本的單按右 Shift。要開啟或關閉單按 Shift 切換注音／英文，可以在設定程式「中英切換」頁的「中英切換鍵」調整。</p>
-<p>移除：在終端機執行 <code>~/Library/Application\\ Support/0c/bin/0c-update uninstall</code>。</p>"""
+<p>如果系統詢問是否允許「0cj」，請按「允許」（第一次安裝只問一次）；按下後選單列就有「0cj」。</p>
+<p>從舊版升級時不必登出：下一次切換到「0cj」或開始打字，就是新版。</p>
+<p>第一次安裝時，選單列找不到的話，到「系統設定 → 鍵盤 → 文字輸入 → 編輯 → ＋ → 繁體中文」加入「0cj」。</p>
+<p><b>如果輸入來源清單一直沒有出現「0cj」，請先儲存工作，登出目前帳號再重新登入，然後回到上述設定加入。</b></p>
+<p>切換：第一次安裝預設用系統的輸入來源切換（例如 Control＋空白鍵或地球鍵）；從舊版升級的保留原本的單按右 Shift。要開啟或關閉單按 Shift 切換中文／英文，可以在設定程式「中英切換」頁的「中英切換鍵」調整。</p>
+<p>移除：在終端機執行 <code>~/Library/Application\\ Support/0cj/bin/0c-update uninstall</code>。</p>"""
 
 
 # Intel 版也讓 Apple Silicon 原生跑安裝程式（否則系統先要求裝 Rosetta），才能說明要改下載 Apple Silicon 版。
@@ -89,7 +89,7 @@ function checkIntelMac() {
     if (system.sysctl("hw.optional.arm64") != 1) { return true; }
     my.result.type = "Fatal";
     my.result.title = "這是 Intel Mac 版";
-    my.result.message = "這台 Mac 使用 Apple 晶片，請改下載 Apple 晶片（Apple Silicon）版的靈犀注音。";
+    my.result.message = "這台 Mac 使用 Apple 晶片，請改下載 Apple 晶片（Apple Silicon）版的 0cj。";
     return false;
 }
 """
