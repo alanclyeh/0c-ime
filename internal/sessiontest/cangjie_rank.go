@@ -13,6 +13,7 @@ type CangjieRank struct {
 	Failure    bool
 	English    bool // 英文模式自動補字，字留在組字區
 	ContextOff bool // 關閉「依前文選字」
+	HideRare   bool // 隱藏罕用字
 }
 
 // CangjieRankChars 是評分器字表裡案例會用到的字，其他字都評不了分。
@@ -80,6 +81,9 @@ func RunCangjieRank(t *testing.T, open func(*testing.T, CangjieRank) (func(proto
 			{"@confirm h q * i", "竹手＊戈 [1牫] 2我 3筹 4特 5牴 6牣 7犠 8牳 9㸹 0㹗 1/2"}, {"Space", "牫⏎ 牫：竹手戈 hqi"},
 			{"@confirm h q * i 2", "我⏎ 我：竹手戈 hqi"},
 		}, "自 自牫"},
+		{"反白不移到收起的罕用字", CangjieRank{Bonus: map[string]float64{"牫": 9}, HideRare: true}, []cangjieStep{
+			{"h b u Space", "自⏎"}, {"@confirm h * i", "竹＊戈 [1我] 2么 3的 4鬼 5私 6丢 7箋 8凡 9筏 0兎 1/7"},
+		}, "自"},
 		{"萬用字元找到很多字時只重排前 16 個", prefer("牫", 9), []cangjieStep{
 			{"h b u Space", "自⏎"}, {"@confirm h * i", "竹＊戈 [1牫] 2我 3么 4的 5鬼 6私 7丢 8箋 9凡 0筏 1/15"},
 		}, "自"},

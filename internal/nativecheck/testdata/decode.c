@@ -728,7 +728,7 @@ int run_driver(int argc, char **argv) {
                 continue;
             }
             size_t at, n=zc_cangjie_lookup(first,&at);
-            for (size_t i=0; i<n; ++i) fputs(zc_cangjie_char(at+i),stdout);
+            for (size_t i=0; i<n; ++i) printf("%s%s",zc_cangjie_char(at+i),zc_cangjie_rare(at+i) ? "罕" : "");
             puts("");
         } else if (!strcmp(line,"nine_rank")) {
             printf("%d,%d\n",nine_ranker.preferred_mi,nine_ranker.reading_ok);
@@ -753,7 +753,7 @@ int run_driver(int argc, char **argv) {
             if (rank_nine) touch_rank_setup(&nine_ranker,&nine_rank);
             session = zc_session_new(personal,lm,(zc_options){.layout=(zc_layout)atoi(first),
                 .document_weight=data_pack ? zc_data_document_weight(data_pack) : 0.1,
-                .output_simplified=simplified,.document_context_off=!strcmp(line,"s-off"),
+                .output_simplified=simplified,.document_context_off=!strcmp(line,"s-off"),.hide_rare=!strcmp(line,"s-rare"),
                 .cjk_latin_space=atoi(second)&(1<<28),.cjk_digit_space=atoi(second)&(1<<29),
                 .spatial=spatial,.abbreviation=atoi(second)&134217728,
                 .mixed_with_toneless=!strcmp(line,"s-touch") || !strcmp(line,"s-english"),

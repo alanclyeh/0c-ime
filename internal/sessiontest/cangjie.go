@@ -17,6 +17,7 @@ type CangjieOptions struct {
 	Simplified     bool
 	ShiftHalfwidth bool // Shift＋符號打半形
 	AllHalfwidth   bool // 所有符號鍵打半形
+	HideRare       bool // 隱藏罕用字
 }
 
 // cangjieStep 依序送出 keys（空白分開），再比對畫面。keys 是一般字元、按鍵名稱（Space 是空白鍵）或 @ 開頭的請求
@@ -224,6 +225,15 @@ var cangjieCases = []cangjieCase{
 	}},
 	{name: "輸出簡體字", opt: CangjieOptions{Simplified: true}, steps: []cangjieStep{
 		{"w i r m", "田戈口一 [1國] 2㽣"}, {"Space", "国⏎"},
+	}},
+	{name: "隱藏罕用字", opt: CangjieOptions{HideRare: true}, steps: []cangjieStep{
+		{"h q i", "竹手戈 [1我]"}, {"2", "竹手戈 [1我]"}, {"Tab", "竹手戈 [1我] 2牫"}, {"Tab", "竹手戈 [1我] 2牫"}, {"2", "牫⏎"},
+		{"Tab", "↩"}, // 沒在打碼時 Tab 交還應用程式
+		{"h q i Tab Space", "我⏎"}, {"h q i Tab Backspace i", "竹手戈 [1我]"}, {"Escape", ""},
+		{"e e e", "水水水 [1淼] 2叒"}, {"Down Tab", "水水水 1淼 [2叒] 3渁 4㴇"}, {"@close", "水水水"}, {"Tab", "水水水 [1淼] 2叒 3渁 4㴇"}, {"Escape", ""},
+		{"y r p", "卜口心 [1訫] 2㤐 3䚰"}, {"Tab", "卜口心 [1訫] 2㤐 3䚰"}, {"Escape", ""}, // 只有罕用字時照列
+		{"z c", "重金 [1ぁ] 2あ 3ぃ 4い 5ぅ 6う 7ぇ 8え 9ぉ 0お 1/9"}, {"Escape", ""},
+		{"h q * i", "竹手＊戈 [1我] 2特 3牴 4牣 5犠 6牳"}, {"Tab", "竹手＊戈 [1我] 2特 3牴 4牣 5犠 6牳 7牫 8筹 9㸹 0㹗 1/2"}, {"7", "牫⏎ 牫：竹手戈 hqi"},
 	}},
 	{name: "Shift＋符號打半形", opt: CangjieOptions{ShiftHalfwidth: true}, steps: []cangjieStep{
 		{",", "，⏎"}, {"<", "↩"}, {"?", "↩"}, {"o n f <", "你<⏎"}, {"o n f ,", "你，⏎"},

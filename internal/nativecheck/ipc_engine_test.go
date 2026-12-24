@@ -35,6 +35,7 @@ const (
 	ipcHsuLayout          = 2 << 6
 	ipcFailSimplifiedSave = 1 << 9
 	ipcNoLearning         = 1 << 10
+	ipcHideRare           = 1 << 13
 	ipcAllHalf            = 1 << 16
 	ipcShiftHalf          = 1 << 17
 	ipcRightRewrite       = 1 << 20
