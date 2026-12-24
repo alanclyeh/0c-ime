@@ -1,52 +1,70 @@
 // 產生選單列的輸入法圖示（範本圖：只有黑與透明，系統依選單列深淺自動上色）。
 // 用法：swift make_icon.swift <輸出.tiff> [預覽.png]
-// 比照系統輸入法圖示的橫向圓角方塊（22×16 pt，含 1x 與 2x）：左邊鏤空「倉」，右邊鏤空「0c」。
+// 比照系統輸入法圖示的橫向圓角方塊（22×16 pt，含 1x 與 2x）：左邊鏤空「倉」，右邊鏤空「0cj」。
 import AppKit
 
-// 「倉」用自有筆畫：直接用字型縮到這個大小，相鄰的橫畫會糊在一起。座標以左上角為原點，單位 pt。
-struct CangStrokes {
+// 「倉 0cj」用自有筆畫：直接用字型縮到這個大小，相鄰的筆畫會糊在一起。座標以左上角為原點，單位 pt。
+struct IconStrokes {
     let roof: (left: CGPoint, top: CGPoint, right: CGPoint)
     let bar: (y: CGFloat, left: CGFloat, right: CGFloat)?
     let box: (left: CGFloat, right: CGFloat, rows: [CGFloat])
     let sweepEnd: CGPoint
     let mouth: CGRect
+    let zero: CGRect
+    let c: CGRect
+    let j: (x: CGFloat, top: CGFloat, bottom: CGFloat, hook: CGFloat, dot: CGFloat)
+    let corner: CGFloat  // 「0cj」的圓角半徑
 
     // 直橫畫的邊緣都落在 0.5 pt 的格線上，2x 時剛好對齊像素。
-    static let retina = CangStrokes(
+    static let retina = IconStrokes(
         roof: (CGPoint(x: 1.6, y: 6.3), CGPoint(x: 7, y: 1.9), CGPoint(x: 12.4, y: 6.3)),
         bar: (5, 5, 9), box: (4, 10, [6.5, 8, 9.5]), sweepEnd: CGPoint(x: 2.1, y: 14),
-        mouth: CGRect(x: 5.5, y: 11, width: 5, height: 2.5))
+        mouth: CGRect(x: 5.5, y: 11, width: 4.5, height: 2.5),
+        zero: CGRect(x: 12, y: 8, width: 2, height: 4), c: CGRect(x: 16, y: 9.5, width: 2, height: 2.5),
+        j: (19.5, 9, 13.5, 18, 7.5), corner: 1)
     // 1x 每一筆占滿一整個像素；高度放不下全部橫畫，省略「人」下面的短橫。
-    static let standard = CangStrokes(
+    static let standard = IconStrokes(
         roof: (CGPoint(x: 1.4, y: 5), CGPoint(x: 6.5, y: 1.6), CGPoint(x: 11.6, y: 5)),
         bar: nil, box: (3.5, 9.5, [5.5, 7.5, 9.5]), sweepEnd: CGPoint(x: 2, y: 14),
-        mouth: CGRect(x: 5.5, y: 11.5, width: 4, height: 2))
+        mouth: CGRect(x: 5.5, y: 11.5, width: 4, height: 2),
+        zero: CGRect(x: 11.5, y: 7.5, width: 2, height: 4), c: CGRect(x: 15.5, y: 9.5, width: 2.5, height: 2),
+        j: (19.5, 9, 13.5, 18, 7.5), corner: 0.5)
 }
 
-func strokeCang(_ g: CGContext, _ c: CangStrokes, height: CGFloat) {
+func strokeIcon(_ g: CGContext, _ s: IconStrokes, height: CGFloat) {
     g.saveGState()
     g.translateBy(x: 0, y: height)
     g.scaleBy(x: 1, y: -1)
     g.setStrokeColor(CGColor(gray: 0, alpha: 1))
-    let bend = c.roof.top.y + 2.7
+    let bend = s.roof.top.y + 2.7
     g.setLineWidth(1.15)
-    g.move(to: c.roof.left)
-    g.addQuadCurve(to: c.roof.top, control: CGPoint(x: c.roof.top.x - 1.8, y: bend))
-    g.addQuadCurve(to: c.roof.right, control: CGPoint(x: c.roof.top.x + 1.8, y: bend))
+    g.move(to: s.roof.left)
+    g.addQuadCurve(to: s.roof.top, control: CGPoint(x: s.roof.top.x - 1.8, y: bend))
+    g.addQuadCurve(to: s.roof.right, control: CGPoint(x: s.roof.top.x + 1.8, y: bend))
     g.strokePath()
     g.setLineWidth(1)
-    if let bar = c.bar {
+    if let bar = s.bar {
         g.addLines(between: [CGPoint(x: bar.left, y: bar.y), CGPoint(x: bar.right, y: bar.y)])
     }
-    let top = c.box.rows[0], bottom = c.box.rows[2]
-    for y in c.box.rows {
-        g.addLines(between: [CGPoint(x: c.box.left, y: y), CGPoint(x: c.box.right + 0.5, y: y)])
+    let top = s.box.rows[0], bottom = s.box.rows[2]
+    for y in s.box.rows {
+        g.addLines(between: [CGPoint(x: s.box.left, y: y), CGPoint(x: s.box.right + 0.5, y: y)])
     }
-    g.addLines(between: [CGPoint(x: c.box.right, y: top), CGPoint(x: c.box.right, y: bottom)])
-    g.move(to: CGPoint(x: c.box.left, y: top - 0.5))
-    g.addLine(to: CGPoint(x: c.box.left, y: bottom))
-    g.addQuadCurve(to: c.sweepEnd, control: CGPoint(x: c.box.left, y: bottom + 2.7))
-    g.addRect(c.mouth)
+    g.addLines(between: [CGPoint(x: s.box.right, y: top), CGPoint(x: s.box.right, y: bottom)])
+    g.move(to: CGPoint(x: s.box.left, y: top - 0.5))
+    g.addLine(to: CGPoint(x: s.box.left, y: bottom))
+    g.addQuadCurve(to: s.sweepEnd, control: CGPoint(x: s.box.left, y: bottom + 2.7))
+    g.addRect(s.mouth)
+    g.addPath(CGPath(roundedRect: s.zero, cornerWidth: s.corner, cornerHeight: s.corner, transform: nil))
+    let c = s.c
+    g.move(to: CGPoint(x: c.maxX, y: c.minY))
+    g.addArc(tangent1End: CGPoint(x: c.minX, y: c.minY), tangent2End: CGPoint(x: c.minX, y: c.maxY), radius: s.corner)
+    g.addArc(tangent1End: CGPoint(x: c.minX, y: c.maxY), tangent2End: CGPoint(x: c.maxX, y: c.maxY), radius: s.corner)
+    g.addLine(to: CGPoint(x: c.maxX, y: c.maxY))
+    g.move(to: CGPoint(x: s.j.x, y: s.j.top))
+    g.addArc(tangent1End: CGPoint(x: s.j.x, y: s.j.bottom), tangent2End: CGPoint(x: s.j.hook, y: s.j.bottom), radius: s.corner)
+    g.addLine(to: CGPoint(x: s.j.hook, y: s.j.bottom))
+    g.addLines(between: [CGPoint(x: s.j.x - 0.5, y: s.j.dot), CGPoint(x: s.j.x + 0.5, y: s.j.dot)])
     g.strokePath()
     g.restoreGState()
 }
@@ -63,11 +81,7 @@ func draw(scale: CGFloat) -> NSBitmapImageRep {
     NSColor.black.setFill()
     NSBezierPath(roundedRect: NSRect(x: 0.5, y: 0.5, width: w - 1, height: h - 1), xRadius: 3.5, yRadius: 3.5).fill()
     ctx.compositingOperation = .destinationOut
-    strokeCang(ctx.cgContext, scale == 1 ? .standard : .retina, height: h)
-    let mark = NSAttributedString(string: "0c", attributes: [
-        .font: NSFont.systemFont(ofSize: 6.2, weight: .heavy), .foregroundColor: NSColor.black, .kern: -0.2])
-    let k = mark.size()
-    mark.draw(at: NSPoint(x: w - 1.6 - k.width, y: 2.8))
+    strokeIcon(ctx.cgContext, scale == 1 ? .standard : .retina, height: h)
     NSGraphicsContext.restoreGraphicsState()
     return rep
 }

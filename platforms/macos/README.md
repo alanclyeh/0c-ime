@@ -51,7 +51,7 @@ python3 scripts/package_macos.py --preview --version 0.1.0-dev.17 \
 
 啟動器的原生行為測試：`make test-settings-launcher`。已簽署產物的複製與簽章驗證：`ZC_TEST_SETTINGS_LAUNCHER=<內附啟動器.app> go test -v ./internal/settingsapp -run TestMacLauncherCopyPreservesNativeSignature`；加 `ZC_TEST_SETTINGS_LAUNCHER_NOTARIZED=1` 同時驗 staple 與 Gatekeeper。它們不安裝日常輸入法、不呼叫背景排程。
 
-**選單列圖示：** `Icon/make_icon.swift` 產生 `Icon/0c.tiff`（22×16 pt 範本圖，鏤空「倉」與「0c」），改圖後執行 `make icon`。
+**選單列圖示：** `Icon/make_icon.swift` 產生 `Icon/0c.tiff`（22×16 pt 範本圖，鏤空「倉」與「0cj」），改圖後執行 `make icon`。
 
 ## 安裝與啟用
 
