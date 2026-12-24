@@ -3,6 +3,8 @@ package lm
 import (
 	"math"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -77,5 +79,34 @@ func TestQuantize(t *testing.T) {
 	}
 	if quantize(1e-12) != 255 || quantize(1) != 0 {
 		t.Error("超出範圍應夾在兩端")
+	}
+}
+
+func TestPrefixedAndHas(t *testing.T) {
+	m := NewMem()
+	for _, w := range []string{"輸", "輸入", "輸入法", "輸出", "入", "軟"} {
+		m.SetUni(w, .1)
+	}
+	c, err := BuildCompact(m.Entries())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, words := range map[string]interface {
+		Has(string) bool
+		Prefixed(string, func(string))
+	}{"Mem": m, "Compact": c} {
+		for prefix, want := range map[string]string{"輸": "輸入 輸入法 輸出", "輸入": "輸入法", "輸入法": "", "人": "", "": ""} {
+			var got []string
+			if prefix != "" {
+				words.Prefixed(prefix, func(w string) { got = append(got, w) })
+			}
+			slices.Sort(got)
+			if strings.Join(got, " ") != want {
+				t.Errorf("%s %q：%v，應為 %q", name, prefix, got, want)
+			}
+		}
+		if !words.Has("輸入") || words.Has("輸入出") {
+			t.Errorf("%s 的 Has 不對", name)
+		}
 	}
 }

@@ -9,6 +9,7 @@
 #include "store.h"
 #include "search.h"
 #include "cangjie.h"
+#include "follow.h"
 #include "session_internal.h"
 #include "tokens.h"
 #include "package.h"
@@ -716,6 +717,10 @@ int run_driver(int argc, char **argv) {
             printf("%d\n",ranker.scored_variant);
         } else if (!strcmp(line,"calls")) {
             printf("%d\n",calls);
+        } else if (!strcmp(line,"follow")) {
+            char next[ZC_FOLLOW_BYTES];
+            if (!zc_follow(lm,personal,first,*second=='1',next)) return 3;
+            puts(next);
         } else if (!strcmp(line,"cangjie_near")) {
             zc_cangjie_guess *near;
             size_t count;
