@@ -210,6 +210,12 @@ func (t *tally) count(want, before, after string) {
 	}
 }
 
+// summary 回傳改對與改錯的次數。原本選錯、換了反白仍選錯的兩邊都不算。
+func (t *tally) summary() (fixed, broken int) {
+	broken = sum(t.changed)
+	return t.before - t.after + broken, broken
+}
+
 type report struct {
 	best, plain, wildcard *tally
 	latency               []int64 // 每鍵的引擎時間（微秒）
@@ -245,9 +251,8 @@ func (r *report) print(show int) {
 		name string
 		*tally
 	}{{"避開同碼的碼", r.best}, {"不用難字鍵的碼", r.plain}, {"首碼*尾碼", r.wildcard}} {
-		broken := sum(row.changed)
-		fmt.Printf("\n%s：同碼有兩個字以上的 %d 字，要選字 %d → %d，改對 %d，改錯 %d\n", row.name, row.n, row.before, row.after,
-			row.before-row.after+broken, broken)
+		fixed, broken := row.summary()
+		fmt.Printf("\n%s：同碼有兩個字以上的 %d 字，要選字 %d → %d，改對 %d，改錯 %d\n", row.name, row.n, row.before, row.after, fixed, broken)
 		fmt.Println("  改錯：", top(row.changed, show))
 		fmt.Println("  仍要選字：", top(row.wrong, show))
 	}
