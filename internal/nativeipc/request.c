@@ -65,7 +65,7 @@ bool zc_ipc_request(field *obj, zc_request *out, bool *simplified) {
     if (!type || !key || !word || !symbol || !r.group ||
         !boolean(obj,"on",&r.on) || !boolean(obj,"private",&r.private_input) ||
         !boolean(obj,"digit_before",&r.digit_before) || !boolean(obj,"restore",&r.restore) ||
-        !boolean(obj,"context_enabled",&r.context_enabled) || (context && !yyjson_is_uint(context)) ||
+        !boolean(obj,"context_enabled",&r.context_enabled) || !boolean(obj,"show_hint",&r.show_hint) || (context && !yyjson_is_uint(context)) ||
         !zc_ipc_number(obj,"index",&index) || !zc_ipc_number(obj,"to",&to) || !zc_ipc_number(obj,"length",&length) ||
         !zc_ipc_number(obj,"columns",&columns) || (nearby && !yyjson_is_arr(nearby)) ||
         !fits_size(index) || !fits_size(to) || !fits_size(length) || !fits_size(columns)) return false;

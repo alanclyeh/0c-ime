@@ -44,6 +44,7 @@ type rankModel struct {
 	PunctFail    bool               `json:"punctFail"`
 	ContextOff   bool               `json:"-"`
 	CangjieGuess bool               `json:"-"`
+	Off          bool               `json:"-"` // 「顯示中文補全提示」關閉
 }
 
 func modelBox(t *testing.T, words sessionWords, flags int, m rankModel) *sessionBox {
@@ -84,6 +85,9 @@ func styledModelBox(t *testing.T, words sessionWords, flags int, m rankModel, p 
 	}
 	if m.CangjieGuess {
 		bits |= ipcCangjieGuess
+	}
+	if m.Off {
+		bits |= ipcCompletionOff
 	}
 	e := connectEngine(t, startStyledIPC(t, sessionData(t, words), flags|ipcNoErrorHint, user, p, bits))
 	return &sessionBox{engine: e, id: e.open(proto.ModeZhuyin)}
