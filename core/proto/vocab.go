@@ -7,25 +7,27 @@ import "github.com/0c-biggo/0c-ime/core/vocab"
 
 // 指令。
 const (
-	VocabList         = "list"          // 自訂詞，可用 Query 篩選詞面或讀音、Offset／Limit 分頁
-	VocabAdd          = "add"           // Words
-	VocabRemove       = "remove"        // Texts
-	VocabReadings     = "readings"      // Text、Readings：改寫一個詞的全部讀音
-	VocabUndo         = "undo"          // Batch
-	VocabBatches      = "batches"       // 最近的變更（新的在前）；Batch 不為 0 時只回傳那一批的明細
-	VocabRank         = "rank"          // Texts（空白表示全部，最多 Limit 筆）：只打這組注音時排第幾、前面是哪個詞；只讀不學
-	VocabLearned      = "learned"       // 自動學到的片語
-	VocabKeep         = "keep"          // Texts：學到的片語轉成自訂詞
-	VocabForget       = "forget"        // Texts：「不再學」：撤銷自動學到的詞並留下 tombstone（與輸入法的 Forget 相同）
-	VocabUnlearn      = "unlearn"       // Texts：「移除」：撤銷自動學到的詞、不留 tombstone，之後照常學回來（#182）
-	VocabForgotten    = "forgotten"     // 不再學的詞（tombstone），依字面排序
-	VocabRelearn      = "relearn"       // Texts：「恢復學習」：刪掉 tombstone
-	VocabLearnedUndo  = "learned-undo"  // Undo：復原一次 unlearn／forget／relearn（只在引擎記憶體，重新啟動後就沒了）
-	VocabPhrases      = "phrases"       // 「我的片語」
-	VocabPhraseAdd    = "phrase-add"    // Texts
-	VocabPhraseRemove = "phrase-remove" // IDs
-	VocabPhraseMove   = "phrase-move"   // ID、To
-	VocabStatus       = "status"        // 版本與數量
+	VocabList          = "list"           // 自訂詞，可用 Query 篩選詞面或讀音、Offset／Limit 分頁
+	VocabAdd           = "add"            // Words
+	VocabRemove        = "remove"         // Texts
+	VocabReadings      = "readings"       // Text、Readings：改寫一個詞的全部讀音
+	VocabUndo          = "undo"           // Batch
+	VocabBatches       = "batches"        // 最近的變更（新的在前）；Batch 不為 0 時只回傳那一批的明細
+	VocabRank          = "rank"           // Texts（空白表示全部，最多 Limit 筆）：只打這組注音時排第幾、前面是哪個詞；只讀不學
+	VocabLearned       = "learned"        // 自動學到的片語
+	VocabKeep          = "keep"           // Texts：學到的片語轉成自訂詞
+	VocabForget        = "forget"         // Texts：「不再學」：撤銷自動學到的詞並留下 tombstone（與輸入法的 Forget 相同）
+	VocabUnlearn       = "unlearn"        // Texts：「移除」：撤銷自動學到的詞、不留 tombstone，之後照常學回來（#182）
+	VocabForgotten     = "forgotten"      // 不再學的詞（tombstone），依字面排序
+	VocabRelearn       = "relearn"        // Texts：「恢復學習」：刪掉 tombstone
+	VocabLearnedUndo   = "learned-undo"   // Undo：復原一次 unlearn／forget／relearn（只在引擎記憶體，重新啟動後就沒了）
+	VocabPhrases       = "phrases"        // 「我的片語」
+	VocabPhraseAdd     = "phrase-add"     // Texts
+	VocabPhraseRemove  = "phrase-remove"  // IDs
+	VocabPhraseMove    = "phrase-move"    // ID、To
+	VocabStatus        = "status"         // 版本與數量
+	VocabCangjieMisses = "cangjie-misses" // 常打錯的倉頡字
+	VocabCangjieForget = "cangjie-forget" // Texts：從常打錯的倉頡字移除
 )
 
 // VocabRequest 是一個管理指令。
@@ -72,6 +74,8 @@ type VocabResponse struct {
 	Forgotten []string `json:"forgotten,omitempty"` // forgotten：不再學的詞
 	// ForgottenCount 是不再學的詞有幾個，學到的詞相關指令都附上：0 時頁面不顯示「不再學的詞」。
 	ForgottenCount int `json:"forgotten_count,omitempty"`
+	// CangjieMisses 是 cangjie-misses 與 cangjie-forget 之後的常打錯的字，次數多的在前。
+	CangjieMisses []CangjieMiss `json:"cangjie_misses,omitempty"`
 }
 
 // BatchSummary 是批次清單的一項；明細用 VocabBatches 加 Batch 查詢。
@@ -107,6 +111,15 @@ type Learned struct {
 	Vocab   bool   `json:"vocab"` // 已經是自訂詞
 }
 
+// CangjieMiss 是一個常打錯的倉頡字（core/cangjie/practice.md）。
+type CangjieMiss struct {
+	Text     string `json:"word"`
+	Code     string `json:"code"`     // 正確的碼
+	Radicals string `json:"radicals"` // 正確的碼的字根
+	Typed    string `json:"typed"`    // 上次打的碼
+	Count    int    `json:"count"`    // 打錯次數
+}
+
 // VocabAnnotate（指令 annotate）：依詞庫幫一串詞標注音，標出破音字讓使用者點選，不悄悄猜。
 const VocabAnnotate = "annotate"
 
@@ -132,7 +145,7 @@ type CharAnnotated struct {
 // 而不是存 vocab.json。
 func LearningOp(op string) bool {
 	switch op {
-	case VocabForget, VocabUnlearn, VocabRelearn, VocabLearnedUndo:
+	case VocabForget, VocabUnlearn, VocabRelearn, VocabLearnedUndo, VocabCangjieForget:
 		return true
 	}
 	return false

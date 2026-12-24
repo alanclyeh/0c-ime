@@ -34,7 +34,7 @@ func TestVocabProtocolV0(t *testing.T) {
 			t.Fatalf("訊框改變 %q", buf.Bytes())
 		}
 	}
-	for _, op := range []string{"unlearn", "forget", "relearn", "learned-undo"} {
+	for _, op := range []string{"unlearn", "forget", "relearn", "learned-undo", "cangjie-forget"} {
 		if !proto.LearningOp(op) {
 			t.Fatalf("%s 未排程儲存 user.json", op)
 		}

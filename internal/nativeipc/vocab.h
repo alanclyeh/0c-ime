@@ -11,5 +11,6 @@ bool zc_vocab_command(doc *d, value *o, zc_engine *engine, const char *op, field
 bool zc_vocab_error(doc *d, value *o, zc_custom_result r, const char *text, const char *msg);
 bool zc_vocab_apply(doc *d, value *o, zc_engine *engine, field *req, zc_custom_request q, zc_ipc_edit *changed);
 bool zc_vocab_learning(doc *d, value *o, zc_engine *engine, const char *op, field *req, zc_ipc_edit *changed);
+bool zc_vocab_cangjie(doc *d, value *o, zc_engine *engine, const char *op, field *req, zc_ipc_edit *changed);
 bool zc_vocab_query(doc *d, value *o, zc_engine *engine, bool rank, field *req);
 #endif

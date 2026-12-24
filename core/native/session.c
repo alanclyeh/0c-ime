@@ -3479,7 +3479,7 @@ static bool cangjie_menu(zc_session *s) {
     return ok;
 }
 
-// 選了 word 就結束打碼。用萬用字元找到的字記下位置，請求結束時提示它的碼。
+// 選了 word 就結束打碼。用萬用字元找到的字記下位置，請求結束時提示它的碼，並記進常打錯的字。
 static bool cangjie_end(zc_session *s, const char *word) {
     if (zc_cangjie_wild(s->cj)) {
         uint16_t *rows;
@@ -3488,6 +3488,11 @@ static bool cangjie_end(zc_session *s, const char *word) {
         for (size_t i=0; i<n && !s->cj_found; ++i)
             if (!strcmp(zc_cangjie_char(rows[i]),word)) s->cj_found=(size_t)rows[i]+1;
         free(rows);
+    }
+    if (*s->cj && !s->privacy && !s->paused && !s->local_blocked && !s->learning_cleared && !s->opt.no_learning) {
+        bool ok=s->cj_found ? zc_cangjie_missed(s->model,word,zc_cangjie_code(s->cj_found-1),s->cj)
+                            : zc_cangjie_typed(s->model,word);
+        if (!ok) return false;
     }
     *s->cj=0;
     return true;

@@ -1,4 +1,5 @@
 // 對應 core/personal.Store。JSON 編解碼只操作宿主提供的位元組。
+#include "cangjie_misses.h"
 #include "store.h"
 #include "third_party/yyjson/yyjson.h"
 #include <math.h>
@@ -14,7 +15,7 @@ static const char *const names[] = {
     [SEEN]="PhraseSeen", [PHRASES]="Phrases", [ORDER]="PhraseOrder",
     [TOMBS]="Tombstones", [READINGS]="Readings", [REJECTS]="Rejects",
     [CORRECTIONS]="Corrections", [ENGLISH]="English", [PRONOUNS]="Pronouns",
-    [ZHUYIN_KEYS]="ZhuyinKeys"
+    [ZHUYIN_KEYS]="ZhuyinKeys", [CANGJIE_MISSES]="CangjieMisses"
 };
 
 static const char *string_of(json *v) {
@@ -99,6 +100,23 @@ static bool read_english(zc_personal *p, const char *key, json *obj) {
     return putval(p,ENGLISH,key,&e,sizeof e);
 }
 
+// 格式不合的一筆略過，不能因為這份清單拒絕載入整份個人資料。
+static bool read_miss(zc_personal *p, const char *key, json *obj) {
+    zc_cangjie_miss m={0};
+    const char *code=string_of(yyjson_obj_get(obj,"Code")), *typed=string_of(yyjson_obj_get(obj,"Typed"));
+    json *count=yyjson_obj_get(obj,"Count"), *right=yyjson_obj_get(obj,"Right");
+    if (!code || !*code || strlen(code)>=sizeof(m.code) || strspn(code,"abcdefghijklmnopqrstuvwxyz")!=strlen(code) ||
+        !typed || strlen(typed)>=sizeof(m.typed) || strspn(typed,"abcdefghijklmnopqrstuvwxyz*")!=strlen(typed) ||
+        !yyjson_is_uint(count) || !yyjson_get_uint(count) || yyjson_get_uint(count)>UINT32_MAX ||
+        !yyjson_is_uint(right) || yyjson_get_uint(right)>UINT8_MAX ||
+        !timestamp(yyjson_obj_get(obj,"Updated"),&m.updated)) return true;
+    m.count=(uint32_t)yyjson_get_uint(count);
+    m.right=(uint32_t)yyjson_get_uint(right);
+    strcpy(m.code,code);
+    strcpy(m.typed,typed);
+    return putval(p,CANGJIE_MISSES,key,&m,sizeof m);
+}
+
 static bool read_count(json *v, pronoun_count *c) {
     if (!v) return true;
     json *last = yyjson_obj_get(v,"LastManual"), *id = yyjson_obj_get(v,"Updated");
@@ -159,6 +177,7 @@ static bool read_item(zc_personal *p, field f, const char *k, json *v) {
         }
         return true;
     case ENGLISH: return read_english(p,k,v);
+    case CANGJIE_MISSES: return read_miss(p,k,v);
     case PRONOUNS: return read_habit(p,k,v);
     case PAIR_EV: case WORD_EV: case CONFIRMED: case ZHUYIN_KEYS: {
         evidence e = {0};
@@ -443,6 +462,14 @@ static val *write_item(doc *d, field f, const blob *v) {
                 if (!yyjson_mut_obj_add_val(d,cues,v->data+h->cues[i].offset,
                                             write_count(d,h->cues[i].count))) return NULL;
         }
+        return obj;
+    }
+    case CANGJIE_MISSES: {
+        const zc_cangjie_miss *m = (const zc_cangjie_miss *)v->data;
+        val *obj = yyjson_mut_obj(d);
+        if (!yyjson_mut_obj_add_str(d,obj,"Code",m->code) || !yyjson_mut_obj_add_str(d,obj,"Typed",m->typed) ||
+            !yyjson_mut_obj_add_uint(d,obj,"Count",m->count) || !yyjson_mut_obj_add_uint(d,obj,"Right",m->right) ||
+            !yyjson_mut_obj_add_sint(d,obj,"Updated",m->updated)) return NULL;
         return obj;
     }
     case WORD_EV: case PAIR_EV: case CONFIRMED: case ZHUYIN_KEYS: return write_ev(d,usage(v));

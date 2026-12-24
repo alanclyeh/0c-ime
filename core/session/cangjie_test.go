@@ -91,3 +91,19 @@ func TestCangjieRank(t *testing.T) {
 		return s.Handle, func() []string { return contexts }
 	})
 }
+
+func TestCangjieMisses(t *testing.T) {
+	sessiontest.RunCangjieMisses(t, func(t *testing.T, noLearning bool) sessiontest.CangjieMissBox {
+		lex, sys := sessiontest.Pinyin()
+		s := New(personal.NewModel(lex, sys))
+		s.SetLayout(layout.Cangjie)
+		s.NoLearning = noLearning
+		return sessiontest.CangjieMissBox{Handle: s.Handle, Misses: func() map[string]sessiontest.CangjieMiss {
+			out := map[string]sessiontest.CangjieMiss{}
+			for w, m := range s.model.Store.CangjieMisses {
+				out[w] = sessiontest.CangjieMiss{Code: m.Code, Typed: m.Typed, Count: m.Count, Right: m.Right}
+			}
+			return out
+		}}
+	})
+}

@@ -127,13 +127,19 @@ func descending(chars []string, score map[string]float64) {
 	slices.SortStableFunc(chars, func(a, b string) int { return cmp.Compare(score[b], score[a]) })
 }
 
-// endCangjie 在選了候選 char 後結束打碼。用萬用字元找到的字提示符合的碼。
+// endCangjie 在選了候選 char 後結束打碼。用萬用字元找到的字提示符合的碼，並記進常打錯的字。
 func (s *Session) endCangjie(char string) {
+	learn := s.cjCode != "" && !s.paused && !s.private && !s.localBlocked && !s.learningCleared && !s.NoLearning
 	if strings.Contains(s.cjCode, cangjie.Wildcard) {
 		chars, codes := cangjie.Match(s.cjCode)
 		if i := slices.Index(chars, char); i >= 0 {
 			s.notices = append(s.notices, char+"："+cangjie.Radicals(codes[i])+" "+codes[i])
+			if learn {
+				s.model.CangjieMissed(char, codes[i], s.cjCode)
+			}
 		}
+	} else if learn {
+		s.model.CangjieTyped(char)
 	}
 	s.cjCode = ""
 }
