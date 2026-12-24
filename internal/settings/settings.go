@@ -1061,7 +1061,7 @@ func specsOn(goos string) []spec {
 	out = append(out, spec{"zhuyin-error-hint", "打錯注音時提示", zhuyinErrorHintDescription(goos), "on", []string{"on", "off"},
 		func(s Settings) string { return onOff(s.ZhuyinErrorHint) }})
 	// 設定程式排在「打錯注音時提示」下面，只在倉頡三代時列出（itemsOn）。
-	out = append(out, spec{"cangjie-typo-guess", "打錯碼時猜字", "倉頡碼打錯一鍵時，列出可能想打的字。", "on", []string{"on", "off"},
+	out = append(out, spec{"cangjie-typo-guess", "打錯碼時猜字", "倉頡碼看得出打錯時，列出改一鍵可能想打的字。", "on", []string{"on", "off"},
 		func(s Settings) string { return onOff(s.CangjieTypoGuess) }})
 	// #319：同上放在最後；設定程式排在「中英切換鍵」下面。
 	tapValues := make([]string, 0, len(ShiftTapChoices))
