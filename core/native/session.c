@@ -3586,8 +3586,9 @@ static bool cangjie_key(zc_session *s, const char *k, zc_snapshot *out, bool *us
             }
         }
         out->bell=s->opt.error_hint;
+        if (!s->opt.cangjie_guess || *k=='*' || zc_cangjie_wild(s->cj)) return true;
         cangjie_typed(s,*k,false);
-        return !*s->cj_typed || cangjie_menu(s);
+        return cangjie_menu(s);
     }
     if (!strcmp(k,"Backspace") || !strcmp(k,"ShiftBackspace") || !strcmp(k,"Escape")) {
         s->cj[*k=='E' ? 0 : n-1]=0;

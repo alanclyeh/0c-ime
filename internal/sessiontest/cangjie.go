@@ -214,7 +214,8 @@ var cangjieCases = []cangjieCase{
 	}},
 	{name: "打錯碼時猜字：萬用字元不猜", opt: CangjieOptions{Guess: true}, steps: []cangjieStep{
 		{"h q i * z", "竹手戈＊ [1我] 2牫 3犙 4牻 5犥 6犏 7㸻 8㹑 ♪"}, {"Escape", ""},
-		{"o n f z *", "人弓火＊ [1你] 2氣 3氮 4㲵"}, {"Escape", ""}, {"* Down", "＊ ♪"},
+		{"o n f z *", "人弓火＊ [1你] 2氣 3氮 4㲵"}, {"Escape", ""}, {"* Down", "＊ ♪"}, {"Escape", ""},
+		{"a n y g v q * 2", "闥⏎ 闥：日弓卜土手 anygq"}, // 不收的 * 不影響已經列出的猜測
 	}},
 	{name: "標點", steps: []cangjieStep{
 		{",", "，⏎"}, {".", "。⏎"}, {";", "；⏎"}, {"<", "，⏎"}, {"?", "？⏎"}, {"[", "「⏎"}, {"'", "、⏎"},
