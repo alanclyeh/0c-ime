@@ -102,8 +102,34 @@ func TestStopOfficialEngine(t *testing.T) {
 	})
 }
 
+// install() 給複製用的是真的 stopOfficialEngine：官方版在組字時什麼都不複製，也不留記號。
+func TestInstallCopiesNothingWhileTheOfficialEngineIsComposing(t *testing.T) {
+	home := shortHome(t)
+	writeTestFile(t, filepath.Join(officialSupportDir(), "settings.json"), `{"schema":2}`)
+	fakeDrainEngine(t, home, product.OfficialMacDataSource, map[string]string{"composing": "1", "pid": "2147483647"}, nil)
+	installUnverifiableBundle(t)
+	for _, name := range []string{"settings.json", officialDataDone} {
+		if _, err := os.Lstat(filepath.Join(basePath(), name)); !os.IsNotExist(err) {
+			t.Fatalf("%s written while the official engine was composing: %v", name, err)
+		}
+	}
+}
+
+// installUnverifiableBundle 跑 install() 到 InstallMac：bundle 沒有發行清單，一定失敗，不會換掉任何 App。
+func installUnverifiableBundle(t *testing.T) {
+	t.Helper()
+	bundle := t.TempDir()
+	server := filepath.Join(bundle, update.MacApp, "Contents/MacOS/0c-server")
+	writeTestFile(t, server, "#!/bin/sh\nexit 0\n")
+	if err := os.Chmod(server, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := install(bundle, &update.Release{}); err == nil {
+		t.Fatal("an unverifiable bundle was installed")
+	}
+}
+
 // install() 本身的接線：0cj 引擎交接成功才複製，而且在任何東西寫進 0cj 資料目錄之前。
-// bundle 沒有發行清單，InstallMac 一定失敗，不會換掉任何 App。
 func TestInstallCopiesOfficialDataBeforeWritingSettings(t *testing.T) {
 	for _, composing := range []string{"0", "1"} {
 		home := shortHome(t)
@@ -114,15 +140,7 @@ func TestInstallCopiesOfficialDataBeforeWritingSettings(t *testing.T) {
 		if composing == "1" {
 			fakeDrainEngine(t, home, product.MacName, map[string]string{"composing": "1", "pid": "2147483647"}, nil)
 		}
-		bundle := t.TempDir()
-		server := filepath.Join(bundle, update.MacApp, "Contents/MacOS/0c-server")
-		writeTestFile(t, server, "#!/bin/sh\nexit 0\n")
-		if err := os.Chmod(server, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := install(bundle, &update.Release{}); err == nil {
-			t.Fatal("an unverifiable bundle was installed")
-		}
+		installUnverifiableBundle(t)
 		b, err := os.ReadFile(filepath.Join(basePath(), "settings.json"))
 		if composing == "0" && string(b) != official {
 			t.Fatalf("settings = %q %v", b, err)

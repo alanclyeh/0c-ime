@@ -168,7 +168,11 @@ func TestOfficialDataDoesNotFollowLinks(t *testing.T) {
 	vocab := filepath.Join(d.source, "vocab.json")
 	os.Remove(vocab)
 	link(t, filepath.Join(d.source, "user.json"), vocab)
-	if out := runImport(d, nil); snapshot(t, d.dest) != "" || !strings.Contains(out, noRetry) {
+	// 連結不會自己消失：訊息要指出那個路徑和處理方式，不是叫人完成組字。
+	wrongType := func(out, path string) bool {
+		return strings.Contains(out, path+" 不是") && strings.Contains(out, "不是連結") && strings.Contains(out, noRetry) && !strings.Contains(out, "組")
+	}
+	if out := runImport(d, nil); snapshot(t, d.dest) != "" || !wrongType(out, vocab) {
 		t.Fatalf("file link: %s (%s)", snapshot(t, d.dest), out)
 	}
 	os.Remove(vocab)
@@ -182,12 +186,12 @@ func TestOfficialDataDoesNotFollowLinks(t *testing.T) {
 	d = newOfficialDirs(t)
 	linked := officialDirs{d.source + "-link", d.dest}
 	link(t, d.source, linked.source)
-	if out := runImport(linked, nil); snapshot(t, d.dest) != "" || !strings.Contains(out, noRetry) {
+	if out := runImport(linked, nil); snapshot(t, d.dest) != "" || !wrongType(out, linked.source) {
 		t.Fatalf("source link: %s", out)
 	}
 	link(t, d.source, d.dest)
 	before := snapshot(t, d.source)
-	if out := runImport(d, nil); snapshot(t, d.source) != before || !strings.Contains(out, noRetry) {
+	if out := runImport(d, nil); snapshot(t, d.source) != before || !wrongType(out, d.dest) {
 		t.Fatalf("dest link: %s", out)
 	}
 }
@@ -287,6 +291,17 @@ func TestOfficialDataRefusesNewerFormats(t *testing.T) {
 		if out := runImport(d, nil); !strings.Contains(out, "已從官方版複製") {
 			t.Fatalf("%s current format: %s", tc.name, out)
 		}
+	}
+}
+
+// 中斷後接著放之前也檢查格式：換回較舊的 0cj 重裝時，不把讀不懂的檔放進去。
+func TestOfficialDataRefusesNewerFormatsWhenResuming(t *testing.T) {
+	d := newOfficialDirs(t)
+	writeTestFile(t, filepath.Join(d.dest, officialDataNext, "user.json"), `{"Format":99}`)
+	before := snapshot(t, d.dest)
+	out := runImport(d, func() error { t.Fatal("the files are already staged"); return nil })
+	if got := snapshot(t, d.dest); got != before || !strings.Contains(out, "較新格式：user.json") {
+		t.Fatalf("dest = %s (%s)", got, out)
 	}
 }
 

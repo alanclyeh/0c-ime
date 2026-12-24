@@ -65,6 +65,9 @@ func copyOfficialData(out io.Writer, source, dest string, stopOld func() error) 
 	case errors.Is(err, errNewerData):
 		fmt.Fprintf(out, "這次沒有複製官方版的個人資料（%v）。官方版的檔案沒有改動。要再試一次：改用支援這個格式的 0cj，"+
 			"並在用 0cj 打字或改設定之前重新執行安裝。\n", err)
+	case errors.Is(err, errWrongType):
+		fmt.Fprintf(out, "這次沒有複製官方版的個人資料（%v）。官方版的檔案沒有改動。要再試一次：把這個路徑換成實際的檔案或資料夾（不是連結），"+
+			"並在用 0cj 打字或改設定之前重新執行安裝。\n", err)
 	case err != nil:
 		fmt.Fprintf(out, "這次沒有複製官方版的個人資料（%v）。官方版的檔案沒有改動。要再試一次：先完成官方版正在組的字，"+
 			"並在用 0cj 打字或改設定之前重新執行安裝。\n", err)
@@ -81,6 +84,7 @@ func copyOfficialData(out io.Writer, source, dest string, stopOld func() error) 
 var (
 	errHasPersonalData = errors.New("已有個人資料")
 	errNewerData       = errors.New("官方版的個人資料是本版讀不懂的較新格式")
+	errWrongType       = errors.New("不跟隨連結")
 	removeStaged       = os.RemoveAll // 測試用來模擬清理失敗
 )
 
@@ -91,7 +95,7 @@ type officialImport struct {
 
 func importOfficialData(source, dest string, stopOld func() error) (none officialImport, _ error) {
 	if info, err := os.Lstat(dest); err == nil && !info.IsDir() {
-		return none, fmt.Errorf("%s 不是資料夾", dest)
+		return none, fmt.Errorf("%s 不是資料夾（%w）", dest, errWrongType)
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return none, err
 	}
@@ -120,7 +124,7 @@ func importOfficialData(source, dest string, stopOld func() error) (none officia
 		return none, err
 	}
 	if !info.IsDir() {
-		return none, fmt.Errorf("%s 不是資料夾（不跟隨連結）", source)
+		return none, fmt.Errorf("%s 不是資料夾（%w）", source, errWrongType)
 	}
 	mine, err := presentDataFiles(dest)
 	if err != nil {
@@ -299,7 +303,7 @@ func copyRegularFile(from, to string) error {
 		return err
 	}
 	if !before.Mode().IsRegular() {
-		return fmt.Errorf("%s 不是一般檔案（不跟隨連結）", from)
+		return fmt.Errorf("%s 不是一般檔案（%w）", from, errWrongType)
 	}
 	in, err := os.Open(from)
 	if err != nil {
