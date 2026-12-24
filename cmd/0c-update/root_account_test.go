@@ -67,21 +67,21 @@ func TestParseAccountRecord(t *testing.T) {
 // 0.2.3 以 sudo installer 安裝後，root 的引擎與 worker 從使用者的 App 執行（VM 實測的 ps 輸出）。
 func TestEnginesUnder(t *testing.T) {
 	ps := `    1 /sbin/launchd
-  759 /Users/admin/Library/Input Methods/0c.app/Contents/MacOS/0c-server
-  760 /Users/admin/Library/Input Methods/0c.app/Contents/Resources/neural/python/bin/python3
-  800 /Users/admin/Library/Application Support/0c/backups/macos-1/0c.app/Contents/MacOS/0c-server
-  801 /Users/other/Library/Input Methods/0c.app/Contents/MacOS/0c-server
-  802 /Users/admin/Library/Input Methods/0c.application/x
+  759 /Users/admin/Library/Input Methods/0cj.app/Contents/MacOS/0c-server
+  760 /Users/admin/Library/Input Methods/0cj.app/Contents/Resources/neural/python/bin/python3
+  800 /Users/admin/Library/Application Support/0cj/backups/macos-1/0cj.app/Contents/MacOS/0c-server
+  801 /Users/other/Library/Input Methods/0cj.app/Contents/MacOS/0c-server
+  802 /Users/admin/Library/Input Methods/0cj.application/x
   x junk
 `
-	prefixes := []string{"/Users/admin/Library/Input Methods/0c.app/", "/Users/admin/Library/Application Support/0c/"}
+	prefixes := []string{"/Users/admin/Library/Input Methods/0cj.app/", "/Users/admin/Library/Application Support/0cj/"}
 	if got := enginesUnder(ps, prefixes); !reflect.DeepEqual(got, []int{759, 760, 800}) {
 		t.Errorf("得到 %v", got)
 	}
 }
 
 func TestForeignOwnedMessage(t *testing.T) {
-	msg := foreignOwnedMessage(12, []string{"/Users/a/Library/Input Methods/0c.app"}, "/Users/a/Downloads/0c 0.2.5.pkg", "/x/0c-update", []string{"install"})
+	msg := foreignOwnedMessage(12, []string{"/Users/a/Library/Input Methods/0cj.app"}, "/Users/a/Downloads/0c 0.2.5.pkg", "/x/0c-update", []string{"install"})
 	if !strings.Contains(msg, "12 個") || !strings.Contains(msg, "sudo installer -pkg '/Users/a/Downloads/0c 0.2.5.pkg' -target /") {
 		t.Errorf("pkg 安裝時要給 sudo installer 指令：%s", msg)
 	}
@@ -135,12 +135,12 @@ func TestInstallBundleArg(t *testing.T) {
 	}
 }
 
-// 修復只動靈犀注音自己的路徑，而且都在家目錄的 Library 底下。
+// 修復只動這個 App 自己的路徑，而且都在家目錄的 Library 底下。
 func TestMacOwnedPathsStayInOurDirectories(t *testing.T) {
 	for _, p := range macOwnedPaths {
 		if !strings.HasPrefix(p, "Library/") || strings.Contains(p, "..") ||
-			!(strings.Contains(p, "/0c") || strings.Contains(p, "/Zuin") || strings.Contains(p, "com.biggo.")) {
-			t.Errorf("不是靈犀注音的路徑：%s", p)
+			!(strings.Contains(p, "/0cj") || strings.Contains(p, "io.github.alanclyeh.")) {
+			t.Errorf("不是這個 App 的路徑：%s", p)
 		}
 	}
 }

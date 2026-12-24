@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,11 +16,11 @@ import (
 	"time"
 
 	"github.com/0c-biggo/0c-ime/internal/autoupdate"
+	"github.com/0c-biggo/0c-ime/internal/product"
 	"github.com/0c-biggo/0c-ime/internal/settings"
-	"github.com/0c-biggo/0c-ime/internal/update"
 )
 
-// 輸入法程式（0c.app）的交接，說明見 shell_handover_mac.go。
+// 輸入法程式的交接，說明見 shell_handover_mac.go。
 //
 // 安裝或回復時若仍選著靈犀，與排程喚起（30 秒）及背景自動安裝一樣，只在使用者離開時
 // （macUserAway）交接，同樣要沒有組字、停手 2 秒（解鎖時輸入密碼的按鍵不算組字，但也不在那一刻收掉）。
@@ -130,7 +129,7 @@ func macUserAway() bool {
 // openMacShell 以不搶前景的方式啟動新的輸入法程式（open -g）。系統本來也會在下一次需要時啟動它，
 // 先啟動可以讓焦點一改變就連上新版，不必等到按鍵（那個按鍵會以英文字母交給 App）。
 // 不加 -j（隱藏啟動）：隱藏啟動的 App 整個是隱藏狀態，候選窗排好版也不會上螢幕，空白鍵、↓ 叫不出選字窗（#194）。
-// 0c.app 是背景程式、啟動時沒有視窗，不隱藏也不會顯示任何東西。
+// 這個 App 是背景程式、啟動時沒有視窗，不隱藏也不會顯示任何東西。
 func openMacShell(app string) {
 	// 與 LSRegisterURL 一樣經過 LaunchServices，桌面有沒回答的系統詢問時可能一直等（#353）：加上時限。
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -158,11 +157,7 @@ func currentShellExe() string {
 	if err != nil || r == nil || !r.Active {
 		return ""
 	}
-	name, exe := update.MacApp, "0c"
-	if r.App == "" || r.App == update.LegacyMacApp {
-		name, exe = update.LegacyMacApp, "Zuin"
-	}
-	return filepath.Join(paths().InputMethods, name, "Contents/MacOS", exe)
+	return filepath.Join(installedApp(), product.MacExecutable)
 }
 
 // macShellRoots 是這個帳號自己的安裝位置：Input Methods 與備份目錄（.12 的備份目錄是連結，連實際位置一起算）。
@@ -242,15 +237,11 @@ func psArgs(out string) map[string]string {
 	return m
 }
 
-// macShellQuiet：使用者多久沒有按鍵、移動滑鼠；任何一個引擎正在組字（或無法確認）時為 0。
+// macShellQuiet：使用者多久沒有按鍵、移動滑鼠；引擎正在組字（或無法確認）時為 0。
 // 組字狀態在引擎裡：輸入法程式畫的組字區與候選窗都來自引擎的快照。
 func macShellQuiet() time.Duration {
-	home, _ := os.UserHomeDir()
-	for _, name := range []string{"0c", "Zuin"} {
-		sock := filepath.Join(home, "Library/Caches", name, "engine.sock")
-		if _, err := macEngineIdle(func(timeout time.Duration) (net.Conn, error) { return net.DialTimeout("unix", sock, timeout) }); err != nil {
-			return 0
-		}
+	if _, err := macEngineIdle(dialEngine); err != nil {
+		return 0
 	}
 	if idle, ok := hidIdleTime(); ok {
 		return idle

@@ -22,7 +22,7 @@ func TestActivateInputSourceGivesUpOnAHungTool(t *testing.T) {
 	activateTimeout = time.Second
 	defer func() { activateTimeout = saved }()
 	start := time.Now()
-	err := activateInputSource(tool, filepath.Join(dir, "0c.app"))
+	err := activateInputSource(tool, filepath.Join(dir, "0cj.app"))
 	if err == nil {
 		t.Fatal("a hung tool must be reported as a failure")
 	}
@@ -42,12 +42,12 @@ func TestActivateInputSourcePassesForceAndReportsExitStatus(t *testing.T) {
 	if err := os.WriteFile(tool, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	err := activateInputSource(tool, "/x/0c.app", true)
+	err := activateInputSource(tool, "/x/0cj.app", true)
 	if err == nil || !strings.Contains(err.Error(), "尚未啟用") || !strings.Contains(err.Error(), "exit status 2") {
 		t.Fatalf("exit status 2 must be reported with the tool output: %v", err)
 	}
 	b, _ := os.ReadFile(args)
-	if got := strings.TrimSpace(string(b)); got != "--activate-input-source /x/0c.app --force" {
+	if got := strings.TrimSpace(string(b)); got != "--activate-input-source /x/0cj.app --force" {
 		t.Fatalf("args = %q", got)
 	}
 }

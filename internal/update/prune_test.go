@@ -37,7 +37,7 @@ func macReceiptPrevious(t *testing.T, p MacPaths) string {
 func oldMacBackup(t *testing.T, backups, name string) string {
 	t.Helper()
 	dir := filepath.Join(backups, name)
-	exe := filepath.Join(dir, MacApp, "Contents/MacOS/0c")
+	exe := filepath.Join(dir, MacApp, "Contents/MacOS/0cj")
 	if err := os.MkdirAll(filepath.Dir(exe), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func quietPrune(t *testing.T) *[]string {
 func TestMacPruneKeepsOnlyRollbackBackup(t *testing.T) {
 	quietPrune(t)
 	home := t.TempDir()
-	p := MacPaths{InputMethods: filepath.Join(home, "Library/Input Methods"), Support: filepath.Join(home, "Library/Application Support/0c")}
+	p := MacPaths{InputMethods: filepath.Join(home, "Library/Input Methods"), Support: filepath.Join(home, "Library/Application Support/0cj")}
 	backups := filepath.Join(p.Support, "backups")
 	if _, _, err := InstallMac(macBundle(t, "0.2.0"), "arm64", p); err != nil {
 		t.Fatal(err)
@@ -97,7 +97,7 @@ func TestMacPruneKeepsOnlyRollbackBackup(t *testing.T) {
 			t.Fatal("old backup kept:", dir)
 		}
 	}
-	for _, kept := range []string{manual, other, file, link, foreignTrash, filepath.Join(elsewhere, MacApp, "Contents/MacOS/0c")} {
+	for _, kept := range []string{manual, other, file, link, foreignTrash, filepath.Join(elsewhere, MacApp, "Contents/MacOS/0cj")} {
 		if _, err := os.Lstat(kept); err != nil {
 			t.Fatal("removed something not ours:", kept)
 		}
@@ -155,7 +155,7 @@ func TestMacPruneKeepsOnlyRollbackBackup(t *testing.T) {
 func TestMacPruneSkipsBackupsInUseAndSyncsLaunchServicesRecord(t *testing.T) {
 	warned := quietPrune(t)
 	home := t.TempDir()
-	p := MacPaths{InputMethods: filepath.Join(home, "Library/Input Methods"), Support: filepath.Join(home, "Library/Application Support/0c")}
+	p := MacPaths{InputMethods: filepath.Join(home, "Library/Input Methods"), Support: filepath.Join(home, "Library/Application Support/0cj")}
 	backups := filepath.Join(p.Support, "backups")
 	if _, _, err := InstallMac(macBundle(t, "0.2.0"), "arm64", p); err != nil {
 		t.Fatal(err)

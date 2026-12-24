@@ -9,6 +9,7 @@
 #include "store.h"
 #include "search.h"
 #include "cangjie.h"
+#include "follow.h"
 #include "session_internal.h"
 #include "tokens.h"
 #include "package.h"
@@ -716,6 +717,18 @@ int run_driver(int argc, char **argv) {
             printf("%d\n",ranker.scored_variant);
         } else if (!strcmp(line,"calls")) {
             printf("%d\n",calls);
+        } else if (!strcmp(line,"follow")) {
+            char next[ZC_FOLLOW_BYTES];
+            if (!zc_follow(lm,personal,first,*second=='1',next)) return 3;
+            puts(next);
+        } else if (!strcmp(line,"cangjie_near")) {
+            zc_cangjie_guess *near;
+            size_t count;
+            if (!zc_cangjie_near(first,&near,&count)) return 3;
+            for (size_t i=0; i<count; ++i)
+                printf("%s%s%g",zc_cangjie_char(near[i].row),zc_cangjie_code(near[i].row),near[i].slip);
+            puts("");
+            free(near);
         } else if (!strcmp(line,"cangjie")) {
             printf("%d\t",zc_cangjie_viable(first));
             if (zc_cangjie_wild(first)) {
@@ -754,6 +767,7 @@ int run_driver(int argc, char **argv) {
             session = zc_session_new(personal,lm,(zc_options){.layout=(zc_layout)atoi(first),
                 .document_weight=data_pack ? zc_data_document_weight(data_pack) : 0.1,
                 .output_simplified=simplified,.document_context_off=!strcmp(line,"s-off"),
+                .cangjie_guess=!strcmp(line,"s-guess"),
                 .cjk_latin_space=atoi(second)&(1<<28),.cjk_digit_space=atoi(second)&(1<<29),
                 .spatial=spatial,.abbreviation=atoi(second)&134217728,
                 .mixed_with_toneless=!strcmp(line,"s-touch") || !strcmp(line,"s-english"),

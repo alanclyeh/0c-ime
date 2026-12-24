@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/0c-biggo/0c-ime/internal/product"
 	"github.com/0c-biggo/0c-ime/internal/update"
 )
 
@@ -59,7 +60,7 @@ func shellDiagnostics() map[string]any {
 			out["notifications"] = n
 		}
 	}
-	installed := filepath.Join(installedApp(), "Contents/MacOS/0c")
+	installed := filepath.Join(installedApp(), product.MacExecutable)
 	var inode uint64
 	if info, err := os.Stat(installed); err == nil {
 		inode = info.Sys().(*syscall.Stat_t).Ino

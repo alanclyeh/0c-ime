@@ -4,7 +4,7 @@ let root = FileManager.default.temporaryDirectory.appendingPathComponent("0c-lau
 try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
 defer { try? FileManager.default.removeItem(at: root) }
 let updater = SettingsLauncher.updater(home: root)
-precondition(updater.path.hasSuffix("Library/Application Support/0c/bin/0c-update"))
+precondition(updater.path.hasSuffix("Library/Application Support/0cj/bin/0c-update"))
 precondition(SettingsLauncher.open(updater: updater) != nil, "missing updater must explain how to recover")
 try FileManager.default.createDirectory(at: updater.deletingLastPathComponent(), withIntermediateDirectories: true)
 // 空白、引號、$ 都是路徑字元，不透過 shell 展開呼叫參數。

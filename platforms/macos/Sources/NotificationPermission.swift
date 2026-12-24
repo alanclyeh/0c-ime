@@ -1,7 +1,7 @@
 import AppKit
 import UserNotifications
 
-// 通知授權（#350）。輸入法 App（com.biggo.inputmethod.0c）的所有通知都經過這裡：更新通知（0c --update-notice）、
+// 通知授權（#350）。輸入法 App（Product.bundleID）的所有通知都經過這裡：更新通知（0cj --update-notice）、
 // 背景執行被關閉（UpdateAgentMonitor），以及之後的其他提醒。
 //
 // 0.2.14 以前只用暫時授權（provisional）：不跳詢問，但使用者沒在通知中心按過「保留」時，通知只安靜進通知中心、
@@ -38,7 +38,7 @@ enum NotificationPermission {
         }
     }
 
-    /// 寫在 ~/Library/Application Support/0c/notification-permission.json，0c-update 匯出狀態摘要時附上（shell.notifications）。
+    /// 寫在 ~/Library/Application Support/0cj/notification-permission.json，0c-update 匯出狀態摘要時附上（shell.notifications）。
     struct Record: Codable, Equatable {
         var status: Status
         var alert_style: String?
@@ -90,7 +90,7 @@ enum NotificationPermission {
     }
 
     static var recordURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/0c/notification-permission.json")
+        Product.support().appendingPathComponent("notification-permission.json")
     }
 
     static func load(_ url: URL = recordURL) -> Record? {

@@ -28,9 +28,6 @@ func isolateResidentEngine() func() {
 		os.RemoveAll(home)
 		panic(err)
 	}
-	// 每個案例有自己的 HOME，不可沿用第一個案例已快取的個人目錄。
-	savedSupport := supportDir
-	supportDir = resolveMacSupport
 	spawnResident = func() error { return nil }
 	adoptSchedule = func(bool) {} // 不改這台機器的背景項目登記與備份（#205）
 	// 安裝、回復與排程的測試不結束、不啟動這台機器上的輸入法程式，也不看這台機器有沒有鎖定。
@@ -57,7 +54,6 @@ func isolateResidentEngine() func() {
 	launchctlPrintAgent = func() (string, error) { return "", fmt.Errorf("isolated launchctl") }
 	return func() {
 		os.RemoveAll(home)
-		supportDir = savedSupport
 		listMacShells, observeMacShells, userAway, launchMacShell = list, observe, away, launch
 		stuckShellHelper, probeMacShell = helper, probe
 		checkInputSourceAfterHandover = checkInputSource
@@ -71,7 +67,7 @@ func TestMacSupportFollowsTestHome(t *testing.T) {
 	for range 2 {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
-		if got, want := basePath(), filepath.Join(home, "Library/Application Support/0c"); got != want {
+		if got, want := basePath(), filepath.Join(home, "Library/Application Support/0cj"); got != want {
 			t.Fatalf("使用了其他 HOME 的設定目錄 %q，預期 %q", got, want)
 		}
 	}

@@ -1,0 +1,14 @@
+//go:build !darwin
+
+package product
+
+// Linux 與 Windows 仍沿用官方版的名稱與更新來源。
+const (
+	Title     = "靈犀注音"
+	LongTitle = "靈犀注音（0c）"
+	// Feed 是正式發布的已簽章索引（S3 bucket 0c-releases，公開路徑 https://s3.biggo.com/0c-releases/<key>）。
+	Feed = "https://s3.biggo.com/0c-releases/feeds/public-beta.json"
+)
+
+// 0c-release-2026-09：2026-09-29 產生的正式發行金鑰。
+var ReleaseKeys = []string{"p8+04oez+UEucOQTdHmA7sjI1Pixh5Q4VtepvVBqlb0="}

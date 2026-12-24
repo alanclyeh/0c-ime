@@ -71,7 +71,7 @@ func retireUI(c uiControl, base, current string, wait time.Duration) (retired in
 	return retireProcesses(c, func() []uiProcess { return outdatedUI(c.list(), base, current) }, wait)
 }
 
-// retireProcesses 是交接的共同迴圈：pending 回傳目前還要結束的程式（Windows 的 0c-ui、macOS 的 0c.app）。
+// retireProcesses 是交接的共同迴圈：pending 回傳目前還要結束的程式（Windows 的 0c-ui、macOS 的 輸入法 App）。
 func retireProcesses(c uiControl, pending func() []uiProcess, wait time.Duration) (retired int, left []uiProcess) {
 	deadline := c.now().Add(wait)
 	for {

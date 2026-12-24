@@ -171,6 +171,7 @@
     switch (update.state) {
       case 'never_checked': return { text: '尚未檢查更新。', tone: 'muted' };
       case 'update_available': return { text: '有新版 ' + update.target.version + '。', tone: 'warn' };
+      case 'no_source': return { text: update.error + '。', tone: 'muted' };
       case 'check_failed': return { text: '目前無法連線更新伺服器，目前版本仍可使用。', tone: 'warn' };
       default: {
         let text = '已是目前可用的最新版本。';
@@ -610,7 +611,7 @@
     candidates: inputPage('選字', '候選字怎麼排、怎麼選，以及要不要列出近音的字（模糊音）。', [
       { title: '候選窗', keys: ['candidate-layout', 'candidate-size', 'selection-keys', 'style-page-size'] },
       { title: '選字與修改', keys: ['selection', 'document-context', 'space-selects', 'candidate-cursor', 'advance-after-select', 'chinese-completion', 'right-accepts-rewrite', 'esc-clear'] },
-      { title: '聲調與學習', keys: ['toneless', 'zhuyin-error-hint', 'personal-learning'] },
+      { title: '聲調與學習', keys: ['toneless', 'zhuyin-error-hint', 'cangjie-typo-guess', 'personal-learning'] },
       { title: '按鍵操作', keys: ['style-tab', 'style-up', 'style-candidate-tab', 'style-candidate-space', 'style-candidate-enter', 'style-candidate-navigation'] },
     ]),
     keyboard: inputPage('鍵盤與符號', '注音的鍵盤排列，以及標點符號和 Emoji 怎麼打。', [

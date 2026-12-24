@@ -13,6 +13,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
 // dropRoot（#198）：以 root 執行（sudo installer、MDM、Homebrew Cask 的 pkg 安裝，或直接 sudo 0c-update）時，
@@ -55,7 +57,7 @@ func dropRoot(args []string) error {
 		}
 	}
 	if reclaimed > 0 {
-		fmt.Fprintf(os.Stderr, "已把 %d 個屬於系統管理員（root）的靈犀注音檔案還給 %s（之前用 sudo 安裝留下的）。\n", reclaimed, account.Name)
+		fmt.Fprintf(os.Stderr, "已把 %d 個屬於系統管理員（root）的"+product.Title+"檔案還給 %s（之前用 sudo 安裝留下的）。\n", reclaimed, account.Name)
 	}
 	// 都寫到 stderr：status -json 等的 stdout 只能有結果；安裝程式兩者都記進 install.log
 	fmt.Fprintf(os.Stderr, "以系統管理員（root）身分執行，改以使用者「%s」的身分執行。\n", account.Name)
@@ -232,7 +234,7 @@ func stopRootEngines(home string) {
 			syscall.Kill(pid, syscall.SIGKILL)
 		}
 	}
-	fmt.Fprintf(os.Stderr, "已結束 %d 個以系統管理員（root）身分執行的靈犀注音程序。\n", len(pids))
+	fmt.Fprintf(os.Stderr, "已結束 %d 個以系統管理員（root）身分執行的"+product.Title+"程序。\n", len(pids))
 }
 
 // refuseForeignOwned（#198）：使用者身分執行安裝、套用、回復或移除時，靈犀注音的檔案有不屬於這個帳號的

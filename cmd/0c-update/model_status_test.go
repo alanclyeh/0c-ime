@@ -10,6 +10,7 @@ import (
 
 	"github.com/0c-biggo/0c-ime/bridge/ipc"
 	"github.com/0c-biggo/0c-ime/internal/autoupdate"
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
 func modelStatusDial(info map[string]string, ok bool) autoupdate.Dialer {
@@ -96,7 +97,7 @@ func TestModelStatusExplainsRuntimeMissingAndUserModel(t *testing.T) {
 	}
 	var text bytes.Buffer
 	printModelStatus(&text, got)
-	for _, want := range []string{"神經選字：缺少推論程式（請重新安裝靈犀注音），使用統計引擎", "補標點：已就緒（個人目錄的模型）"} {
+	for _, want := range []string{"神經選字：缺少推論程式（請重新安裝" + product.Title + "），使用統計引擎", "補標點：已就緒（個人目錄的模型）"} {
 		if !strings.Contains(text.String(), want) {
 			t.Fatalf("missing %q: %s", want, text.String())
 		}

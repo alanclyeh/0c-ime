@@ -151,6 +151,30 @@ uint32_t zc_lm_find(const zc_lm *l, const char *word, size_t bytes) {
     return ZC_UNSEEN_ID;
 }
 
+const char *zc_lm_word(const zc_lm *l, uint32_t id, size_t *bytes) {
+    size_t off = u32(l->off.data + 4*(size_t)id);
+    *bytes = u32(l->off.data + 4*((size_t)id+1)) - off;
+    return (const char *)l->words.data + off;
+}
+
+// 詞面依位元組排序，同一個開頭的詞相連，prefix 本身排最前面。
+void zc_lm_prefixed(const zc_lm *l, const char *prefix, size_t bytes, uint32_t *begin, uint32_t *end) {
+    size_t at[2];
+    for (int side = 0; side < 2; ++side) {
+        size_t lo = side ? at[0] : 0, hi = l->uni.count;
+        while (lo < hi) {
+            size_t mid = lo + (hi - lo)/2, len;
+            const char *w = zc_lm_word(l, (uint32_t)mid, &len);
+            int cmp = memcmp(w, prefix, len < bytes ? len : bytes);
+            if (cmp < 0 || (!cmp && (len <= bytes || side))) lo = mid+1;
+            else hi = mid;
+        }
+        at[side] = lo;
+    }
+    *begin = (uint32_t)at[0];
+    *end = (uint32_t)at[1];
+}
+
 uint32_t zc_lm_entry_id(const zc_lm *l, zc_entry e) {
     if (e.lm_hint && e.surface == e.hint_surface && e.bytes == e.hint_bytes && e.lm_hint - 1 < l->uni.count)
         return e.lm_hint - 1;
