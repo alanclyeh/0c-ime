@@ -618,7 +618,7 @@
       { title: '按鍵操作', keys: ['style-tab', 'style-up', 'style-candidate-tab', 'style-candidate-space', 'style-candidate-enter', 'style-candidate-navigation'] },
     ]),
     keyboard: inputPage('鍵盤與符號', '注音的鍵盤排列，以及標點符號和 Emoji 怎麼打。', [
-      { keys: ['keyboard-layout'] },
+      { keys: ['keyboard-layout', 'cangjie-hide-rare'] },
       { title: '標點與空格', keys: ['ctrl-punctuation', 'shift-symbol-halfwidth', 'cjk-latin-space', 'punctuation'] },
       { title: '表情符號', keys: ['emoji-shortcut', 'emoji-equals-first'] },
       { title: '按鍵操作', keys: ['style-punctuation', 'style-shift-space', 'style-shift-delete'] },

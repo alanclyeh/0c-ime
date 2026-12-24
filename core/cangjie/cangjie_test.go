@@ -64,9 +64,23 @@ func TestTableIsComplete(t *testing.T) {
 }
 
 func TestParseRejectsBadLines(t *testing.T) {
-	for _, text := range []string{"a", "a\t", "a\t日曰", "A\t日", "abcdef\t日", "b\t月\na\t日"} {
-		if _, err := parse(text); err == nil {
+	for _, text := range []string{"a", "a\t", "a\t日曰", "A\t日", "abcdef\t日", "a\t日\t", "a\t日\tx", "a\t日\tr\t", "b\t月\na\t日"} {
+		if _, _, err := parse(text); err == nil {
 			t.Errorf("parse(%q) 應回報錯誤", text)
+		}
+	}
+}
+
+// 語料裡常見的字、人名與地名用字不算罕用，Big5 沒有的也一樣；標點、符號與假名也不算。
+func TestRare(t *testing.T) {
+	for _, char := range []string{"牫", "㴇", "訫"} {
+		if !Rare(char) {
+			t.Errorf("%s 應是罕用字", char)
+		}
+	}
+	for _, char := range []string{"我", "堃", "喆", "瑄", "珉", "峯", "邨", "鱲", "，", "ぁ", "ㄅ"} {
+		if Rare(char) {
+			t.Errorf("%s 不該是罕用字", char)
 		}
 	}
 }

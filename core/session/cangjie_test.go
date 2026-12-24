@@ -3,14 +3,18 @@ package session
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/0c-biggo/0c-ime/core/cangjie"
 	"github.com/0c-biggo/0c-ime/core/layout"
+	"github.com/0c-biggo/0c-ime/core/lexicon"
+	"github.com/0c-biggo/0c-ime/core/lm"
 	"github.com/0c-biggo/0c-ime/core/personal"
 	"github.com/0c-biggo/0c-ime/core/proto"
 	"github.com/0c-biggo/0c-ime/core/rerank"
+	"github.com/0c-biggo/0c-ime/core/zhuyin"
 	"github.com/0c-biggo/0c-ime/internal/sessiontest"
 	"github.com/0c-biggo/0c-ime/internal/simplified"
 )
@@ -22,6 +26,7 @@ func openCangjie(t *testing.T, opt sessiontest.CangjieOptions) func(proto.Reques
 	s.SetLayout(layout.Cangjie)
 	s.ZhuyinErrorHint = true
 	s.CapsLockEnglish = true
+	s.HideRare = opt.HideRare
 	s.SelectionKeys = opt.SelectionKeys
 	s.CandidateColumns = opt.Columns
 	if opt.PageSize9 {
@@ -96,12 +101,75 @@ func TestCangjieLookupWords(t *testing.T) {
 	sessiontest.RunCangjieLookup(t, s.Handle)
 }
 
+// 每個碼收起罕用字時都還有字可選，已列出的字編號不變；按 Tab 後跟關閉設定時完全相同。
+func TestCangjieHideRareKeepsEveryCharacter(t *testing.T) {
+	lex, sys := sessiontest.Pinyin()
+	open := func(hide bool) *Session {
+		s := New(personal.NewModel(lex, sys))
+		s.SetLayout(layout.Cangjie)
+		s.HideRare = hide
+		return s
+	}
+	items := func(s *Session) (out []string) {
+		if s.cand == nil {
+			return nil
+		}
+		for _, c := range s.cand.items {
+			out = append(out, c.Entry.Surface)
+		}
+		return out
+	}
+	press := func(s *Session, k string) { s.Handle(proto.Request{Type: proto.Key, Key: k}) }
+	off, on := open(false), open(true)
+	hidden := 0
+	for _, code := range cangjie.Codes() {
+		press(off, proto.KeyEscape)
+		press(on, proto.KeyEscape)
+		for _, k := range code {
+			press(off, string(k))
+			press(on, string(k))
+		}
+		all, shown := items(off), items(on)
+		if len(shown) == 0 || !slices.Equal(shown, all[:len(shown)]) {
+			t.Fatalf("%s：列出 %v，關閉時是 %v", code, shown, all)
+		}
+		if len(shown) < len(all) {
+			hidden++
+		}
+		press(on, proto.KeyTab)
+		if got := items(on); !slices.Equal(got, all) {
+			t.Fatalf("%s：展開後 %v，關閉時是 %v", code, got, all)
+		}
+	}
+	if hidden == 0 {
+		t.Fatal("沒有任何碼收起罕用字")
+	}
+}
+
+// 查碼查的多半是少用字，隱藏罕用字開著時照樣列出。
+func TestCangjieLookupListsRareCharacters(t *testing.T) {
+	lex, sys := lexicon.NewMem(), lm.NewMem()
+	for i, word := range []string{"我", "牫"} {
+		lex.Add(lexicon.Entry{Surface: word, Reading: zhuyin.ParseReading("ㄨㄛˇ"), PRW: 1})
+		sys.SetUni(word, 0.02-0.001*float64(i))
+	}
+	s := New(personal.NewModel(lex, sys))
+	s.SetLayout(layout.Cangjie)
+	s.HideRare = true
+	for _, k := range "**ji3" {
+		s.Handle(proto.Request{Type: proto.Key, Key: string(k)})
+	}
+	if !cangjie.Rare("牫") || s.cand == nil || len(s.cand.items) != 2 {
+		t.Fatalf("查碼應列出 我 與罕用字 牫：%+v", s.cand)
+	}
+}
+
 func TestCangjieRank(t *testing.T) {
 	sessiontest.RunCangjieRank(t, func(t *testing.T, rank sessiontest.CangjieRank) (func(proto.Request) proto.Snapshot, func() []string) {
 		lex, sys := sessiontest.Pinyin()
 		s := New(personal.NewModel(lex, sys))
 		s.SetLayout(layout.Cangjie)
-		s.DocumentContextOff = rank.ContextOff
+		s.DocumentContextOff, s.HideRare = rank.ContextOff, rank.HideRare
 		s.CangjieGuess = rank.Guess
 		s.EnglishAutocomplete, s.CapsLockEnglish = rank.English, true
 		chars := map[rune]bool{}

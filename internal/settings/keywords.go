@@ -64,6 +64,8 @@ func keywords(key string) []string {
 		return []string{"空白", "間距", "排版", "盤古"}
 	case "zhuyin-error-hint":
 		return []string{"嗶聲", "音效", "錯誤", "聲音"}
+	case "cangjie-hide-rare":
+		return []string{"冷僻字", "生僻字", "難字", "異體字", "cangjie"}
 	case "cangjie-typo-guess":
 		return []string{"錯字", "拆碼", "容錯", "Cangjie"}
 	case "shift-tap-ms":
