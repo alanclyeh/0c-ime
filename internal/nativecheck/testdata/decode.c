@@ -745,7 +745,7 @@ int run_driver(int argc, char **argv) {
                 continue;
             }
             size_t at, n=zc_cangjie_lookup(first,&at);
-            for (size_t i=0; i<n; ++i) fputs(zc_cangjie_char(at+i),stdout);
+            for (size_t i=0; i<n; ++i) printf("%s%s",zc_cangjie_char(at+i),zc_cangjie_rare(at+i) ? "罕" : "");
             puts("");
         } else if (!strcmp(line,"cangjie_codes")) {
             size_t rows[ZC_CANGJIE_CODES], n=zc_cangjie_codes(first,rows);
@@ -775,7 +775,8 @@ int run_driver(int argc, char **argv) {
             session = zc_session_new(personal,lm,(zc_options){.layout=(zc_layout)atoi(first),
                 .document_weight=data_pack ? zc_data_document_weight(data_pack) : 0.1,
                 .output_simplified=simplified,.document_context_off=!strcmp(line,"s-off"),
-                .cangjie_guess=!strcmp(line,"s-guess"),
+                .hide_rare=!strcmp(line,"s-rare") || !strcmp(line,"s-both"),
+                .cangjie_guess=!strcmp(line,"s-guess") || !strcmp(line,"s-both"),
                 .cjk_latin_space=atoi(second)&(1<<28),.cjk_digit_space=atoi(second)&(1<<29),
                 .spatial=spatial,.abbreviation=atoi(second)&134217728,
                 .mixed_with_toneless=!strcmp(line,"s-touch") || !strcmp(line,"s-english"),

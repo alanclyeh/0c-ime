@@ -22,6 +22,7 @@ import (
 //     選字鍵因此永遠是同一個字；萬用字元的字依單字頻率排列，前 16 個再依前文重排。
 //   - 看得出打錯時猜字（CangjieGuess）：有鍵不收，或碼沒有字而按了空白，就列出改一鍵能打出的字，選了才送出，
 //     並提示它的碼。打對的碼不猜，含萬用字元的碼也不猜。
+//   - HideRare 時先不列罕用字，按 Tab 才接在後面，反白與已列出的不變；換了碼就恢復。碼只有罕用字時照列。
 //   - 空白送出反白的字；數字選字。選字鍵設成字母時字母仍是倉頡碼，改用數字。
 //   - 標點先送出反白的字，再照一般規則打標點。碼還沒有字時不收，免得打好的碼不見。
 //   - * 是萬用字元，代表零到多個字根。只有 * 時不列候選；選了字就提示它的碼（「我：竹手戈 hqi」），
@@ -38,26 +39,45 @@ func (s *Session) cangjiePending() bool { return s.cjCode != "" }
 
 // setCangjie 把碼換成 code 並開它的候選，空字串表示結束打碼。typed 不是空字串時由照打的鍵猜字。
 func (s *Session) setCangjie(code, typed string) {
-	s.cjCode, s.cjTyped, s.cand = code, typed, nil
+	s.cjCode, s.cjTyped, s.cjRare, s.cand = code, typed, nil, nil
 	var chars, notes []string
 	highlight := 0
 	switch {
-	case code == cangjieLookup:
+	case code == cangjieLookup: // 查碼不收罕用字：查的多半正是少用字
 		chars = s.cangjieSort(s.lookupChars(), nil)
 		notes = lookupNotes(chars)
 	case strings.Contains(code, cangjie.Wildcard):
 		chars, _ = cangjie.Match(code)
-		chars = s.cangjieSort(chars, nil)
+		chars, s.cjRare = s.splitRare(s.cangjieByFrequency(chars, nil))
+		chars = s.cangjieRerank(chars, nil)
 	case typed != "":
 		chars = s.cangjieGuess(cangjie.Lookup(code), typed)
 	default:
-		chars = cangjie.Lookup(code)
+		chars, s.cjRare = s.splitRare(cangjie.Lookup(code))
 		highlight = s.cangjieHighlight(chars)
 	}
 	if len(chars) > 0 {
 		s.openSymbols(chars, s.cursor, 0, false)
 		s.cand.cursor, s.cand.notes = highlight, notes
 	}
+}
+
+// splitRare 把 chars 分成要列出的與先收起的罕用字，兩邊都保留原來的順序。全是罕用字時全部列出。
+func (s *Session) splitRare(chars []string) (shown, rare []string) {
+	if !s.HideRare {
+		return chars, nil
+	}
+	for _, char := range chars {
+		if cangjie.Rare(char) {
+			rare = append(rare, char)
+		} else {
+			shown = append(shown, char)
+		}
+	}
+	if shown == nil {
+		return chars, nil
+	}
+	return shown, rare
 }
 
 // cangjieRank 把 chars 的單字頻率與評分器只看前文的分數（rerank.ModeText）相加，字表外的字是負無限大。
@@ -116,23 +136,32 @@ func (s *Session) cangjieHighlight(chars []string) int {
 	return best
 }
 
-// cangjieSort 把萬用字元找到或猜到的字依單字頻率排列，前 16 個再依前文重排，其中評分器字表外的字排在這 16 個的最後。
-// slip 是猜字時手誤的分數，兩次排列都加上。分數相同時照原來的順序。
-func (s *Session) cangjieSort(chars []string, slip map[string]float64) []string {
+// cangjieByFrequency 把萬用字元找到或猜到的字依單字頻率排列。slip 是猜字時手誤的分數。分數相同時照原來的順序。
+func (s *Session) cangjieByFrequency(chars []string, slip map[string]float64) []string {
 	score := make(map[string]float64, len(chars))
 	for _, char := range chars {
 		score[char] = slip[char] + math.Log(s.model.LM.Uni(char))
 	}
 	chars = slices.Clone(chars)
 	descending(chars, score)
+	return chars
+}
+
+// cangjieRerank 把排好的字的前 16 個再依前文重排，評分器字表外的字排在這 16 個的最後。
+func (s *Session) cangjieRerank(chars []string, slip map[string]float64) []string {
 	top := chars[:min(len(chars), rerank.MaxCandidates)]
 	if total := s.cangjieRank(top); total != nil {
+		score := map[string]float64{}
 		for i, char := range top {
 			score[char] = slip[char] + total[i]
 		}
 		descending(top, score)
 	}
 	return chars
+}
+
+func (s *Session) cangjieSort(chars []string, slip map[string]float64) []string {
+	return s.cangjieRerank(s.cangjieByFrequency(chars, slip), slip)
 }
 
 func descending(chars []string, score map[string]float64) {
@@ -202,7 +231,7 @@ func (s *Session) endCangjie(char string) {
 			s.cangjieNotice(char, codes[i])
 		}
 	}
-	s.cjCode, s.cjTyped = "", ""
+	s.cjCode, s.cjTyped, s.cjRare = "", "", nil
 }
 
 func (s *Session) cangjieNotice(char string, codes ...string) {
@@ -257,6 +286,11 @@ func (s *Session) cangjieKey(k string) bool {
 			s.setCangjie(s.cjCode, s.cjCode) // 列出猜測，再按一次空白才送出
 		}
 		s.bell = s.ZhuyinErrorHint
+	case k == proto.KeyTab && len(s.cjRare) > 0:
+		for _, char := range s.cjRare {
+			s.cand.items = append(s.cand.items, rawCandidate(char))
+		}
+		s.cjRare = nil
 	case k == " ":
 		s.selectCandidate(s.cand.cursor)
 	default:

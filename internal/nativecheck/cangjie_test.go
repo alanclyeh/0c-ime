@@ -14,7 +14,7 @@ import (
 )
 
 // 編進 C 引擎的碼表與 Go 的 core/cangjie 相同：每個碼、碼的每個開頭、表外的碼，以及含萬用字元的碼，
-// 查到的字與能不能再打都一樣。
+// 查到的字、是不是罕用字與能不能再打都一樣。
 func TestCangjieTableMatchesGo(t *testing.T) {
 	codes := map[string]bool{"zzzzz": true, "hqiaa": true, "abcdef": true}
 	for _, code := range cangjie.Codes() {
@@ -42,7 +42,13 @@ func TestCangjieTableMatchesGo(t *testing.T) {
 		if cangjie.Viable(code) {
 			viable = "1"
 		}
-		found := strings.Join(cangjie.Lookup(code), "")
+		found := ""
+		for _, char := range cangjie.Lookup(code) {
+			found += char
+			if cangjie.Rare(char) {
+				found += "罕"
+			}
+		}
 		if strings.Contains(code, cangjie.Wildcard) {
 			chars, hits := cangjie.Match(code)
 			for i := range chars {
@@ -116,8 +122,14 @@ func TestCangjie(t *testing.T) {
 	sessiontest.RunCangjie(t, func(t *testing.T, opt sessiontest.CangjieOptions) func(proto.Request) proto.Snapshot {
 		flags := btoi(opt.PageSize9)<<3 | btoi(opt.ShiftHalfwidth)<<21 | btoi(opt.AllHalfwidth)<<22 | btoi(opt.Simplified)<<30
 		open := "s"
+		if opt.HideRare {
+			open = "s-rare"
+		}
 		if opt.Guess {
 			open = "s-guess"
+		}
+		if opt.HideRare && opt.Guess {
+			open = "s-both"
 		}
 		return openProbe(t, sessiontest.Pinyin, fmt.Sprintf("%s\t5\t%d,0,%d,%s", open, flags, opt.Columns, opt.SelectionKeys)).send
 	})

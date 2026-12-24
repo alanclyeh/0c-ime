@@ -113,6 +113,7 @@ struct zc_session {
     size_t py_n, py_cap, py_preview_cap, sp_at;
     char cj[ZC_CANGJIE_CODE+1]; // 倉頡打到一半的碼，它的字放在 menu
     char cj_typed[ZC_CANGJIE_CODE+2]; // 看得出打錯時照打的鍵，含不收的鍵，猜字用；空字串表示不猜。cj 是空的時沒有意義
+    bool cj_more; // 還有收起來的罕用字，按 Tab 接到 menu 後面
     size_t cj_found; // 這個請求用萬用字元、猜字或查碼選到的字：碼表的位置加一，0 是沒有
     bool cj_all; // cj_found 是查碼選到的，提示所有的碼
     // 查碼打到一半的注音，以及打完聲調的讀音。cj 是 CANGJIE_LOOKUP 時才有意義。

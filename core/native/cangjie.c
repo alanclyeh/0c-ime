@@ -5,7 +5,7 @@
 
 // 每列一個字，依碼的位元組順序排列（Go 的 core/cangjie 讀檔時檢查）。固定長度的欄位不含指標，
 // 載入時不必重定位，沒用到倉頡就不佔私有記憶體。
-static const struct { char code[ZC_CANGJIE_CODE+1], text[5]; } table[]={
+static const struct { char code[ZC_CANGJIE_CODE+1], text[5]; bool rare; } table[]={
 #include "cangjie.inc"
 };
 enum { ROWS=sizeof(table)/sizeof(*table) };
@@ -28,6 +28,7 @@ size_t zc_cangjie_lookup(const char *code, size_t *first) {
 
 const char *zc_cangjie_char(size_t i) { return table[i].text; }
 const char *zc_cangjie_code(size_t i) { return table[i].code; }
+bool zc_cangjie_rare(size_t i) { return table[i].rare; }
 
 bool zc_cangjie_wild(const char *code) { return strchr(code,'*')!=NULL; }
 

@@ -47,6 +47,7 @@ typedef struct {
     const zc_english *dictionary;
     zc_charfreq *chars; // NULL 時聲調選填會在建立 session 時自行建表
     double document_weight; // 文件末詞和句首機率混合的權重，桌面 0.1，(0,1] 外停用
+    bool hide_rare; // 倉頡先不列罕用字，按 Tab 展開
     bool document_context_off; // 忽略宿主的前文確認
     bool output_simplified; // 送出時依 tw2s 和詞條讀音轉成簡體
     bool cjk_latin_space, cjk_digit_space; // 只在送出時補漢字與半形英文、數字之間的空格

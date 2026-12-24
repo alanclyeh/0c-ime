@@ -23,35 +23,48 @@ const Wildcard = "*"
 //go:embed cj3.tsv
 var source string
 
+// rareMark 是碼表裡罕用字那一行的第三欄。
+const rareMark = "r"
+
 // entry 是一個碼與它的字，常用的在前。
 type entry struct {
 	code  string
 	chars []string
 }
 
-// table 依碼的位元組順序排列，查字與字首都用二分搜尋。
-var table = sync.OnceValue(func() []entry {
-	t, err := parse(source)
+// tables 的 entries 依碼的位元組順序排列，查字與字首都用二分搜尋；rare 是罕用字。
+type tables struct {
+	entries []entry
+	rare    map[string]bool
+}
+
+var load = sync.OnceValue(func() tables {
+	entries, rare, err := parse(source)
 	if err != nil {
 		panic(err)
 	}
-	return t
+	return tables{entries, rare}
 })
 
-// parse 讀「碼<Tab>字」，# 開頭是註解。碼要是 1 到 MaxCode 個小寫字母並由小到大排列，同一個碼的字連在一起。
-func parse(text string) ([]entry, error) {
+func table() []entry { return load().entries }
+
+// parse 讀「碼<Tab>字」，罕用字多一欄 r，# 開頭是註解。碼要是 1 到 MaxCode 個小寫字母並由小到大排列，
+// 同一個碼的字連在一起。
+func parse(text string) ([]entry, map[string]bool, error) {
 	var out []entry
+	rare := map[string]bool{}
 	last := ""
 	for n, line := range strings.Split(text, "\n") {
 		if line == "" || line[0] == '#' {
 			continue
 		}
 		code, char, ok := strings.Cut(line, "\t")
-		if !ok || !valid(code) || utf8.RuneCountInString(char) != 1 {
-			return nil, fmt.Errorf("cj3.tsv 第 %d 行：格式不是「碼<Tab>字」：%q", n+1, line)
+		char, mark, marked := strings.Cut(char, "\t")
+		if !ok || !valid(code) || utf8.RuneCountInString(char) != 1 || marked && mark != rareMark {
+			return nil, nil, fmt.Errorf("cj3.tsv 第 %d 行：格式不是「碼<Tab>字」：%q", n+1, line)
 		}
 		if code < last {
-			return nil, fmt.Errorf("cj3.tsv 第 %d 行：碼 %q 沒有照順序", n+1, code)
+			return nil, nil, fmt.Errorf("cj3.tsv 第 %d 行：碼 %q 沒有照順序", n+1, code)
 		}
 		if code != last {
 			out = append(out, entry{code: code})
@@ -59,9 +72,15 @@ func parse(text string) ([]entry, error) {
 		e := &out[len(out)-1]
 		e.chars = append(e.chars, char)
 		last = code
+		if marked {
+			rare[char] = true
+		}
 	}
-	return out, nil
+	return out, rare, nil
 }
+
+// Rare 回報 char 是不是罕用字（語料裡幾乎沒出現過的漢字，標準見 rare-filter.md）。
+func Rare(char string) bool { return load().rare[char] }
 
 func valid(code string) bool {
 	if code == "" || len(code) > MaxCode {

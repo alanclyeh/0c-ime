@@ -52,6 +52,44 @@ func TestCangjieDisablesWhatItDoesNotUse(t *testing.T) {
 	}
 }
 
+// 「隱藏罕用字」預設開，只在倉頡三代時列出；值存得回 settings.json。
+func TestCangjieHideRare(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	s, err := Load(path)
+	if err != nil || !s.CangjieHideRare {
+		t.Fatalf("預設開啟：%+v %v", s, err)
+	}
+	for _, l := range []string{LayoutStandard, LayoutETen, LayoutHsu, LayoutPinyin, LayoutXiaohe, LayoutCangjie} {
+		if err := s.Set("keyboard-layout", l); err != nil {
+			t.Fatal(err)
+		}
+		listed := false
+		for _, it := range s.Items() {
+			if it.Key != "cangjie-hide-rare" {
+				continue
+			}
+			listed = true
+			if it.Disabled || it.Value != "on" || it.Default != "on" {
+				t.Errorf("%s：%+v", l, it)
+			}
+		}
+		if listed != (l == LayoutCangjie) {
+			t.Errorf("%s：有沒有列出 %v", l, listed)
+		}
+	}
+	for _, value := range []string{"off", "on"} {
+		if err := s.Set("cangjie-hide-rare", value); err != nil {
+			t.Fatal(err)
+		}
+		if err := Save(path, s); err != nil {
+			t.Fatal(err)
+		}
+		if s, err = Load(path); err != nil || s.CangjieHideRare != (value == "on") {
+			t.Fatalf("%s 讀回：%v %v", value, s.CangjieHideRare, err)
+		}
+	}
+}
+
 // 「依前文選字」關著時引擎不記送出的字，聯想開關反灰、指向那一項。
 func TestCangjieCompletionNeedsDocumentContext(t *testing.T) {
 	s := Default()
