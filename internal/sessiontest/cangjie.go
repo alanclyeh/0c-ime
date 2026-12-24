@@ -263,6 +263,9 @@ var cangjieCases = []cangjieCase{
 		{"z c", "重金 [1ぁ] 2あ 3ぃ 4い 5ぅ 6う 7ぇ 8え 9ぉ 0お 1/9"}, {"Escape", ""},
 		{"h q * i", "竹手＊戈 [1我] 2特 3牴 4牣 5犠 6牳"}, {"Tab", "竹手＊戈 [1我] 2特 3牴 4牣 5犠 6牳 7牫 8筹 9㸹 0㹗 1/2"}, {"7", "牫⏎ 牫：竹手戈 hqi"},
 	}},
+	{name: "隱藏罕用字與猜字同時開", opt: CangjieOptions{HideRare: true, Guess: true}, steps: []cangjieStep{
+		{"h q z", "竹手 [1我] 2牛 3牜 4龵 5乕 6筙 7牡 8牫 9生 0失 1/2 ♪"}, {"Tab", "竹手 [1我] 2牛 3牜 4龵 5乕 6筙 7牡 8牫 9生 0失 1/2"}, // 猜測清單不收起罕用字，Tab 不展開
+	}},
 	{name: "Shift＋符號打半形", opt: CangjieOptions{ShiftHalfwidth: true}, steps: []cangjieStep{
 		{",", "，⏎"}, {"<", "↩"}, {"?", "↩"}, {"o n f <", "你<⏎"}, {"o n f ,", "你，⏎"},
 	}},

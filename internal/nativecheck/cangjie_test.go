@@ -109,6 +109,9 @@ func TestCangjie(t *testing.T) {
 		if opt.Guess {
 			open = "s-guess"
 		}
+		if opt.HideRare && opt.Guess {
+			open = "s-both"
+		}
 		return openProbe(t, sessiontest.Pinyin, fmt.Sprintf("%s\t5\t%d,0,%d,%s", open, flags, opt.Columns, opt.SelectionKeys)).send
 	})
 }
