@@ -100,7 +100,7 @@ static bool read_english(zc_personal *p, const char *key, json *obj) {
     return putval(p,ENGLISH,key,&e,sizeof e);
 }
 
-// 格式不合的一筆略過，不能因為這份清單拒絕載入整份個人資料。
+// null 與沒有這個欄位一樣。
 static json *miss_field(json *obj, const char *key) {
     json *v=yyjson_obj_get(obj,key);
     return yyjson_is_null(v) ? NULL : v;
