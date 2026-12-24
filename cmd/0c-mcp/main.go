@@ -18,6 +18,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/0c-biggo/0c-ime/internal/product"
 	"github.com/0c-biggo/0c-ime/internal/vocabapi"
 )
 
@@ -58,7 +59,7 @@ func forward(client *http.Client, dir string, msg []byte) []byte {
 	}
 	cfg, err := vocabapi.LoadConfig(dir)
 	if err != nil || !cfg.Enabled {
-		return fail("靈犀注音的「讓 AI 幫你加詞」沒有開啟；請到設定程式「我的詞彙」頁開啟")
+		return fail(product.Title + "的「讓 AI 幫你加詞」沒有開啟；請到設定程式「我的詞彙」頁開啟")
 	}
 	tok, err := vocabapi.LoadToken(dir)
 	if err != nil {
@@ -70,7 +71,7 @@ func forward(client *http.Client, dir string, msg []byte) []byte {
 	req.Header.Set("Authorization", "Bearer "+tok.Value)
 	resp, err := client.Do(req)
 	if err != nil {
-		return fail("連不到靈犀注音（輸入法引擎可能沒有在執行；切換到靈犀注音打一個字後再試）：" + err.Error())
+		return fail("連不到" + product.Title + "（輸入法引擎可能沒有在執行；切換到" + product.Title + "打一個字後再試）：" + err.Error())
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
@@ -78,7 +79,7 @@ func forward(client *http.Client, dir string, msg []byte) []byte {
 	case resp.StatusCode == http.StatusAccepted:
 		return nil
 	case resp.StatusCode != http.StatusOK:
-		return fail(fmt.Sprintf("靈犀注音回應 HTTP %d：%s", resp.StatusCode, bytes.TrimSpace(body)))
+		return fail(fmt.Sprintf(product.Title+"回應 HTTP %d：%s", resp.StatusCode, bytes.TrimSpace(body)))
 	}
 	return bytes.TrimSpace(body)
 }

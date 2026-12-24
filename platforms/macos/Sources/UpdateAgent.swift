@@ -3,12 +3,12 @@ import ServiceManagement
 import UserNotifications
 
 // 自動更新排程以 SMAppService 註冊 App 內附的 launchd agent（Contents/Library/LaunchAgents），
-// 系統設定的「登入項目與延伸功能 → 允許在背景執行」才會顯示「靈犀注音」與 App 圖示，而不是簽章的公司名稱；
+// 系統設定的「登入項目與延伸功能 → 允許在背景執行」才會顯示「0cj」與 App 圖示，而不是簽章的公司名稱；
 // 使用者在那裡關閉時，狀態為 requiresApproval，0c-update 與輸入法可以據此提醒（#25）。
-// 0c-update 以 `0c --update-agent register|unregister|status` 呼叫：SMAppService 以呼叫者的 main bundle
+// 0c-update 以 `0cj --update-agent register|unregister|status` 呼叫：SMAppService 以呼叫者的 main bundle
 // 找 plist，必須由 App 本身的執行檔呼叫。
 enum UpdateAgent {
-    static let plistName = "com.biggo.0c.update.plist"
+    static let plistName = Product.agentLabel + ".plist"
 
     static var service: SMAppService { SMAppService.agent(plistName: plistName) }
 
@@ -44,7 +44,7 @@ enum UpdateAgent {
         case "open-settings":
             SMAppService.openSystemSettingsLoginItems()
         default:
-            FileHandle.standardError.write(Data("用法：0c --update-agent register|unregister|status|open-settings\n".utf8))
+            FileHandle.standardError.write(Data("用法：\(Product.name) --update-agent register|unregister|status|open-settings\n".utf8))
             return 1
         }
         let status = agent.status
@@ -77,7 +77,7 @@ final class UpdateAgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         /// 被更新移入備份後仍在執行時不碰 SMAppService：macOS 15 會把背景項目的登記改成呼叫者現在所在的位置（備份），
         /// 排程就一直執行備份裡的舊 0c-update（#205）。這時選單不顯示排程狀態，交接後由新版的行程接手。
         var servedHere: () -> Bool = { HandoverMonitor.shared.atLaunchPath }
-        var updateDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/0c/update")
+        var updateDir = Product.support().appendingPathComponent("update")
         var notify: () -> Void = { UpdateAgentMonitor.postDisabledNotice() }
     }
 
@@ -226,8 +226,8 @@ final class UpdateAgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     static func postDisabledNotice() {
         let content = UNMutableNotificationContent()
-        content.title = "靈犀注音的自動更新已關閉"
-        content.body = "在系統設定關閉背景執行後，不會再收到更新與修正。點一下開啟「登入項目」，打開「靈犀注音」即可恢復。"
+        content.title = "\(Product.title) 的背景執行已關閉"
+        content.body = "在系統設定關閉背景執行後，不會再收到更新與修正。點一下開啟「登入項目」，打開「\(Product.title)」即可恢復。"
         content.categoryIdentifier = Self.category
         NotificationPermission.deliver(UNNotificationRequest(identifier: Self.category, content: content, trigger: nil))
     }

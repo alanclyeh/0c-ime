@@ -27,20 +27,20 @@ func writeBundledAgent(t *testing.T, app string) string {
 func TestRestoreBackupAgentsPreservesCompleteBundles(t *testing.T) {
 	backups := t.TempDir()
 	for _, name := range []string{"macos-20261020-115117-1", "macos-20261019-010101-2", "someone-else"} {
-		app := filepath.Join(backups, name, "0c.app")
+		app := filepath.Join(backups, name, "0cj.app")
 		p := writeBundledAgent(t, app)
 		if err := os.Rename(p, p+inactiveAgentSuffix); err != nil {
 			t.Fatal(err)
 		}
 	}
-	healthy := filepath.Join(backups, "macos-20261021-010101-3", "0c.app")
+	healthy := filepath.Join(backups, "macos-20261021-010101-3", "0cj.app")
 	p := writeBundledAgent(t, healthy)
 	before, _ := os.Stat(p)
 	if n := restoreBackupAgents(backups); n != 2 {
 		t.Fatalf("restored %d, want 2", n)
 	}
 	for _, name := range []string{"macos-20261020-115117-1", "macos-20261019-010101-2"} {
-		p := bundledAgentPlist(filepath.Join(backups, name, "0c.app"))
+		p := bundledAgentPlist(filepath.Join(backups, name, "0cj.app"))
 		b, err := os.ReadFile(p)
 		if err != nil || string(b) != "<plist/>" || present(p+inactiveAgentSuffix) {
 			t.Fatal("original bytes and filename must be restored")
@@ -50,7 +50,7 @@ func TestRestoreBackupAgentsPreservesCompleteBundles(t *testing.T) {
 	if !os.SameFile(before, after) || !before.ModTime().Equal(after.ModTime()) {
 		t.Fatal("complete bundle must remain untouched")
 	}
-	if !present(bundledAgentPlist(filepath.Join(backups, "someone-else", "0c.app")) + inactiveAgentSuffix) {
+	if !present(bundledAgentPlist(filepath.Join(backups, "someone-else", "0cj.app")) + inactiveAgentSuffix) {
 		t.Fatal("not an installation backup")
 	}
 	if n := restoreBackupAgents(backups); n != 0 {
@@ -64,7 +64,7 @@ func TestRestoreBackupAgentsPreservesCompleteBundles(t *testing.T) {
 func TestRestoreBackupAgentsWaitsForInstallLock(t *testing.T) {
 	support := t.TempDir()
 	backups := filepath.Join(support, "backups")
-	app := filepath.Join(backups, "macos-20261020-115117-1", "0c.app")
+	app := filepath.Join(backups, "macos-20261020-115117-1", "0cj.app")
 	p := writeBundledAgent(t, app)
 	os.Rename(p, p+inactiveAgentSuffix)
 	lock := filepath.Join(support, "update.lock")
@@ -83,7 +83,7 @@ func TestRestoreBackupAgentsWaitsForInstallLock(t *testing.T) {
 }
 
 func TestRestoreBundledAgentSkipsSymlinkAndExistingFile(t *testing.T) {
-	app := filepath.Join(t.TempDir(), "0c.app")
+	app := filepath.Join(t.TempDir(), "0cj.app")
 	p := writeBundledAgent(t, app)
 	if restoreBundledAgent(app) {
 		t.Fatal("complete bundle is not modified")
@@ -109,11 +109,11 @@ func TestRestoreBundledAgentSkipsSymlinkAndExistingFile(t *testing.T) {
 }
 
 func TestAgentSpawnFailed(t *testing.T) {
-	broken := "gui/501/com.biggo.0c.update = {\n\tstate = spawn scheduled\n\tlast exit code = 78: EX_CONFIG\n\tjob state = spawn failed\n}\n"
+	broken := "gui/501/io.github.alanclyeh.0cj.update = {\n\tstate = spawn scheduled\n\tlast exit code = 78: EX_CONFIG\n\tjob state = spawn failed\n}\n"
 	if !agentSpawnFailed(broken) {
 		t.Fatal("launchd could not spawn the job (its app was deleted): re-register")
 	}
-	ok := "gui/501/com.biggo.0c.update = {\n\tstate = not running\n\tlast exit code = 0\n\tjob state = exited\n}\n"
+	ok := "gui/501/io.github.alanclyeh.0cj.update = {\n\tstate = not running\n\tlast exit code = 0\n\tjob state = exited\n}\n"
 	if agentSpawnFailed(ok) {
 		t.Fatal("a job that ran is fine")
 	}

@@ -1,9 +1,9 @@
 import Carbon
 import Foundation
 
-// 安裝與回復時由 0c-update 呼叫（0c --activate-input-source <App 路徑>）：登記該 App 的輸入來源並啟用，
-// 停用靈犀注音其他版本留下的來源。0.1.0-dev.21 以前的 App 是 org.zuin.inputmethod.Zuin，之後是 com.biggo.inputmethod.0c；
-// 0.1.0-dev.59 之後的 App 另宣告輸入模式 com.biggo.inputmethod.0c.Bopomofo（#87），父項與模式都要在系統的啟用清單裡。
+// 安裝與回復時由 0c-update 呼叫（0cj --activate-input-source <App 路徑>）：登記該 App 的輸入來源並啟用，
+// 停用這個 App 其他版本留下的來源。
+// 0.1.0-dev.59 之後的 App 另宣告輸入模式（#87），父項與模式都要在系統的啟用清單裡。
 // 0.2.15 起模式預設啟用（#348）：只送父項的要求，使用者按一次「允許」系統就把兩個一起寫進清單。清單裡只有父項的舊安裝
 // 換上這一版後補不進模式（.unlisted，說明請使用者移除再加入）；新版安裝程式會在換掉 App 之前先以舊 App 補上
 // （cmd/0c-update/input_source_legacy_*.go；見 InputSourceApproval 與 Info.plist 的說明）。
@@ -39,7 +39,7 @@ enum InputSourceSetup {
     static func activate(appPath: String, force: Bool = false) -> Int32 {
         let url = URL(fileURLWithPath: appPath)
         guard let plan = plan(appPath) else {
-            error("不是靈犀注音的 App：\(appPath)")
+            error("不是 \(Product.title) 的 App：\(appPath)")
             return 1
         }
         // 系統啟動「系統設定」或子行程卡住時也要結束，不讓安裝程式與排程一直等（#238）。
@@ -73,7 +73,7 @@ enum InputSourceSetup {
             return 2
         case .unlisted(let id):
             // 啟用清單只有父項（#348）：送模式的要求系統照樣會問，但允許了也不寫進清單，所以不送，請使用者移除再加入。
-            error("\(id) 不在系統的輸入方式清單裡，無法自動加入。請到「系統設定 → 鍵盤 → 文字輸入 → 編輯」，選「靈犀注音」按「−」移除，再按「＋」→「繁體中文」加入「靈犀注音」並允許。")
+            error("\(id) 不在系統的輸入方式清單裡，無法自動加入。請到「系統設定 → 鍵盤 → 文字輸入 → 編輯」，選「\(Product.title)」按「−」移除，再按「＋」→「繁體中文」加入「\(Product.title)」並允許。")
             return 2
         }
         _ = readState(appPath, select: true) // 正在用升級前的父項時改選這一版的模式
@@ -153,7 +153,7 @@ enum InputSourceSetup {
         return process.terminationStatus == 0 ? InputSourceApproval.parse(String(decoding: data, as: UTF8.self)) : nil
     }
 
-    // 0c --inspect-input-source <App 路徑>（0.2.15 起，#351）：更新交接後 0c-update 檢查輸入來源還能不能用。只查詢，
+    // 0cj --inspect-input-source <App 路徑>（0.2.15 起，#351）：更新交接後 0c-update 檢查輸入來源還能不能用。只查詢，
     // 不登記、不啟用、不改選。輸出一行 JSON，sources 依啟用順序（父項在前，可選取的來源在最後）：
     // {"sources":[{"id":…,"present":…,"enabled":…,"listed":…,"select_capable":…,"selected":…}]}
     // present：TIS 清單（含未啟用的）有這個來源，也就是系統還登記著這個 App；enabled：TIS 顯示已啟用而且在系統的啟用清單裡
@@ -182,9 +182,9 @@ enum InputSourceSetup {
         return 0
     }
 
-    // 子行程（0c --confirm-input-source <App 路徑>）：逐行輸出「<ID> enabled|disabled|missing」。
-    // 可選取的來源已啟用時，若目前選取的是靈犀注音的其他來源（例如升級前的父項），改選這一版的來源，再輸出「<ID> selected」。
-    // select 為 false（0c --query-input-source，0.2.4 起；排程在背景確認使用者是不是自己加入了，#195）時只查詢，
+    // 子行程（0cj --confirm-input-source <App 路徑>）：逐行輸出「<ID> enabled|disabled|missing」。
+    // 可選取的來源已啟用時，若目前選取的是這個 App 的其他來源（例如升級前的父項），改選這一版的來源，再輸出「<ID> selected」。
+    // select 為 false（0cj --query-input-source，0.2.4 起；排程在背景確認使用者是不是自己加入了，#195）時只查詢，
     // 絕不改選：背景的喚起不能切換使用者正在用的輸入來源。
     static func reportState(appPath: String, select: Bool = true) -> Int32 {
         guard let plan = plan(appPath) else { return 1 }

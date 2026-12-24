@@ -16,22 +16,22 @@ import (
 const testIM = "/Users/lily/Library/Input Methods"
 
 func TestRetirableMacShellsOnlyOursAndNotCurrent(t *testing.T) {
-	backups := "/Users/lily/Library/Application Support/0c/backups"
-	current := testIM + "/0c.app/Contents/MacOS/0c"
+	backups := "/Users/lily/Library/Application Support/0cj/backups"
+	current := testIM + "/0cj.app/Contents/MacOS/0cj"
 	ps := "  11 " + current + "\n" + // 換掉前的舊執行檔（同一路徑、inode 不同）：要結束
 		"  12 " + current + "\n" + // 目前安裝的那一份：留著
 		"  13 " + current + "\n" + // 一次性工具（--update-agent）：不碰
-		"  14 " + testIM + "/Zuin.app/Contents/MacOS/Zuin\n" + // 0.1.0-dev.21 以前的 Zuin.app：要結束
-		"  15 " + backups + "/macos-1/0c.app/Contents/MacOS/0c\n" + // 系統開到備份裡的舊 App（#98）：要結束
-		"  16 /Applications/0c.app/Contents/MacOS/0c\n" + // 不是這個帳號的安裝：不碰
-		"  17 /Users/other/Library/Input Methods/0c.app/Contents/MacOS/0c\n" + // 別的帳號：不碰
+		"  14 " + testIM + "/0c.app/Contents/MacOS/0c\n" + // 官方版：不碰
+		"  15 " + backups + "/macos-1/0cj.app/Contents/MacOS/0cj\n" + // 系統開到備份裡的舊 App（#98）：要結束
+		"  16 /Applications/0cj.app/Contents/MacOS/0cj\n" + // 不是這個帳號的安裝：不碰
+		"  17 /Users/other/Library/Input Methods/0cj.app/Contents/MacOS/0cj\n" + // 別的帳號：不碰
 		"  18 " + current + "\n" + // 讀不到命令列：不碰
 		"  19 " + current + "\n" + // inode 無法核對：不碰
 		"  20 /usr/bin/0c-server\n"
 	args := map[string]string{
-		"11": current, "12": current, "13": current + " --update-agent status", "14": testIM + "/Zuin.app/Contents/MacOS/Zuin",
-		"15": backups + "/macos-1/0c.app/Contents/MacOS/0c", "16": "/Applications/0c.app/Contents/MacOS/0c",
-		"17": "/Users/other/Library/Input Methods/0c.app/Contents/MacOS/0c", "19": current, "20": "/usr/bin/0c-server",
+		"11": current, "12": current, "13": current + " --update-agent status", "14": testIM + "/0c.app/Contents/MacOS/0c",
+		"15": backups + "/macos-1/0cj.app/Contents/MacOS/0cj", "16": "/Applications/0cj.app/Contents/MacOS/0cj",
+		"17": "/Users/other/Library/Input Methods/0cj.app/Contents/MacOS/0cj", "19": current, "20": "/usr/bin/0c-server",
 	}
 	isCurrent := func(pid string) (bool, error) {
 		switch pid {
@@ -47,7 +47,7 @@ func TestRetirableMacShellsOnlyOursAndNotCurrent(t *testing.T) {
 	for _, p := range got {
 		pids = append(pids, p.PID)
 	}
-	if want := []uint32{11, 14, 15}; !equalPIDs(pids, want) {
+	if want := []uint32{11, 15}; !equalPIDs(pids, want) {
 		t.Fatalf("retire %v, want %v", pids, want)
 	}
 	// 解除安裝：這個帳號安裝位置裡的輸入法程式全部結束（工具與讀不到命令列的仍不碰）。
@@ -56,11 +56,11 @@ func TestRetirableMacShellsOnlyOursAndNotCurrent(t *testing.T) {
 	for _, p := range got {
 		pids = append(pids, p.PID)
 	}
-	if want := []uint32{11, 12, 14, 15, 19}; !equalPIDs(pids, want) {
+	if want := []uint32{11, 12, 15, 19}; !equalPIDs(pids, want) {
 		t.Fatalf("uninstall retires %v, want %v", pids, want)
 	}
 	// 前綴相同的別的目錄不算在安裝位置之下。
-	if underAny(testIM+"-old/0c.app/Contents/MacOS/0c", []string{testIM}) {
+	if underAny(testIM+"-old/0cj.app/Contents/MacOS/0cj", []string{testIM}) {
 		t.Fatal("prefix sibling counted as ours")
 	}
 }
@@ -77,7 +77,7 @@ func equalPIDs(a, b []uint32) bool {
 	return true
 }
 
-// macShellRetire 模擬一個登入工作階段：使用者何時打字、引擎何時在組字、舊的 0c.app 收到 SIGTERM 後多久結束。
+// macShellRetire 模擬一個登入工作階段：使用者何時打字、引擎何時在組字、舊的 0cj.app 收到 SIGTERM 後多久結束。
 type macShellRetire struct {
 	t, start  time.Time
 	alive     map[uint32]bool
@@ -127,7 +127,7 @@ func (m *macShellRetire) pending() []uiProcess {
 	var out []uiProcess
 	for _, pid := range []uint32{11, 12} {
 		if m.alive[pid] {
-			out = append(out, uiProcess{PID: pid, Path: testIM + "/0c.app/Contents/MacOS/0c"})
+			out = append(out, uiProcess{PID: pid, Path: testIM + "/0cj.app/Contents/MacOS/0cj"})
 		}
 	}
 	return out
@@ -353,11 +353,11 @@ func TestMacUpgradedFromRightShift(t *testing.T) {
 
 func TestMacShellHelper(t *testing.T) {
 	for args, want := range map[string]bool{
-		testIM + "/0c.app/Contents/MacOS/0c":                                   false,
-		testIM + "/0c.app/Contents/MacOS/0c --update-notice":                   true,
-		testIM + "/0c.app/Contents/MacOS/0c --activate-input-source /x/0c.app": true,
-		testIM + "/0c.app/Contents/MacOS/0c --confirm-input-source /x/0c.app":  true,
-		testIM + "/0c.app/Contents/MacOS/0c --update-agent status":             true,
+		testIM + "/0cj.app/Contents/MacOS/0cj":                                    false,
+		testIM + "/0cj.app/Contents/MacOS/0cj --update-notice":                    true,
+		testIM + "/0cj.app/Contents/MacOS/0cj --activate-input-source /x/0cj.app": true,
+		testIM + "/0cj.app/Contents/MacOS/0cj --confirm-input-source /x/0cj.app":  true,
+		testIM + "/0cj.app/Contents/MacOS/0cj --update-agent status":              true,
 	} {
 		if macShellHelper(args) != want {
 			t.Errorf("%q: want %v", args, want)
@@ -367,9 +367,9 @@ func TestMacShellHelper(t *testing.T) {
 
 // #195：安裝時沒啟用成功留下的輸入來源記錄。App 不在就放棄；記下的工具（回復時是備份裡的新版工具）不在時改用 App 本身的。
 func TestDeferredInputSource(t *testing.T) {
-	app := testIM + "/0c.app"
-	own := app + "/Contents/MacOS/0c"
-	backupTool := "/Users/lily/Library/Application Support/0c/backups/macos-1/0c.app/Contents/MacOS/0c"
+	app := testIM + "/0cj.app"
+	own := app + "/Contents/MacOS/0cj"
+	backupTool := "/Users/lily/Library/Application Support/0cj/backups/macos-1/0cj.app/Contents/MacOS/0cj"
 	have := func(paths ...string) func(string) bool {
 		return func(p string) bool {
 			for _, x := range paths {
@@ -403,7 +403,7 @@ func TestDeferredInputSource(t *testing.T) {
 }
 
 func TestDeferSelectedShell(t *testing.T) {
-	const exe = "/Library/Input Methods/0c.app/Contents/MacOS/0c"
+	const exe = "/Library/Input Methods/0cj.app/Contents/MacOS/0cj"
 	for _, tc := range []struct {
 		name                        string
 		selected, unsupported, want bool
@@ -414,7 +414,7 @@ func TestDeferSelectedShell(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := deferSelectedShell(exe, func(tool, app string) (inputSourceHealth, error) {
-				if tool != exe || app != "/Library/Input Methods/0c.app" {
+				if tool != exe || app != "/Library/Input Methods/0cj.app" {
 					t.Fatal(tool, app)
 				}
 				if tc.unsupported {
@@ -427,7 +427,7 @@ func TestDeferSelectedShell(t *testing.T) {
 			}
 		})
 	}
-	if deferSelectedShell("", nil) || deferSelectedShell("/old/Zuin", nil) {
-		t.Fatal("移除或回復到舊版不查詢來源")
+	if deferSelectedShell("", nil) {
+		t.Fatal("移除後不查詢來源")
 	}
 }

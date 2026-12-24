@@ -8,12 +8,14 @@ import (
 	"path/filepath"
 	"regexp"
 	"time"
+
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
 // macOS 背景項目跟到備份裡的 App（#205）。只動檔案與解析文字，放在這裡讓 Linux 上也跑得到單元測試；
 // 查詢與變更系統登記的部分在 agent_adopt_darwin.go。
 //
-// SMAppService 的排程（com.biggo.0c.update）在背景項目資料庫裡記著登記它的 App 的位置，排程執行的是那個位置的
+// SMAppService 的排程（agentLabel）在背景項目資料庫裡記著登記它的 App 的位置，排程執行的是那個位置的
 // Contents/MacOS/0c-update。只要有 App 呼叫 SMAppService（查詢狀態、註冊），登記就改成呼叫者所在的位置
 // （macOS 14、15 VM 實測）。更新時舊 App 整包移入 backups/，仍在執行的舊輸入法程式選單每次重建（最多每 2 秒）都查詢
 // 一次排程狀態；macOS 15 以它現在所在的位置（備份）當呼叫者，登記就被拉到備份，排程一直執行備份裡的舊 0c-update，
@@ -44,7 +46,7 @@ func restoreBackupAgents(backups string) int {
 		if !e.IsDir() || !macBackupDir.MatchString(e.Name()) {
 			continue
 		}
-		if restoreBundledAgent(filepath.Join(backups, e.Name(), "0c.app")) {
+		if restoreBundledAgent(filepath.Join(backups, e.Name(), product.MacApp)) {
 			n++
 		}
 	}

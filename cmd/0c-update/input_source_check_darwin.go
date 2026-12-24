@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/0c-biggo/0c-ime/internal/autoupdate"
+	"github.com/0c-biggo/0c-ime/internal/product"
 	"github.com/0c-biggo/0c-ime/internal/update"
 )
 
@@ -61,7 +62,7 @@ func checkInstalledInputSource(base string) {
 		return
 	}
 	app := installedApp()
-	tool := filepath.Join(app, "Contents/MacOS/0c")
+	tool := filepath.Join(app, product.MacExecutable)
 	info, err := os.Stat(tool)
 	if err != nil {
 		return

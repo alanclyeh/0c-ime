@@ -5,15 +5,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/0c-biggo/0c-ime/internal/userlock"
 )
 
 func macBundle(t *testing.T, version string) string {
 	t.Helper()
 	root := t.TempDir()
 	r := Release{Schema: 1, Product: "0c", Version: version, Channel: "internal-preview", OS: "darwin", Arch: "arm64", Files: map[string]string{}}
-	names := []string{"0c-update", MacApp + "/Contents/Info.plist", MacApp + "/Contents/MacOS/0c", MacApp + "/Contents/MacOS/0c-server",
+	names := []string{"0c-update", MacApp + "/Contents/Info.plist", MacApp + "/Contents/MacOS/0cj", MacApp + "/Contents/MacOS/0c-server",
 		MacApp + "/Contents/Resources/neural/select/model.onnx"}
 	for _, n := range []string{"manifest.json", "lexicon.bin", "lm.bin", "NOTICE.txt", "report.txt"} {
 		names = append(names, MacApp+"/Contents/Resources/data/"+n)
@@ -41,9 +39,9 @@ func appVersion(t *testing.T, p MacPaths) string {
 
 func TestMacInstallUpgradeRollbackUninstall(t *testing.T) {
 	home := t.TempDir()
-	p := MacPaths{InputMethods: filepath.Join(home, "Library/Input Methods"), Support: filepath.Join(home, "Library/Application Support/Zuin")}
-	// 0c 以前的原型 App：沒有收據，升級後可回復。
-	prototype := filepath.Join(p.appNamed(LegacyMacApp), "Contents/MacOS/zuin-server")
+	p := MacPaths{InputMethods: filepath.Join(home, "Library/Input Methods"), Support: filepath.Join(home, "Library/Application Support/0cj")}
+	// 手動放的 App：沒有收據，升級後可回復。
+	prototype := filepath.Join(p.app(), "Contents/MacOS/prototype-server")
 	os.MkdirAll(filepath.Dir(prototype), 0o755)
 	os.WriteFile(prototype, []byte("prototype"), 0o755)
 	os.MkdirAll(p.Support, 0o700)
@@ -114,7 +112,7 @@ func TestMacReceiptPreservesInstallSessionOnRollback(t *testing.T) {
 		t.Fatalf("rollback boundary %+v %v", r, err)
 	}
 	// A receipt written by an old updater remains readable with an unknown boundary.
-	if err := writeJSON(p.receipt(), &MacReceipt{Schema: 1, Product: "0c", Version: "old", Active: true}); err != nil {
+	if err := writeJSON(p.receipt(), &MacReceipt{Schema: 1, Product: "0c", Version: "old", App: MacApp, Active: true}); err != nil {
 		t.Fatal(err)
 	}
 	r, err = readMacReceipt(p.receipt())
@@ -139,144 +137,10 @@ func TestMacRefusesWrongPlatform(t *testing.T) {
 	}
 }
 
-// 0.1.0-dev.21 以前的安裝：Zuin.app 與沒有 app 欄位的收據。升級後只剩 0c.app，回復時 Zuin.app 照原名放回。
-func TestMacUpgradeFromZuinAppAndBack(t *testing.T) {
-	home := t.TempDir()
-	p := MacPaths{InputMethods: filepath.Join(home, "Library/Input Methods"), Support: filepath.Join(home, "Library/Application Support/0c")}
-	legacy := p.appNamed(LegacyMacApp)
-	files := map[string]string{}
-	for _, name := range []string{"Contents/MacOS/Zuin", "Contents/MacOS/0c-server", "Contents/Info.plist"} {
-		f := filepath.Join(legacy, filepath.FromSlash(name))
-		os.MkdirAll(filepath.Dir(f), 0o755)
-		os.WriteFile(f, []byte("dev.21 "+name), 0o755)
-		files[name], _ = Hash(f)
-	}
-	os.MkdirAll(p.Support, 0o700)
-	writeJSON(p.receipt(), &MacReceipt{Schema: 1, Product: "0c", Version: "0.1.0-dev.21", Files: files, Active: true})
-
-	installed, _, err := InstallMac(macBundle(t, "0.1.0-dev.22"), "arm64", p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if installed != p.app() {
-		t.Fatalf("installed at %s", installed)
-	}
-	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
-		t.Fatal("Zuin.app left next to 0c.app")
-	}
-	r, err := readMacReceipt(p.receipt())
-	if err != nil || r.App != MacApp || r.Version != "0.1.0-dev.22" {
-		t.Fatalf("receipt %+v %v", r, err)
-	}
-
-	back, err := RollbackMac(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if back.App != legacy {
-		t.Fatalf("rollback restored %q", back.App)
-	}
-	if b, _ := os.ReadFile(filepath.Join(legacy, "Contents/MacOS/Zuin")); string(b) != "dev.21 Contents/MacOS/Zuin" {
-		t.Fatal("Zuin.app not restored")
-	}
-	if _, err := os.Stat(p.app()); !os.IsNotExist(err) {
-		t.Fatal("0c.app left after rollback")
-	}
-	if _, err := os.Stat(filepath.Join(back.Backup, MacApp, "Contents/MacOS/0c")); err != nil {
-		t.Fatal("0c.app not kept in the rollback backup")
-	}
-	if r, _ := readMacReceipt(p.receipt()); r == nil || r.appName() != LegacyMacApp || !r.Active {
-		t.Fatalf("legacy receipt not restored: %+v", r)
-	}
-
-	// 回復後的 Zuin.app 換成別的 App：拒絕覆寫；舊 bundle ID 的 Zuin.app 只是檔案被改動時照常認得。
-	plist := filepath.Join(legacy, "Contents/Info.plist")
-	os.WriteFile(plist, plistWithID("com.example.other"), 0o644)
-	if _, _, err := InstallMac(macBundle(t, "0.1.0-dev.23"), "arm64", p); err == nil {
-		t.Fatal("overwrote an app that is not ours")
-	}
-	os.WriteFile(plist, plistWithID("org.zuin.inputmethod.Zuin"), 0o644)
-	if changed, err := CheckMac(p); err != nil || changed == nil || changed.Error() != "Zuin.app 與安裝收據不符：已改動 Contents/Info.plist" {
-		t.Fatalf("legacy check %v %v", changed, err)
-	}
-	os.WriteFile(plist, []byte("dev.21 Contents/Info.plist"), 0o755)
-
-	again, err := RollbackMac(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if again.App != p.app() || appVersion(t, p) != "0.1.0-dev.22 "+MacApp+"/Contents/MacOS/0c-server" {
-		t.Fatalf("undo rollback got %+v %q", again, appVersion(t, p))
-	}
-	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
-		t.Fatal("Zuin.app left after undoing the rollback")
-	}
-}
-
-func TestMigrateMacSupport(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "Application Support")
-	legacy, current := filepath.Join(dir, "Zuin"), filepath.Join(dir, "0c")
-	if moved, err := MigrateMacSupport(legacy, current); moved || err != nil {
-		t.Fatalf("nothing to migrate: %v %v", moved, err)
-	}
-	os.MkdirAll(filepath.Join(legacy, "bin"), 0o700)
-	os.WriteFile(filepath.Join(legacy, "user.json"), []byte("private learning"), 0o600)
-	os.MkdirAll(current, 0o700) // 新 App 先啟動時建立的空目錄
-	moved, err := MigrateMacSupport(legacy, current)
-	if !moved || err != nil {
-		t.Fatalf("migrate: %v %v", moved, err)
-	}
-	if b, _ := os.ReadFile(filepath.Join(current, "user.json")); string(b) != "private learning" {
-		t.Fatal("personal dictionary not moved")
-	}
-	if b, _ := os.ReadFile(filepath.Join(legacy, "user.json")); string(b) != "private learning" {
-		t.Fatal("legacy path does not reach the moved data")
-	}
-	if target, _ := os.Readlink(legacy); target != "0c" {
-		t.Fatalf("link target %q", target)
-	}
-	if moved, err := MigrateMacSupport(legacy, current); moved || err != nil {
-		t.Fatalf("second run: %v %v", moved, err)
-	}
-
-	other := filepath.Join(t.TempDir(), "Application Support")
-	os.MkdirAll(filepath.Join(other, "Zuin"), 0o700)
-	os.WriteFile(filepath.Join(other, "Zuin", "user.json"), []byte("a"), 0o600)
-	os.MkdirAll(filepath.Join(other, "0c"), 0o700)
-	os.WriteFile(filepath.Join(other, "0c", "user.json"), []byte("b"), 0o600)
-	if _, err := MigrateMacSupport(filepath.Join(other, "Zuin"), filepath.Join(other, "0c")); err == nil {
-		t.Fatal("merged two personal data directories")
-	}
-}
-
-// 新引擎啟動時會在支援目錄留下寫入者鎖檔（#120）；目錄裡只有沒人持有的鎖檔仍算空目錄，
-// 照常搬移舊資料。鎖被持有表示新引擎正在使用這個目錄，不能把舊目錄搬到它底下。
-func TestMigrateMacSupportIgnoresIdleWriterLock(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "Application Support")
-	legacy, current := filepath.Join(dir, "Zuin"), filepath.Join(dir, "0c")
-	os.MkdirAll(legacy, 0o700)
-	os.WriteFile(filepath.Join(legacy, "user.json"), []byte("private learning"), 0o600)
-	os.MkdirAll(current, 0o700)
-	held, err := userlock.TryLock(current)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if moved, err := MigrateMacSupport(legacy, current); moved || err == nil {
-		t.Fatalf("an engine holds the new directory; migration must wait: %v %v", moved, err)
-	}
-	held.Release()
-	if moved, err := MigrateMacSupport(legacy, current); !moved || err != nil {
-		t.Fatalf("an idle lock file must not block migration: %v %v", moved, err)
-	}
-	if b, _ := os.ReadFile(filepath.Join(current, "user.json")); string(b) != "private learning" {
-		t.Fatal("personal dictionary not moved")
-	}
-}
-
 // MacRollbackTarget 在搬移之前指出 RollbackMac 會放回哪一個 App（判斷它有沒有內附排程）。
 func TestMacRollbackTarget(t *testing.T) {
 	home := t.TempDir()
-	p := MacPaths{InputMethods: filepath.Join(home, "Library/Input Methods"), Support: filepath.Join(home, "Library/Application Support/0c")}
+	p := MacPaths{InputMethods: filepath.Join(home, "Library/Input Methods"), Support: filepath.Join(home, "Library/Application Support/0cj")}
 	if _, err := MacRollbackTarget(p); err == nil {
 		t.Fatal("沒有安裝時不應有回復目標")
 	}
@@ -305,7 +169,7 @@ func TestMacRollbackTarget(t *testing.T) {
 // #205：平台為了背景項目把備份裡的檔案改了名，回復時在核對之前（持有安裝鎖）先改回，放回的 App 與收據一致。
 func TestMacRollbackPreparesTargetUnderLock(t *testing.T) {
 	home := t.TempDir()
-	p := MacPaths{InputMethods: filepath.Join(home, "Library/Input Methods"), Support: filepath.Join(home, "Library/Application Support/0c")}
+	p := MacPaths{InputMethods: filepath.Join(home, "Library/Input Methods"), Support: filepath.Join(home, "Library/Application Support/0cj")}
 	for _, v := range []string{"0.1.0-dev.38", "0.1.0-dev.39"} {
 		if _, _, err := InstallMac(macBundle(t, v), "arm64", p); err != nil {
 			t.Fatal(err)
@@ -381,7 +245,7 @@ func TestMacInstallOverModifiedApp(t *testing.T) {
 			os.Symlink(filepath.Dir(outside), d)
 		}, "不是一般檔案 Contents/Resources/neural、缺少 Contents/Resources/neural/select/model.onnx", false},
 		{"same bundle ID, edited Info.plist", func(app string) {
-			os.WriteFile(filepath.Join(app, "Contents/Info.plist"), plistWithID("com.biggo.inputmethod.0c"), 0o644)
+			os.WriteFile(filepath.Join(app, "Contents/Info.plist"), plistWithID("io.github.alanclyeh.inputmethod.0cj"), 0o644)
 		}, "已改動 Contents/Info.plist", false},
 		{"whole app missing", func(app string) { os.RemoveAll(app) }, MacApp + " 不存在", false},
 		{"different bundle ID", func(app string) {
@@ -466,7 +330,7 @@ func TestMacInstallOverModifiedApp(t *testing.T) {
 func TestMacChangesListIsSortedAndBounded(t *testing.T) {
 	app := filepath.Join(t.TempDir(), MacApp)
 	os.MkdirAll(filepath.Join(app, "Contents"), 0o755)
-	os.WriteFile(filepath.Join(app, "Contents/Info.plist"), plistWithID("com.biggo.inputmethod.0c"), 0o644)
+	os.WriteFile(filepath.Join(app, "Contents/Info.plist"), plistWithID("io.github.alanclyeh.inputmethod.0cj"), 0o644)
 	files := map[string]string{}
 	files["Contents/Info.plist"], _ = Hash(filepath.Join(app, "Contents/Info.plist"))
 	for i := 0; i < 12; i++ {
@@ -532,7 +396,7 @@ func TestMacRollbackAndUninstallWithModifiedApps(t *testing.T) {
 	}
 	t.Run("current changed", func(t *testing.T) {
 		p, _ := setup(t)
-		os.WriteFile(filepath.Join(p.app(), "Contents/MacOS/0c"), []byte("patched"), 0o755)
+		os.WriteFile(filepath.Join(p.app(), "Contents/MacOS/0cj"), []byte("patched"), 0o755)
 		if _, err := MacRollbackTarget(p); err != nil {
 			t.Fatal(err)
 		}
@@ -540,7 +404,7 @@ func TestMacRollbackAndUninstallWithModifiedApps(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if r.Changed == nil || !strings.Contains(r.Changed.Error(), "已改動 Contents/MacOS/0c") || r.Restored != nil {
+		if r.Changed == nil || !strings.Contains(r.Changed.Error(), "已改動 Contents/MacOS/0cj") || r.Restored != nil {
 			t.Fatalf("rollback %+v", r)
 		}
 		if appVersion(t, p) != "0.1.0-dev.17 "+MacApp+"/Contents/MacOS/0c-server" {
@@ -548,7 +412,7 @@ func TestMacRollbackAndUninstallWithModifiedApps(t *testing.T) {
 		}
 		// 撤回回復：放回的是剛才被改動的 dev.18，照常放回並提示。
 		again, err := RollbackMac(p)
-		if err != nil || again.Restored == nil || !strings.Contains(again.Restored.Error(), "已改動 Contents/MacOS/0c") {
+		if err != nil || again.Restored == nil || !strings.Contains(again.Restored.Error(), "已改動 Contents/MacOS/0cj") {
 			t.Fatalf("undo rollback %+v %v", again, err)
 		}
 	})

@@ -3,12 +3,11 @@ package update
 import (
 	"crypto/ed25519"
 	"encoding/base64"
+
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
-// 0c-release-2026-09：2026-09-29 產生的正式發行金鑰。
-var releaseKeyText = []string{"p8+04oez+UEucOQTdHmA7sjI1Pixh5Q4VtepvVBqlb0="}
-
-func releaseKeys() []ed25519.PublicKey { return decodeKeys(releaseKeyText) }
+func releaseKeys() []ed25519.PublicKey { return decodeKeys(product.ReleaseKeys) }
 
 func decodeKeys(texts []string) []ed25519.PublicKey {
 	var keys []ed25519.PublicKey
