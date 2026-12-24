@@ -15,7 +15,7 @@
 | 新聞 | WMT19 英文新聞的人工繁中翻譯 | 64,076 | [NTREX](https://github.com/MicrosoftTranslator/NTREX) `468c6b6` 的 `NTREX-128/newstest2019-ref.zho-TW.txt` | CC BY-SA 4.0 |
 | 口語短句 | 錄音用的短句，一行一句 | 149,681 | [Common Voice](https://github.com/common-voice/common-voice) `913cb7a` 的 `server/data/zh-TW/`：`chatlogs`、`lms`、`sentence-collector`、`setences`、`taipei_city_gov` | CC0 |
 | 百科 | 維基百科句子 | 161,915 | [UD_Chinese-GSD](https://github.com/UniversalDependencies/UD_Chinese-GSD) `d01c0c0` 三個 `.conllu` 的 `# text =` 行 | CC BY-SA 4.0 |
-| 技術文件（對照） | 本 repo 的 `CHANGELOG.md` 與 `platforms/*/README.md`，去掉 Markdown 記號 | 76,958 | 本 repo `3d44544` | 本 repo |
+| 技術文件（對照） | 本 repo 的 `CHANGELOG.md` 與 `platforms/*/README.md`，去掉行內程式碼與 Markdown 記號 | 76,958 | 本 repo `3d44544` | 本 repo |
 
 文字本身不放進 repo。
 
@@ -28,7 +28,7 @@
 - **不用難字鍵**：有不含 `x`、`z` 的碼就用它，例如午打 `oj`。
 - **用難字鍵**：挑能讓字排最前面的碼，例如午打 `xoj`。先前的數字（75,001 字中 130 字）是這一種。
 
-`*` 查字是「首碼＋`*`＋尾碼」，在碼長 3 以上的字裡平均取 2,000 個。
+`*` 查字是「首碼＋`*`＋尾碼」，取自用難字鍵的碼（午是 `x*j`），在碼長 3 以上的字裡平均取 2,000 個。
 
 ## 結果
 
@@ -45,7 +45,7 @@
 | 百科 | 用難字鍵 | 211 | 70 | 162 | 21 | 0.43 |
 | 技術文件 | 用難字鍵 | 133 | 7 | 132 | 6 | 0.09 |
 
-技術文件用難字鍵這一列和先前的結果一致（130 → 6，改錯 4）。先前只量完約 98%。
+技術文件用難字鍵這一列和 [PR #6](https://github.com/alanclyeh/0cj-ime/pull/6) 記的結果相近（75,001 字中 130 → 6，改錯 4；當時的文字少了後來新增的內容，也沒有量完全部）。
 
 依前文後仍要選的字：
 
@@ -82,11 +82,20 @@
 ## 限制
 
 - 程式打字，不打錯碼，前文永遠正確，不是真人。
-- 沒有聊天紀錄或私人書信。新聞是翻譯稿；百科混有港中用詞；口語短句很短，前文少。
+- 聊天紀錄只有 Common Voice 公開的 309 句，沒有私人書信。新聞是翻譯稿；百科混有港中用詞；口語短句很短，前文少。
 - 只量 C 引擎、Linux。
 - 「神經選字」關著時「依前文選字」沒有作用，結果等於「沒有依前文」。
 
 ## 重跑
+
+輸入文字每行一句。在各來源 repo 切到上表的版本後產生：
+
+```sh
+cp NTREX-128/newstest2019-ref.zho-TW.txt 新聞.txt
+(cd server/data/zh-TW && cat chatlogs.txt lms.txt sentence-collector.txt setences.txt taipei_city_gov.txt) > 口語短句.txt
+sed -n 's/^# text = //p' zh_gsd-ud-{train,dev,test}.conllu > 百科.txt
+sed -E 's/`[^`]*`|\[|\]\([^)]*\)|[*#|>]//g' CHANGELOG.md platforms/*/README.md > 技術文件.txt
+```
 
 ```sh
 make assets RELEASE=v0.9.6

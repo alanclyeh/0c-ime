@@ -40,7 +40,7 @@ func run() error {
 	show := flag.Int("show", 15, "每一類列出幾種改變")
 	context := flag.Bool("context", true, "「依前文選字」設定；關掉時萬用字元只照字頻排")
 	flag.Parse()
-	if *neural == "" || flag.NArg() == 0 {
+	if *neural == "" || flag.NArg() == 0 || *workers < 1 {
 		return errors.New("用法：0c-cangjie-eval -neural <目錄> <每行一句的文字檔>...")
 	}
 	lines, err := readLines(flag.Args())

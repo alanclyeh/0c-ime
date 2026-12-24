@@ -187,3 +187,46 @@ func TestTypeLine(t *testing.T) {
 		t.Error("沒有記下按鍵時間")
 	}
 }
+
+func fake(t *testing.T) (*engine, *[]string, func()) {
+	client, server := net.Pipe()
+	log := &[]string{}
+	done := make(chan struct{})
+	go func() { defer close(done); fakeEngine(t, server, log) }()
+	return &engine{conn: client}, log, func() { client.Close(); <-done }
+}
+
+// 要翻頁才有的符號不送出，清掉碼與前文後往下打。
+func TestSymbolBeyondFirstPage(t *testing.T) {
+	const code = "za" // ↑ 在這個碼的第 9 個字之後
+	if slices.Index(cangjie.Lookup(code), "↑") < 9 {
+		t.Fatal("↑ 已在第一頁，換一個符號")
+	}
+	e, log, stop := fake(t)
+	r := newReport()
+	err := e.typeLine([]step{{text: "↑", best: code, plain: code}, {text: "們", best: "oan", plain: "oan", han: true}}, &r)
+	stop()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"Esc", "清除", "送出們", "確認"}; !slices.Equal(*log, want) {
+		t.Errorf("得到 %v，應為 %v", *log, want)
+	}
+}
+
+// 模型不在就緒狀態時要停下來，不能把固定順序當成選字結果。
+func TestReady(t *testing.T) {
+	for state, ok := range map[string]bool{"ready": true, "loading": false} {
+		client, server := net.Pipe()
+		go func() {
+			var req ipc.Envelope
+			if ipc.ReadFrame(server, &req) == nil {
+				ipc.WriteFrame(server, ipc.Reply{OK: true, Info: map[string]string{"selection_state": state}})
+			}
+		}()
+		if err := (&engine{conn: client}).ready(); (err == nil) != ok {
+			t.Errorf("%s：%v", state, err)
+		}
+		client.Close()
+	}
+}
