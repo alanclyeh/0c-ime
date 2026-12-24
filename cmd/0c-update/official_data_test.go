@@ -3,12 +3,16 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/0c-biggo/0c-ime/core/personal"
+	"github.com/0c-biggo/0c-ime/core/vocab"
+	"github.com/0c-biggo/0c-ime/internal/settings"
 	"github.com/0c-biggo/0c-ime/internal/userlock"
 )
 
@@ -43,7 +47,7 @@ func snapshot(t *testing.T, dir string) string {
 		if err != nil {
 			return nil
 		}
-		if e.IsDir() {
+		if e.IsDir() || e.Name() == userlock.FileName {
 			return nil
 		}
 		content, _ := os.ReadFile(path)
@@ -64,7 +68,7 @@ func runImport(d officialDirs, stop func() error) string {
 }
 
 const (
-	allCopied = "official-data-imported=;settings.json=official settings.json;user.json=official user.json;vocab.json=official vocab.json;"
+	allCopied = "official-data-imported=settings.json\nuser.json\nvocab.json;settings.json=official settings.json;user.json=official user.json;vocab.json=official vocab.json;"
 	noRetry   = "重新執行安裝"
 )
 
@@ -74,7 +78,7 @@ func TestOfficialDataIsCopiedOnceAndOnlyPersonalFiles(t *testing.T) {
 	// 0cj 的引擎可能已經建了目錄與鎖檔。
 	writeTestFile(t, filepath.Join(d.dest, "engine.lock"), "1")
 	out := runImport(d, nil)
-	if got := snapshot(t, d.dest); got != "engine.lock=1;"+allCopied {
+	if got := snapshot(t, d.dest); got != allCopied {
 		t.Fatalf("dest = %s (%s)", got, out)
 	}
 	if !strings.Contains(out, "vocab.json") || snapshot(t, d.source) != before {
@@ -135,7 +139,7 @@ func TestOfficialDataListsFilesAfterTheOldEngineSaved(t *testing.T) {
 		t.Fatal(err)
 	}
 	runImport(d, func() error { writeTestFile(t, filepath.Join(d.source, "user.json"), "saved on exit"); return nil })
-	if got, want := snapshot(t, d.dest), "official-data-imported=;user.json=saved on exit;"; got != want {
+	if got, want := snapshot(t, d.dest), "official-data-imported=user.json;user.json=saved on exit;"; got != want {
 		t.Fatalf("dest = %s", got)
 	}
 }
@@ -196,10 +200,18 @@ func TestOfficialDataFinishesAnInterruptedCopy(t *testing.T) {
 	for _, name := range []string{"settings.json", "user.json", "vocab.json"} {
 		writeTestFile(t, filepath.Join(d.dest, officialDataNext, name), "official "+name)
 	}
-	runImport(d, func() error { t.Fatal("the files are already staged"); return nil })
-	want := "official-data-imported=;settings.json=official settings.json;user.json=mine;vocab.json=official vocab.json;"
+	// settings.json 是上次放進去的同一個檔（硬連結）。
+	os.Remove(filepath.Join(d.dest, "settings.json"))
+	if err := os.Link(filepath.Join(d.dest, officialDataNext, "settings.json"), filepath.Join(d.dest, "settings.json")); err != nil {
+		t.Fatal(err)
+	}
+	out := runImport(d, func() error { t.Fatal("the files are already staged"); return nil })
+	want := "official-data-imported=settings.json\nvocab.json;settings.json=official settings.json;user.json=mine;vocab.json=official vocab.json;"
 	if got := snapshot(t, d.dest); got != want {
 		t.Fatalf("dest = %s", got)
+	}
+	if !strings.Contains(out, "已從官方版複製個人資料：settings.json、vocab.json。") || !strings.Contains(out, "0cj 已有自己的 user.json") {
+		t.Fatalf("message = %s", out)
 	}
 
 	// 上次複製到一半就中斷：殘留的暫存目錄丟掉重來。
@@ -208,5 +220,132 @@ func TestOfficialDataFinishesAnInterruptedCopy(t *testing.T) {
 	runImport(d, nil)
 	if got := snapshot(t, d.dest); got != allCopied {
 		t.Fatalf("after a partial copy: %s", got)
+	}
+}
+
+// 0cj 的引擎拿著自己的寫入者鎖時不放任何檔、不留記號；接著放的路徑也一樣。
+func TestOfficialDataWaitsForTheDestWriterLock(t *testing.T) {
+	for _, staged := range []bool{false, true} {
+		d := newOfficialDirs(t)
+		if staged {
+			writeTestFile(t, filepath.Join(d.dest, officialDataNext, "user.json"), "official user.json")
+		} else if err := os.MkdirAll(d.dest, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		before := snapshot(t, d.dest)
+		lock, err := userlock.TryLock(d.dest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out := runImport(d, nil); snapshot(t, d.dest) != before || !strings.Contains(out, noRetry) {
+			t.Fatalf("staged=%v: %s (%s)", staged, snapshot(t, d.dest), out)
+		}
+		lock.Release()
+		runImport(d, nil)
+		if _, err := os.Stat(filepath.Join(d.dest, "user.json")); err != nil {
+			t.Fatalf("staged=%v retry: %v", staged, err)
+		}
+	}
+}
+
+// 停官方版引擎的期間 0cj 的引擎存了自己的資料：拿到鎖後重新確認，不混入官方版的檔。
+func TestOfficialDataRechecksDestUnderTheLock(t *testing.T) {
+	d := newOfficialDirs(t)
+	out := runImport(d, func() error { writeTestFile(t, filepath.Join(d.dest, "user.json"), "mine"); return nil })
+	if got := snapshot(t, d.dest); got != "official-data-imported=;user.json=mine;" || !strings.Contains(out, "已有個人資料") {
+		t.Fatalf("dest = %s (%s)", got, out)
+	}
+}
+
+// 放好檔案之後仍拿著鎖；清理失敗不算複製失敗。
+func TestOfficialDataHoldsTheLockThroughPublishAndToleratesCleanupFailure(t *testing.T) {
+	remove := removeStaged
+	t.Cleanup(func() { removeStaged = remove })
+	d := newOfficialDirs(t)
+	held := false
+	removeStaged = func(string) error { held = userlock.Held(d.dest); return errors.New("busy") }
+	out := runImport(d, nil)
+	if !held || !strings.Contains(out, "已從官方版複製") || strings.Contains(out, noRetry) || userlock.Held(d.dest) {
+		t.Fatalf("held=%v out=%s", held, out)
+	}
+}
+
+func TestOfficialDataRefusesNewerFormats(t *testing.T) {
+	for _, tc := range []struct{ name, newer, current string }{
+		{"settings.json", `{"schema":99}`, fmt.Sprintf(`{"schema":%d}`, settings.SchemaVersion)},
+		{"user.json", `{"Format":99}`, fmt.Sprintf(`{"Format":%d}`, personal.StoreFormat)},
+		{"vocab.json", `{"format":99}`, fmt.Sprintf(`{"format":%d}`, vocab.Format)},
+	} {
+		d := newOfficialDirs(t)
+		writeTestFile(t, filepath.Join(d.source, tc.name), tc.newer)
+		before := snapshot(t, d.source)
+		out := runImport(d, nil)
+		if snapshot(t, d.dest) != "" || snapshot(t, d.source) != before || !strings.Contains(out, "較新格式："+tc.name) {
+			t.Fatalf("%s: dest=%s (%s)", tc.name, snapshot(t, d.dest), out)
+		}
+		writeTestFile(t, filepath.Join(d.source, tc.name), tc.current)
+		if out := runImport(d, nil); !strings.Contains(out, "已從官方版複製") {
+			t.Fatalf("%s current format: %s", tc.name, out)
+		}
+	}
+}
+
+// 順序：0cj 引擎退出 → 複製 → 保留右 Shift。複製來的 settings.json 一個位元組都不改。
+func TestMacDataHandOverOrder(t *testing.T) {
+	keep := func(d officialDirs) func() {
+		return func() {
+			if err := os.MkdirAll(d.dest, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := keepToggleKeyUnlessImported(d.dest, filepath.Join(d.dest, settings.FileName)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	d := newOfficialDirs(t)
+	writeTestFile(t, filepath.Join(d.source, "settings.json"), `{"schema":2}`)
+	var steps []string
+	err := handOverMacData(func() error { steps = append(steps, "drain"); return nil },
+		func() { steps = append(steps, "copy"); runImport(d, nil) },
+		func() { steps = append(steps, "shift"); keep(d)() })
+	if got := strings.Join(steps, " "); err != nil || got != "drain copy shift" {
+		t.Fatalf("steps = %q %v", got, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(d.dest, "settings.json")); string(b) != `{"schema":2}` {
+		t.Fatalf("copied settings changed: %s", b)
+	}
+
+	fail := errors.New("composing")
+	err = handOverMacData(func() error { return fail },
+		func() { t.Fatal("copied before the drain succeeded") }, func() { t.Fatal("wrote before the drain succeeded") })
+	if !errors.Is(err, fail) {
+		t.Fatal(err)
+	}
+}
+
+func TestKeepToggleKeyAfterImport(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		source map[string]string
+		stop   error
+		writes bool
+	}{
+		{"copy still pending", map[string]string{"settings.json": "{}"}, errors.New("composing"), false},
+		{"settings came from official", map[string]string{"settings.json": "{}"}, nil, false},
+		{"official had no settings", map[string]string{"user.json": "{}"}, nil, true},
+		{"nothing to copy", nil, nil, true},
+	} {
+		d := officialDirs{filepath.Join(t.TempDir(), "official"), filepath.Join(t.TempDir(), "mine")}
+		for name, content := range tc.source {
+			writeTestFile(t, filepath.Join(d.source, name), content)
+		}
+		runImport(d, func() error { return tc.stop })
+		if err := os.MkdirAll(d.dest, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		wrote, err := keepToggleKeyUnlessImported(d.dest, filepath.Join(d.dest, settings.FileName))
+		if err != nil || wrote != tc.writes {
+			t.Fatalf("%s: wrote=%v %v", tc.name, wrote, err)
+		}
 	}
 }

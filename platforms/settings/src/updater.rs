@@ -244,10 +244,11 @@ pub fn update_notes_args() -> (Vec<String>, u64) {
     (vec!["notes".to_string(), "-json".to_string()], 30)
 }
 
-/// 設定視窗本身不離開本機頁面（local_origin），外部網址交給系統瀏覽器；只放行三種：Hugging Face 的模型頁
+/// 設定視窗本身不離開本機頁面（local_origin），外部網址交給系統瀏覽器；只放行四種：Hugging Face 的模型頁
 /// （0c-update models status 的 url）、官網的說明文件（#362，0c-update settings 每一項的 help_url，
 /// `https://0c.biggo.com/guide/settings/#<設定鍵名>`），以及官網的完整更新紀錄（#410，更新頁的連結，
-/// 就是 `https://0c.biggo.com/updates/` 這一個網址，不帶路徑、參數或錨點）。字元限制在網址路徑用得到的範圍，
+/// 就是 `https://0c.biggo.com/updates/` 這一個網址，不帶路徑、參數或錨點），以及 0cj 的 repo 首頁、issues 與
+/// releases 三個網址（macOS 版用）。字元限制在網址路徑用得到的範圍，
 /// 不會被當成參數或指令；說明文件可以帶一個錨點，只能是小寫英數與 `-`（設定的鍵名）。
 pub fn browser_url(url: &str) -> Result<&str, String> {
     const HUGGING_FACE: &str = "https://huggingface.co/";
