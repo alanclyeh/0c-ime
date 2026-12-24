@@ -22,8 +22,8 @@ import (
 	"github.com/0c-biggo/0c-ime/internal/update"
 )
 
-// DefaultFeed 是這個平台的已簽章索引；空白表示沒有更新來源（autoupdate.ErrNoSource）。
-const DefaultFeed = product.Feed
+// DefaultFeed 是這個平台的已簽章索引（測試替換）；空白表示沒有更新來源（autoupdate.ErrNoSource）。
+var DefaultFeed = product.Feed
 
 // pointerSince 是第一個認得引擎指標的完整安裝版本；更舊的外殼只能以完整安裝更新。
 const pointerSince = "0.1.0-dev.18"
@@ -917,7 +917,11 @@ func printState(s *autoupdate.State) {
 	if !s.LastSuccess.IsZero() {
 		fmt.Printf("上次成功查詢：%s\n", s.LastSuccess.Local().Format("2006-01-02 15:04"))
 	}
-	if s.LastError != "" {
+	switch s.LastError {
+	case "":
+	case autoupdate.ErrNoSource.Error():
+		fmt.Println(s.LastError + "。")
+	default:
 		fmt.Printf("上次查詢失敗：%s\n", s.LastError)
 	}
 }

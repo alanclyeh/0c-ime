@@ -63,6 +63,7 @@ func TestEveryPlaceUsesTheSameIdentity(t *testing.T) {
 			"Library/Input Methods/" + product.MacApp + "/Contents/MacOS/0c-mcp",
 		},
 		"platforms/settings/src/main.rs": {fmt.Sprintf(`if cfg!(target_os = "macos") { %q }`, product.MacSettingsTitle)},
+		"platforms/settings/ui/app.js":   {"case 'no_source':"},
 	} {
 		text := read(t, file)
 		for _, want := range wants {

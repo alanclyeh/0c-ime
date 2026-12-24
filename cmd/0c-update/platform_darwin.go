@@ -37,7 +37,7 @@ func paths() update.MacPaths {
 func basePath() string    { return paths().Support }
 func receiptPath() string { return filepath.Join(basePath(), "install-receipt.json") }
 
-const restartHint = "完成組字後執行 killall 0c-server，下一個按鍵會以新設定啟動引擎；或登出再登入。"
+const restartHint = "完成組字後執行 pkill -f " + product.MacApp + "/Contents/MacOS/0c-server，下一個按鍵會以新設定啟動引擎；或登出再登入。"
 
 // activateTimeout：--activate-input-source 最久跑多久。0.2.7 起的工具會依序等使用者在父項與模式的系統詢問按「允許」
 // （各約 60 秒）並自己在約 156 秒時結束（InputSourceApproval.deadline）；更早的工具沒有上限，系統設定卡住時會一直等
@@ -222,7 +222,7 @@ func drainEngines() {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	if err := autoupdate.Drain(ctx, dialEngine, 15*time.Second); err != nil {
-		fmt.Printf("執行中的引擎正在組字，完成組字後執行 killall 0c-server 即改用新版（%v）。\n", err)
+		fmt.Printf("執行中的引擎正在組字，完成組字後執行 pkill -f "+product.MacApp+"/Contents/MacOS/0c-server 即改用新版（%v）。\n", err)
 	}
 }
 

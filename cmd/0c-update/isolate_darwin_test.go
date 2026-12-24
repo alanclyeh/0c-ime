@@ -67,7 +67,7 @@ func TestMacSupportFollowsTestHome(t *testing.T) {
 	for range 2 {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
-		if got, want := basePath(), filepath.Join(home, "Library/Application Support/0c"); got != want {
+		if got, want := basePath(), filepath.Join(home, "Library/Application Support/0cj"); got != want {
 			t.Fatalf("使用了其他 HOME 的設定目錄 %q，預期 %q", got, want)
 		}
 	}

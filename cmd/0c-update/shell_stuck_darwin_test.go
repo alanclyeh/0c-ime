@@ -19,6 +19,7 @@ import (
 	"github.com/0c-biggo/0c-ime/bridge/ipc"
 	"github.com/0c-biggo/0c-ime/core/proto"
 	"github.com/0c-biggo/0c-ime/internal/autoupdate"
+	"github.com/0c-biggo/0c-ime/internal/product"
 )
 
 // #393：卡住的輸入法程式留在真的引擎裡的組字。結束那個輸入法程式（這裡關掉它的連線）之後，引擎收掉組字，
@@ -157,11 +158,11 @@ func TestAgentStateStopsWaitingOnceServiceHangs(t *testing.T) {
 	calls := filepath.Join(t.TempDir(), "calls")
 	pids := filepath.Join(t.TempDir(), "pids")
 	script := "#!/bin/sh\necho $$ >> " + pids + "\necho \"$*\" >> " + calls + "\nexec /bin/sleep 30\n"
-	if err := os.WriteFile(filepath.Join(bin, "0c"), []byte(script), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, product.MacName), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	savedTimeout := agentTimeout
-	agentTimeout = 2 * time.Second // 夠讓假的 0c 先寫下呼叫紀錄（建置機忙時也一樣）
+	agentTimeout = 2 * time.Second // 夠讓假的 0cj 先寫下呼叫紀錄（建置機忙時也一樣）
 	t.Cleanup(func() { agentTimeout = savedTimeout; agentServiceStuck.Store(false) })
 
 	started := time.Now()

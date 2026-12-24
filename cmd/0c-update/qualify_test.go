@@ -41,6 +41,7 @@ func selftestEnvFor(t *testing.T, base string) selftestEnv {
 
 // selftest 讀狀態、驗索引、試算下一步：都通過才是 pass，試算看得到下一版。
 func TestSelftestPassesAndPlansTheNextStep(t *testing.T) {
+	useTestFeed(t)
 	base := t.TempDir()
 	r := runSelftest(context.Background(), selftestEnvFor(t, base))
 	if r.Result != selftestPass || len(r.Checks) != 4 || !strings.Contains(r.Plan, "0.2.15") {
@@ -53,6 +54,7 @@ func TestSelftestPassesAndPlansTheNextStep(t *testing.T) {
 
 // 連不上索引是環境問題（inconclusive，結束碼 75）；簽章不對、狀態檔讀不懂、試算當掉是新版自己的問題（fail）。
 func TestSelftestSeparatesEnvironmentFromUpdaterFaults(t *testing.T) {
+	useTestFeed(t)
 	base := t.TempDir()
 	env := selftestEnvFor(t, base)
 	env.fetch = func(context.Context, string, uint64) (*update.SignedFeed, error) {
