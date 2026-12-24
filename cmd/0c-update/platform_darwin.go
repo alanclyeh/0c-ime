@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,6 +37,23 @@ func paths() update.MacPaths {
 }
 func basePath() string    { return paths().Support }
 func receiptPath() string { return filepath.Join(basePath(), "install-receipt.json") }
+
+// officialSupportDir 是官方版的個人資料目錄，跟 supportDir 一樣依 HOME 決定。
+func officialSupportDir() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "Library/Application Support", product.OfficialMacDataSource)
+}
+
+// stopOfficialEngine 請官方版的引擎存檔退出；有組字或無法確認時回錯誤。不結束它的輸入法程式。
+func stopOfficialEngine() error {
+	home, _ := os.UserHomeDir()
+	socket := filepath.Join(home, "Library/Caches", product.OfficialMacDataSource, "engine.sock")
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	return prepareMacInstall(ctx, []autoupdate.Dialer{func(timeout time.Duration) (net.Conn, error) {
+		return net.DialTimeout("unix", socket, timeout)
+	}}, nil)
+}
 
 const restartHint = "完成組字後執行 pkill -f " + product.MacApp + "/Contents/MacOS/0c-server，下一個按鍵會以新設定啟動引擎；或登出再登入。"
 
@@ -91,6 +109,8 @@ func install(bundle string, release *update.Release) error {
 	if err := prepareMacInstall(ctx, []autoupdate.Dialer{dialEngine}, releaseStrandedComposition(app)); err != nil {
 		return err
 	}
+	// 第一次安裝時從官方版複製個人資料。放在 0cj 自己的引擎退出之後、新引擎啟動之前；複製失敗不影響安裝。
+	copyOfficialData(os.Stdout, officialSupportDir(), basePath(), stopOfficialEngine)
 	// 舊 App 只有父項在啟用清單裡時，換掉它之前先以它補上模式（換上模式預設啟用的新 App 之後就補不進去了，#348）。
 	completeLegacyInputMode(app)
 	destination := paths()

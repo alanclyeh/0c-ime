@@ -117,6 +117,25 @@ func TestMacIdentityDiffersFromTheOfficialApp(t *testing.T) {
 	}
 }
 
+// 官方版的目錄名稱只給複製個人資料用；其他地方引用它，就可能又和官方版共用檔案。
+func TestOfficialDataSourceIsOnlyReadByTheImport(t *testing.T) {
+	allowed := map[string]bool{"cmd/0c-update/platform_darwin.go": true}
+	found, err := filepath.Glob(filepath.Join(root, "cmd/*/*.go"))
+	if err != nil || len(found) == 0 {
+		t.Fatal(err)
+	}
+	for _, f := range found {
+		rel, _ := filepath.Rel(root, f)
+		rel = filepath.ToSlash(rel)
+		if strings.HasSuffix(rel, "_test.go") || allowed[rel] {
+			continue
+		}
+		if strings.Contains(read(t, rel), "OfficialMacDataSource") {
+			t.Errorf("%s 引用了官方版的目錄名稱", rel)
+		}
+	}
+}
+
 const root = "../.."
 
 func read(t *testing.T, file string) string {
