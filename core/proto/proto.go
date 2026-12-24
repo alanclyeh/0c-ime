@@ -134,6 +134,9 @@ func KeypadChar(k string) (rune, bool) {
 type Request struct {
 	ContextEnabled bool   `json:"context_enabled,omitempty"` // 外殼具備文件位置確認能力
 	ContextID      uint64 `json:"context_id,omitempty"`
+	// ShowHint（只用於 context 且 On）：外殼會把這次回應的 suggestion 顯示出來。倉頡聯想只在這時提示，
+	// 免得沒畫提示的外殼讓 Tab 送出使用者看不到的字。舊外殼不送。
+	ShowHint bool `json:"show_hint,omitempty"`
 	Type           string `json:"type"`
 	Key            string `json:"key,omitempty"`
 	Symbol         string `json:"symbol,omitempty"`

@@ -161,9 +161,15 @@ type Session struct {
 	ZhuyinErrorHint bool
 	// CangjieGuess 由宿主依「打錯碼時猜字」設定：倉頡碼看得出打錯時列出改一鍵就能打出的字（cangjie.go）。
 	CangjieGuess bool
-	toneRefused  *refusedTone // 這次請求擋下的聲調（#300）；下一個請求開始時移到 toneRetry
-	toneRetry    *refusedTone // 上一個請求擋下的聲調：這次在同一處再按同一個聲調就照舊收下
-	bell         bool         // 這次請求擋下了按鍵：快照的 Bell，送出後清掉
+	// CangjieFollow 由宿主依「顯示中文補全提示」設定：倉頡字送出、外殼確認並表明會顯示（ShowHint）後，有把握時在快照的
+	// suggestion 提示接下來的字詞，Tab 接受、Esc 關閉，其他請求一律先收掉提示（cangjie.go）。零值時行為與沒有此功能時相同。
+	CangjieFollow bool
+	followHint    string       // 畫面上的聯想；只在下一個請求之前有效
+	pendingQuiet  bool         // 待確認的這次送出已經提示過碼，不再聯想
+	codeShown     bool         // 這次組字提示過碼（cangjieNotice）
+	toneRefused   *refusedTone // 這次請求擋下的聲調（#300）；下一個請求開始時移到 toneRetry
+	toneRetry     *refusedTone // 上一個請求擋下的聲調：這次在同一處再按同一個聲調就照舊收下
+	bell          bool         // 這次請求擋下了按鍵：快照的 Bell，送出後清掉
 	// HideRare 由宿主依「隱藏罕用字」設定：倉頡先不列罕用字，按 Tab 展開。
 	HideRare bool
 	// DocumentContextOff 由宿主依使用者設定：外殼送來的前文確認一律忽略，不以前文選字。
@@ -223,8 +229,8 @@ type Session struct {
 	pendingLeft        string
 	predictions        []string // 剛列出的聯想詞；只在下一個請求之前有效（predict.go）
 	predictedLeft      string   // predictions 接在哪個前詞之後；開頭詞是句首
-	neuralLeft         string   // 外殼確認後的自身提交文字（最多 rerank.MaxContextRunes 字），只給宣告需要前文的評分器
-	pendingNeural      string
+	recentText         string   // 外殼確認後的自身提交文字（最多 rerank.MaxContextRunes 字），給需要前文的評分器與倉頡聯想
+	pendingRecent      string
 	digitLeft          bool                   // 游標前一個字是阿拉伯數字（#337，digit_before.go）；只在記憶體
 	rerankCache        map[string]rerankEntry // 分段神經決策快取；提交／取消時清空
 	rerankMemo         map[int]segMemo        // 段級輸入摘要：輸入全同的段整段跳過（含 N-best）；提交／取消時清空
@@ -426,6 +432,10 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 			s.cand = nil // 不讓已開啟的個人英文候選、最近用過的符號跨入保護狀態。
 		}
 	}
+	var offered string // 這次請求之前畫面上的聯想；上面的私人欄位與暫停已經收掉
+	if r.Type != proto.Display {
+		offered, s.followHint = s.followHint, ""
+	}
 	if r.DigitBefore != nil && !s.composing() {
 		s.digitLeft = *r.DigitBefore // 外殼讀到的游標前一個字（#337）；組字中游標前是組字，不看
 	}
@@ -446,6 +456,12 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 			s.displayColumns = r.Columns
 		}
 	case proto.Key:
+		if offered != "" && (r.Key == proto.KeyTab || r.Key == proto.KeyEscape) {
+			if r.Key == proto.KeyTab {
+				s.insertLiteral(offered) // 下面照倉頡選好的字直接送出
+			}
+			break
+		}
 		// 記下按鍵前畫面上可以接受的補全：還有未打完的注音或九宮格待定的鍵時沒有（這一鍵會先收完那個音節，
 		// 之後的補全使用者還沒看到，原本顯示的也已經不接在組字最後），句尾的 → 只接受記下的這個（#338）。
 		s.keySug, s.keySyls = suggest.Suggestion{}, len(s.syls)
@@ -581,15 +597,15 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 		s.paletteCommit = false
 		s.refresh()
 		commit = s.snapshot().Text() // direct palette output is exact; no punctuation/model rewrite.
-		neural := ""
+		recent, quiet := "", s.codeShown
 		if done && r.Type != proto.Toggle && r.Type != proto.Mode && r.Type != proto.CapsLock {
 			// 倉頡逐字送出，每次都要接上前文。切換模式時送出的是英文模式留下的字，不算。
-			neural = s.neuralCommitContext(commit)
+			recent = s.recentCommit(commit)
 		}
 		commit = s.output(commit, commit, s.readingPins(commit))
 		s.reset()
-		if neural != "" {
-			s.pendingNeural, s.pendingContextID = neural, uint64(s.rev+1)
+		if recent != "" {
+			s.pendingRecent, s.pendingContextID, s.pendingQuiet = recent, uint64(s.rev+1), quiet
 		}
 	}
 	if commit != "" && (s.CJKLatinSpace || s.CJKDigitSpace) && !private {
@@ -2099,14 +2115,14 @@ func (s *Session) commit() string {
 	shown := text
 	text = s.punctuate(text)
 	tail := s.committedTail()
-	neural := s.neuralCommitContext(text)
+	neural := s.recentCommit(text)
 	s.reset()
 	if tail != "" && text != "" {
 		s.pendingLeft = tail
 		s.pendingContextID = uint64(s.rev + 1)
 	}
 	if neural != "" {
-		s.pendingNeural = neural
+		s.pendingRecent = neural
 		s.pendingContextID = uint64(s.rev + 1)
 	}
 	return s.output(shown, text, pins) // 學習與前文都用上面的繁體
@@ -2220,6 +2236,7 @@ func (s *Session) reset() {
 	s.toneKeyDone = ""
 	s.toneRefused, s.toneRetry = nil, nil
 	s.clearDocumentContext()
+	s.codeShown = false
 	s.digitLeft = false
 	s.rerankCache = nil
 	s.rerankMemo = nil
@@ -2360,6 +2377,9 @@ func (s *Session) snapshot() proto.Snapshot {
 		start := len([]rune(snap.Text())) - len([]rune(h.replace))
 		snap.Suggestion = h.replace + " → " + h.text
 		snap.SuggestionEdit = &proto.SuggestionEdit{Start: start, Length: len([]rune(h.replace)), Text: h.text}
+	}
+	if s.followHint != "" {
+		snap.Suggestion = s.followHint // 沒在組字，上面的提示都不會有
 	}
 	if s.cand != nil {
 		// 範圍跟著反白：混合清單反白單字時，外殼標示與標題都只指游標那個字（#161）。

@@ -37,7 +37,7 @@ typedef struct {
     zc_layout layout;
     zc_input_style style;
     bool esc_keep_composition, space_inserts_space, advance_after_select;
-    bool chinese_completion_off; // 停用中文續字，保留同音改寫及英文補字
+    bool chinese_completion_off; // 停用中文續字（含倉頡聯想），保留同音改寫及英文補字
     bool right_accepts_rewrite; // 句尾 → 也接受已顯示的改字建議，預設關閉
     bool error_hint, english_autocomplete, caps_lock_english, no_learning;
     bool cangjie_guess; // 倉頡碼看得出打錯時，列出改一鍵就能打出的字
@@ -89,6 +89,7 @@ typedef struct {
     uint64_t context_id; // on=true 時回傳前一次提交的確認碼
     bool digit_known, digit_before; // 外殼可在未組字時告知游標前是否為半形數字
     bool restore; // ZC_TOGGLE 立即切回注音，外殼已確認中間沒有其他操作
+    bool show_hint; // ZC_CONTEXT：外殼會顯示回應的 suggestion，倉頡聯想只在這時提示
 } zc_request;
 
 enum { ZC_NINE_MAX=12 };

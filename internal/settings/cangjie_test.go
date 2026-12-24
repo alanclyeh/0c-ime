@@ -15,14 +15,25 @@ func TestCangjieDisablesWhatItDoesNotUse(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 清單另外寫一份，不跟 cangjieUnused 比：漏列或多列都要看得出來。
-	unused := map[string]bool{"mixed-input": true, "toneless": true, "space-selects": true, "punctuation": true,
-		"chinese-completion": true, "right-accepts-rewrite": true, "candidate-cursor": true, "advance-after-select": true, "esc-clear": true}
+	unused := map[string]bool{"mixed-input": true, "toneless": true, "punctuation": true,
+		"right-accepts-rewrite": true, "candidate-cursor": true, "advance-after-select": true}
 	for _, p := range fuzzy.Pairs() {
 		unused["fuzzy-"+p.ID()] = true
 	}
+	// 空白選字與 Esc 清碼在倉頡固定是開的：畫成開啟、不能改，設定檔的值保留。聯想的開關可以改。
+	fixed := map[string]bool{"space-selects": true, "esc-clear": true}
 	values := map[string]string{}
 	for _, it := range s.Items() {
 		values[it.Key] = it.Value
+		if fixed[it.Key] {
+			if !it.Disabled || it.Effective != "on" || it.DisabledBy != "keyboard-layout" || it.DisabledReason != cangjieFixedReason {
+				t.Errorf("%s 應顯示固定開啟：%+v", it.Key, it)
+			}
+			continue
+		}
+		if it.Key == "chinese-completion" && it.Description != cangjieCompletionDescription {
+			t.Errorf("倉頡的聯想開關說明：%q", it.Description)
+		}
 		if want := unused[it.Key]; want != it.Disabled && it.Key != "start-mode" && it.Key != "shift-tap-ms" {
 			t.Errorf("%s：disabled=%v，應為 %v（%s）", it.Key, it.Disabled, want, it.DisabledReason)
 		}
@@ -75,6 +86,20 @@ func TestCangjieHideRare(t *testing.T) {
 		}
 		if s, err = Load(path); err != nil || s.CangjieHideRare != (value == "on") {
 			t.Fatalf("%s 讀回：%v %v", value, s.CangjieHideRare, err)
+		}
+	}
+}
+
+// 「依前文選字」關著時引擎不記送出的字，聯想開關反灰、指向那一項。
+func TestCangjieCompletionNeedsDocumentContext(t *testing.T) {
+	s := Default()
+	s.DocumentContext = false
+	if err := s.Set("keyboard-layout", LayoutCangjie); err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range s.Items() {
+		if it.Key == "chinese-completion" && (!it.Disabled || it.DisabledReason != cangjieContextReason || it.DisabledBy != "document-context") {
+			t.Fatalf("聯想開關：%+v", it)
 		}
 	}
 }

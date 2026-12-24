@@ -30,6 +30,8 @@ import (
 //     只要一個 * 時按空白或 Enter，或用數字鍵盤的 *。
 //   - ** 用注音查碼（cangjie_lookup.go）。
 //   - Backspace 刪一碼、Esc 清掉碼、Enter 照字面送出字母（同漢語拼音）。
+//   - 聯想（CangjieFollow）：外殼確認剛送出的字在游標前、也表明會顯示提示（show_hint）之後，有把握（core/follow）才在快照的 suggestion 提示
+//     一個字詞。Tab 送出它，Esc 只收掉它，其他請求先收掉它再照原規則處理。這次送出提示過碼時不聯想。
 //   - 倉頡沒有整句組字：每個請求結束時，選好的字、標點與符號都直接送出（cangjieDone）。
 
 // cangjiePending 回報是否有打到一半的倉頡碼。
@@ -234,6 +236,7 @@ func (s *Session) endCangjie(char string) {
 
 func (s *Session) cangjieNotice(char string, codes ...string) {
 	s.notices = append(s.notices, char+"："+codeText(codes...))
+	s.codeShown = true
 }
 
 // cangjieKey 在倉頡鍵盤處理一個按鍵。回傳 false 時照一般規則繼續：沒在打碼時的標點與符號選單，
