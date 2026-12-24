@@ -81,6 +81,13 @@ final class UpdateAgentMonitor {
     func refreshStatus(minimumInterval: TimeInterval) {}
     static func openSettings() {}
 }
+/// 測試的 Shift 是合成事件，不能讀這台 Mac 真正的鍵盤：前 2 秒內有人按過修飾鍵時，兩次單按會被算成同一個時間，
+/// 第二次當成 Chromium 重複送的按下而不切換。這裡固定成沒有人碰鍵盤，單按的時間就照事件自己的時間算。
+enum IdleKeyboard {
+    static func flagsState(_: CGEventSourceStateID) -> CGEventFlags { [] }
+    static func keyState(_: CGEventSourceStateID, key: CGKeyCode) -> Bool { false }
+    static func secondsSinceLastEventType(_: CGEventSourceStateID, eventType: CGEventType) -> CFTimeInterval { .infinity }
+}
 enum ControllerTestHost {
     static var socketPath = CommandLine.arguments[1]
     static func session(inputAllowed: @escaping () -> Bool) -> EngineSession {
