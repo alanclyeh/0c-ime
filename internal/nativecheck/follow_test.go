@@ -13,9 +13,13 @@ import (
 	"github.com/0c-biggo/0c-ime/internal/datapack"
 )
 
-func compareFollow(t *testing.T, args []string, m *personal.Model, texts []string) (shown int) {
+func compareFollow(t *testing.T, args []string, m *personal.Model, texts []string, learned ...[2]string) (shown int) {
 	t.Helper()
 	var commands, want []string
+	for _, pair := range learned {
+		m.LearnFollow(pair[0], pair[1])
+		commands, want = append(commands, "F\t"+pair[0]+"\t"+pair[1]), append(want, "0")
+	}
 	for _, text := range texts {
 		for _, start := range []bool{false, true} {
 			commands = append(commands, "follow\t"+text+"\t"+string('0'+rune(btoi(start))))
@@ -27,7 +31,7 @@ func compareFollow(t *testing.T, args []string, m *personal.Model, texts []strin
 		if got[i] != want[i] {
 			t.Fatalf("%q C %q，Go %q", commands[i], got[i], want[i])
 		}
-		if want[i] != "" {
+		if want[i] != "" && want[i] != "0" {
 			shown++
 		}
 	}
@@ -47,6 +51,12 @@ func TestFollow(t *testing.T) {
 	if compareFollow(t, modelFiles(t, t.TempDir()), personal.NewModel(lex, sys), texts) == 0 {
 		t.Fatal("沒有任何提示，測不出東西")
 	}
+	// 個人學到的配對兩邊算法相同。
+	var learned [][2]string
+	for range 20 {
+		learned = append(learned, [2]string{"今天", "氣"}, [2]string{"他", "們"})
+	}
+	compareFollow(t, modelFiles(t, t.TempDir()), personal.NewModel(lex, sys), texts, learned...)
 }
 
 // 用完整資料包走過 repo 的說明文字，每個字之後兩個引擎的提示都相同。
