@@ -41,6 +41,39 @@ func TestCangjieDisablesWhatItDoesNotUse(t *testing.T) {
 	}
 }
 
+// 「隱藏罕用字」預設開，只在倉頡三代時可用，其他排列反灰並指向鍵盤排列；值存得回 settings.json。
+func TestCangjieHideRare(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	s, err := Load(path)
+	if err != nil || !s.CangjieHideRare {
+		t.Fatalf("預設開啟：%+v %v", s, err)
+	}
+	for _, l := range []string{LayoutStandard, LayoutETen, LayoutHsu, LayoutPinyin, LayoutXiaohe, LayoutCangjie} {
+		if err := s.Set("keyboard-layout", l); err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range s.Items() {
+			if it.Key != "cangjie-hide-rare" {
+				continue
+			}
+			if it.Disabled != (l != LayoutCangjie) || it.Disabled && it.DisabledBy != "keyboard-layout" || it.Value != "on" || it.Default != "on" {
+				t.Errorf("%s：%+v", l, it)
+			}
+		}
+	}
+	for _, value := range []string{"off", "on"} {
+		if err := s.Set("cangjie-hide-rare", value); err != nil {
+			t.Fatal(err)
+		}
+		if err := Save(path, s); err != nil {
+			t.Fatal(err)
+		}
+		if s, err = Load(path); err != nil || s.CangjieHideRare != (value == "on") {
+			t.Fatalf("%s 讀回：%v %v", value, s.CangjieHideRare, err)
+		}
+	}
+}
+
 // 存檔讀回仍是倉頡；候選窗空白鍵的規則不限制排列（同漢語拼音），其他風格規則照樣只支援標準排列。
 func TestCangjieRoundTripAndStyles(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")

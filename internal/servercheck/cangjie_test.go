@@ -24,7 +24,7 @@ func TestCangjieInServer(t *testing.T) {
 		t.Cleanup(func() { os.RemoveAll(dir) })
 		// 候選窗空白鍵的規則不限制排列，其他自訂風格規則不能和倉頡並存。
 		s := settings.Default()
-		s.MixedInput, s.Toneless, s.ZhuyinErrorHint = true, true, hint
+		s.MixedInput, s.Toneless, s.ZhuyinErrorHint, s.CangjieHideRare = true, true, hint, hint
 		if err := s.ProfileAction("copy", "0c", "倉頡"); err != nil {
 			t.Fatal(err)
 		}
@@ -44,7 +44,8 @@ func TestCangjieInServer(t *testing.T) {
 			t.Fatalf("health：%+v", h)
 		}
 		id := c.call(ipc.Envelope{Op: ipc.OpOpen, Version: proto.Version}).Session
-		keys := func(ks ...string) (snap *proto.Snapshot) {
+		var snap *proto.Snapshot
+		keys := func(ks ...string) *proto.Snapshot {
 			t.Helper()
 			for _, k := range ks {
 				r := c.call(ipc.Envelope{Op: ipc.OpHandle, Session: id, Req: &proto.Request{Type: proto.Key, Key: k}})
@@ -57,6 +58,9 @@ func TestCangjieInServer(t *testing.T) {
 		}
 		if s := keys("h", "q", "i"); s.Text() != "竹手戈" || s.Candidates == nil || s.Candidates.Items[0].Text != "我" {
 			t.Fatalf("hqi：%+v", s)
+		}
+		if n := len(keys().Candidates.Items); n != map[bool]int{true: 1, false: 2}[hint] {
+			t.Fatalf("「隱藏罕用字」%v 時 hqi 列出 %d 個字", hint, n)
 		}
 		if s := keys(" "); s.Commit != "我" || s.Text() != "" {
 			t.Fatalf("空白送出「我」：%+v", s)

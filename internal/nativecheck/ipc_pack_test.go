@@ -169,7 +169,7 @@ func (p *ipcProbe) packSession(m *personal.Model, pack *datapack.Pack, flags int
 		"shift_symbol_halfwidth": fmt.Sprint(s.ShiftSymbolHalfwidth), "all_symbols_halfwidth": fmt.Sprint(s.AllSymbolsHalfwidth),
 		"cjk_latin_space": fmt.Sprint(s.CJKLatinSpace), "cjk_digit_space": fmt.Sprint(s.CJKDigitSpace),
 		"caps_lock_request": fmt.Sprint(s.CapsLockEnglish), "mixed_input": fmt.Sprint(s.MixedInput), "english_autocomplete": fmt.Sprint(s.EnglishAutocomplete),
-		"toneless": fmt.Sprint(s.Toneless), "zhuyin_error_hint": fmt.Sprint(s.ZhuyinErrorHint), "personal_learning": fmt.Sprint(!s.NoLearning),
+		"toneless": fmt.Sprint(s.Toneless), "zhuyin_error_hint": fmt.Sprint(s.ZhuyinErrorHint), "cangjie_hide_rare": fmt.Sprint(s.HideRare), "personal_learning": fmt.Sprint(!s.NoLearning),
 		"esc_clear": fmt.Sprint(!s.EscKeepComposition), "space_selects": fmt.Sprint(!s.SpaceInsertsSpace), "advance_after_select": fmt.Sprint(s.AdvanceAfterSelect),
 		"chinese_completion": "true", "right_accepts_rewrite": "false",
 		"candidate_cursor": cursor, "candidate_layout": columns, "selection_keys": keys,
