@@ -12,6 +12,8 @@ enum { ZC_CANGJIE_CODE=5, ZC_CANGJIE_TEXT=3*ZC_CANGJIE_CODE+1 };
 size_t zc_cangjie_lookup(const char *code, size_t *first);
 const char *zc_cangjie_char(size_t i);
 const char *zc_cangjie_code(size_t i);
+// 罕用字：語料裡幾乎沒出現過的漢字，標準見 core/cangjie/rare-filter.md。
+bool zc_cangjie_rare(size_t i);
 // code 含萬用字元 *，代表零到多個字根。
 bool zc_cangjie_wild(const char *code);
 // 符合 pattern 的字在碼表的位置，順序與去重同 Go 的 cangjie.Match。rows 由呼叫者釋放，沒有字時是 NULL。

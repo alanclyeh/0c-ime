@@ -5,7 +5,8 @@
 //	go run scripts/cangjie_table.go <Cangjie3-Plus 的 cj3-30000.txt> > core/cangjie/cj3.tsv
 //
 // 碼表照上游收錄，只重排同一個碼的字：依 data/lm/unigram.tsv 各來源詞頻加總後的單字頻率由高到低，
-// 頻率相同時保留上游的順序（z 開頭的符號碼都沒有頻率，順序不變）。一行一個字：碼、Tab、字，依碼排序。
+// 頻率相同時保留上游的順序（z 開頭的符號碼都沒有頻率，順序不變）。一行一個字：碼、Tab、字，依碼排序，
+// 罕用字再加一欄 r。
 package main
 
 import (
@@ -16,7 +17,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
+
+// rareBelow：各來源加總後出現不到這麼多次的漢字算罕用字。數字怎麼選的見 core/cangjie/rare-filter.md。
+const rareBelow = 10
 
 func main() {
 	if len(os.Args) != 2 {
@@ -26,17 +31,27 @@ func main() {
 	freq := charFrequency("data/lm/unigram.tsv")
 	codes, chars := readTable(os.Args[1])
 	w := bufio.NewWriter(os.Stdout)
-	fmt.Fprintln(w, "# 倉頡三代碼表：碼<Tab>字，同一個碼的常用字在前。由 scripts/cangjie_table.go 產生，不要手改；來源與授權見 README.md。")
+	fmt.Fprintln(w, "# 倉頡三代碼表：碼<Tab>字，同一個碼的常用字在前，罕用字多一欄 r。由 scripts/cangjie_table.go 產生，不要手改；來源與授權見 README.md。")
 	for _, code := range codes {
 		list := chars[code]
 		slices.SortStableFunc(list, func(a, b string) int { return cmp.Compare(freq[b], freq[a]) })
 		for _, char := range list {
-			fmt.Fprintf(w, "%s\t%s\n", code, char)
+			mark := ""
+			if rare(char, freq[char]) {
+				mark = "\tr"
+			}
+			fmt.Fprintf(w, "%s\t%s%s\n", code, char, mark)
 		}
 	}
 	if err := w.Flush(); err != nil {
 		panic(err)
 	}
+}
+
+// rare 只看漢字：標點、符號、注音符號與假名沒有詞頻，不能當成罕用。
+func rare(char string, count float64) bool {
+	r := []rune(char)[0]
+	return unicode.Is(unicode.Han, r) && unicode.Is(unicode.Lo, r) && count < rareBelow
 }
 
 // readTable 讀上游 .cin 格式的碼表（[DATA] 之後每行「碼 空白 字」），回傳排序好的碼與每個碼的字（上游順序、不重複）。
