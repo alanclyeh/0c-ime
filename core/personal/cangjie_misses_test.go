@@ -42,9 +42,9 @@ func TestCangjieMissesSaveAndSkipBroken(t *testing.T) {
 	if err != nil || !maps.Equal(s.CangjieMisses, m.Store.CangjieMisses) || s.CangjieMisses["我"].Updated != 1700000000 {
 		t.Fatalf("%v %+v", err, s)
 	}
-	s, err = LoadStore(strings.NewReader(`{"Format":8,"CangjieMisses":{"我":{"Code":"hqi","Typed":"h*i","Count":1},"壞":{"Code":"太長的碼","Count":1},"零":{"Code":"hqi"}}}`))
-	if err != nil || len(s.CangjieMisses) != 1 {
-		t.Fatalf("%v %+v", err, s)
+	buf.Reset()
+	if err := NewStore().Save(&buf); err != nil || strings.Contains(buf.String(), "CangjieMisses") {
+		t.Fatalf("沒有紀錄時不寫出這個欄位：%v %s", err, buf.String())
 	}
 	if s, err = LoadStore(strings.NewReader(`{"Format":8,"CangjieMisses":null}`)); err != nil || s.CangjieMisses == nil {
 		t.Fatalf("%v %+v", err, s)

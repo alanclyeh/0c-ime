@@ -15,10 +15,11 @@ type CangjieMiss struct {
 	Count, Right int
 }
 
-// CangjieMissBox 是一個倉頡排列的輸入框。Misses 回傳目前存檔的常打錯的字。
+// CangjieMissBox 是一個倉頡排列、開著「打錯碼時猜字」的輸入框。Misses 回傳目前存檔的常打錯的字，Reset 清除學習紀錄。
 type CangjieMissBox struct {
 	Handle func(proto.Request) proto.Snapshot
 	Misses func() map[string]CangjieMiss
+	Reset  func()
 }
 
 // RunCangjieMisses 用同一份按鍵檢查兩個引擎記下的常打錯的字（core/cangjie/practice.md）。
@@ -61,13 +62,40 @@ func RunCangjieMisses(t *testing.T, open func(t *testing.T, noLearning bool) Can
 		{name: "打別的字不影響", steps: []step{
 			{"h q * i Space o n f Space", "我 hqi hq*i 1 0"},
 		}},
+		{name: "猜字選到的字記照打的鍵", steps: []step{
+			{"o n f z 2", "㲵 onfb onfz 1 0"}, {"o n f b Space", "㲵 onfb onfz 1 1"},
+			{"o n f z 2", "㲵 onfb onfz 2 0"},
+		}},
+		{name: "碼沒有字時猜字也記", steps: []step{
+			{"x Space Space", "中 l x 1 0"},
+		}},
+		{name: "響鈴後補對的鍵或選碼本身的字不記", steps: []step{
+			{"h q x i Space o n f z Space", ""},
+		}},
+		{name: "猜字在私密欄位不記", steps: []step{
+			{"@private:o @private:n @private:f @private:z @private:2", ""},
+		}},
+		{name: "猜字在暫停學習時不記", steps: []step{
+			{"@pause o n f b Space o n f z 2", ""},
+		}},
+		{name: "猜字在關閉記住我選的字詞時不記", noLearning: true, steps: []step{
+			{"o n f z 2", ""},
+		}},
+		{name: "打碼途中清除學習紀錄，這個字不記", steps: []step{
+			{"o n f z @reset 2", ""}, {"h q * i @reset Space", ""},
+			{"o n f z 2", "㲵 onfb onfz 1 0"}, // 下一段組字照常記
+		}},
+		{name: "打碼途中暫停又恢復，這個字不記", steps: []step{
+			{"o n f z @pause @resume 2", ""}, {"h q * i @pause @resume Space", ""},
+			{"o n f z 2", "㲵 onfb onfz 1 0"},
+		}},
 		{name: "私密欄位不記", steps: []step{
 			{"@private:h @private:q @private:* @private:i @private:Space", ""},
 			{"h q * i Space", "我 hqi hq*i 1 0"},
 			{"@private:h @private:q @private:i @private:Space", "我 hqi hq*i 1 0"},
 		}},
 		{name: "暫停學習時不記", steps: []step{
-			{"@pause h q * i Space", ""},
+			{"@pause h q * i Space", ""}, {"h q * i Space o n f z 2", ""}, // 送出後的下一段組字也不記
 		}},
 		{name: "關閉記住我選的字詞時不記", noLearning: true, steps: []step{
 			{"h q * i Space", ""},
@@ -79,8 +107,12 @@ func RunCangjieMisses(t *testing.T, open func(t *testing.T, noLearning bool) Can
 				for key := range strings.FieldsSeq(step.keys) {
 					req := cangjieRequest(strings.TrimPrefix(key, "@private:"))
 					req.Private = strings.HasPrefix(key, "@private:")
-					if key == "@pause" {
-						req = proto.Request{Type: proto.Pause, On: true}
+					switch key {
+					case "@pause", "@resume":
+						req = proto.Request{Type: proto.Pause, On: key == "@pause"}
+					case "@reset":
+						box.Reset()
+						continue
 					}
 					box.Handle(req)
 				}
@@ -95,4 +127,28 @@ func RunCangjieMisses(t *testing.T, open func(t *testing.T, noLearning bool) Can
 			}
 		})
 	}
+}
+
+// DamagedCangjieStore 是有幾筆損壞紀錄的個人資料：兩個引擎都只略過壞的那幾筆，沒有的欄位（或 null）是零值。
+// 「丟」供 C 引擎移除一筆來觸發存檔。
+const DamagedCangjieStore = `{"Format":8,"CangjieMisses":{
+	"我":{"Code":"hqi","Typed":"h*i","Count":3,"Right":1,"Updated":10},
+	"缺":{"Code":"a","Count":1},
+	"空":{"Code":"a","Typed":null,"Count":1,"Right":null,"Updated":null},
+	"丟":{"Code":"a","Count":1},
+	"壞":7, "虛":null,
+	"數":{"Code":"a","Count":1.5},
+	"型":{"Code":"a","Typed":7,"Count":1},
+	"右":{"Code":"a","Count":1,"Right":"1"},
+	"滿":{"Code":"a","Count":1,"Right":256},
+	"大":{"Code":"a","Count":4294967296},
+	"時":{"Code":"a","Count":1,"Updated":-1},
+	"零":{"Code":"a"},
+	"碼":{"Count":1}}}`
+
+// KeptCangjieMisses 是 DamagedCangjieStore 讀進來、移除「丟」之後留下的紀錄。
+var KeptCangjieMisses = map[string]CangjieMiss{
+	"我": {Code: "hqi", Typed: "h*i", Count: 3, Right: 1},
+	"缺": {Code: "a", Count: 1},
+	"空": {Code: "a", Count: 1},
 }

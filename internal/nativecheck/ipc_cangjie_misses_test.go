@@ -5,6 +5,7 @@ package nativecheck
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -36,10 +37,21 @@ func TestCangjieMisses(t *testing.T) {
 		}
 		user := filepath.Join(t.TempDir(), "user.json")
 		dataWrite(t, filepath.Dir(user), "user.json", []byte(`{"Format":8}`))
-		s := startDataBox(t, data, user, flags, false)
+		p := basicStyle()
+		e := connectEngine(t, startStyledIPC(t, data, flags|ipcNoErrorHint, user, p, styleBits(p.Behavior, flags)|ipcCangjieGuess))
+		s := &sessionBox{engine: e, id: e.open(proto.ModeZhuyin)}
 		return sessiontest.CangjieMissBox{Handle: s.send, Misses: func() map[string]sessiontest.CangjieMiss {
 			s.engine.advance(s.engine.conn)
-			return savedCangjieMisses(s.engine)
+			saved := savedCangjieMisses(s.engine)
+			// 不學習時引擎不存檔，記憶體裡的清單（設定頁讀的那份）也要比對。
+			if listed := s.engine.vocab(proto.VocabRequest{Op: proto.VocabCangjieMisses}).CangjieMisses; len(listed) != len(saved) {
+				t.Fatalf("清單 %v 與存檔 %v 不一致", listed, saved)
+			}
+			return saved
+		}, Reset: func() {
+			if !s.engine.call(s.engine.conn, ipc.OpResetPersonal).OK {
+				t.Fatal("清除學習紀錄失敗")
+			}
 		}}
 	})
 }
@@ -103,5 +115,15 @@ func TestCangjieMissesLimit(t *testing.T) {
 	_, oldest := saved[string(rune(0x5000))]
 	if len(saved) != 200 || oldest || saved["我"].Count != 1 {
 		t.Fatalf("%d 筆，最舊的還在 %v，我 %+v", len(saved), oldest, saved["我"])
+	}
+}
+
+func TestCangjieMissesLoadDamaged(t *testing.T) {
+	e := vocabEngine(t, 0, sessiontest.DamagedCangjieStore)
+	if r := e.vocab(proto.VocabRequest{Op: proto.VocabCangjieForget, Texts: []string{"丟"}}); !r.OK || !r.Changed {
+		t.Fatalf("%+v", r)
+	}
+	if got := savedCangjieMisses(e); !maps.Equal(got, sessiontest.KeptCangjieMisses) {
+		t.Fatalf("留下 %v", got)
 	}
 }

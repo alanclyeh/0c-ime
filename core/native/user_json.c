@@ -101,15 +101,21 @@ static bool read_english(zc_personal *p, const char *key, json *obj) {
 }
 
 // 格式不合的一筆略過，不能因為這份清單拒絕載入整份個人資料。
+static json *miss_field(json *obj, const char *key) {
+    json *v=yyjson_obj_get(obj,key);
+    return yyjson_is_null(v) ? NULL : v;
+}
+
+// 格式不合的一筆略過，不能因為這份清單拒絕載入整份個人資料。沒有的欄位（或 null）是零值，同 Go。
 static bool read_miss(zc_personal *p, const char *key, json *obj) {
     zc_cangjie_miss m={0};
-    const char *code=string_of(yyjson_obj_get(obj,"Code")), *typed=string_of(yyjson_obj_get(obj,"Typed"));
-    json *count=yyjson_obj_get(obj,"Count"), *right=yyjson_obj_get(obj,"Right");
+    json *wrong=miss_field(obj,"Typed"), *count=miss_field(obj,"Count"), *right=miss_field(obj,"Right");
+    const char *code=string_of(miss_field(obj,"Code")), *typed=wrong ? string_of(wrong) : "";
     if (!code || !*code || strlen(code)>=sizeof(m.code) || strspn(code,"abcdefghijklmnopqrstuvwxyz")!=strlen(code) ||
         !typed || strlen(typed)>=sizeof(m.typed) || strspn(typed,"abcdefghijklmnopqrstuvwxyz*")!=strlen(typed) ||
         !yyjson_is_uint(count) || !yyjson_get_uint(count) || yyjson_get_uint(count)>UINT32_MAX ||
-        !yyjson_is_uint(right) || yyjson_get_uint(right)>UINT8_MAX ||
-        !timestamp(yyjson_obj_get(obj,"Updated"),&m.updated)) return true;
+        (right && (!yyjson_is_uint(right) || yyjson_get_uint(right)>UINT8_MAX)) ||
+        !timestamp(miss_field(obj,"Updated"),&m.updated)) return true;
     m.count=(uint32_t)yyjson_get_uint(count);
     m.right=(uint32_t)yyjson_get_uint(right);
     strcpy(m.code,code);
@@ -554,7 +560,7 @@ zc_store_status zc_personal_save(const zc_personal *p, char **data, size_t *size
         !write_recent(d,root,&p->symbols,"SymbolRecent","SymbolStats") ||
         (p->palette_tab && !yyjson_mut_obj_add_str(d,root,"PaletteTab",p->palette_tab))) goto done;
     for (field f = UNI; f <= EXTRA; ++f) {
-        if (f == TOTAL) continue;
+        if (f == TOTAL || (f == CANGJIE_MISSES && !p->fields[f].used)) continue; // 沒用過時不寫，同 Go 的 omitempty
         if (f == ORDER) {
             const blob *v = get(p,f,"");
             if (v && !yyjson_mut_obj_add_val(d,root,names[f],write_item(d,f,v))) goto done;

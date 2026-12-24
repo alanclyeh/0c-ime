@@ -1,6 +1,8 @@
 package personal
 
 import (
+	"encoding/json"
+	"math"
 	"regexp"
 )
 
@@ -11,6 +13,24 @@ type CangjieMiss struct {
 	Count   int    // 打錯次數
 	Right   int    // 上次打錯後連續打對的次數
 	Updated int64  // 上次打錯的 Unix 秒
+}
+
+type cangjieMisses map[string]CangjieMiss
+
+// UnmarshalJSON 略過型別不對的那一筆，不因此拒絕整份個人資料，同 C 引擎。
+func (c *cangjieMisses) UnmarshalJSON(data []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	*c = cangjieMisses{}
+	for w, v := range raw {
+		var x CangjieMiss
+		if json.Unmarshal(v, &x) == nil {
+			(*c)[w] = x
+		}
+	}
+	return nil
 }
 
 const (
@@ -55,7 +75,7 @@ func (s *Store) cleanCangjieMisses() {
 		s.CangjieMisses = map[string]CangjieMiss{}
 	}
 	for w, x := range s.CangjieMisses {
-		if !cangjieCode.MatchString(x.Code) || !cangjieTyped.MatchString(x.Typed) || x.Count < 1 || x.Right < 0 || x.Updated < 0 {
+		if !cangjieCode.MatchString(x.Code) || !cangjieTyped.MatchString(x.Typed) || x.Count < 1 || uint64(x.Count) > math.MaxUint32 || x.Right < 0 || x.Right > math.MaxUint8 || x.Updated < 0 {
 			delete(s.CangjieMisses, w)
 		}
 	}

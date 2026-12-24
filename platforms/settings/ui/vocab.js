@@ -1068,7 +1068,7 @@ window.ZcVocab = function (ctx) {
 
   function drawMissesNow() {
     const root = clear(el.panels.misses);
-    root.append(h('p', { class: 'muted vlead' }, '用 * 找過的字會記在這裡。直接打對 3 次就會自動移除。只存在這台電腦。'));
+    root.append(h('p', { class: 'muted vlead' }, '用 * 找過或猜字選到的字會記在這裡。連續直接打對 3 次就會自動移除。只存在這台電腦。'));
     const empty = (text) => root.append(h('div', { class: 'card vempty' }, h('p', { class: 'muted' }, text)));
     if (v.missesError) { empty(v.missesError); return; }
     if (!v.misses) { root.append(h('p', { class: 'muted' }, '讀取中…')); return; }

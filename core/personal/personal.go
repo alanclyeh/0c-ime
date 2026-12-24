@@ -104,7 +104,7 @@ type Store struct {
 
 	// CangjieMisses 是常打錯的倉頡字（cangjie_misses.go）。不參與選字，所以加入時沒有改 StoreFormat：
 	// C 引擎的舊版會原樣保留不認得的最上層欄位，加一反而會讓舊版拒絕整份個人資料。
-	CangjieMisses map[string]CangjieMiss
+	CangjieMisses cangjieMisses `json:",omitempty"`
 }
 
 func NewStore() *Store {
