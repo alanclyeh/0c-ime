@@ -211,8 +211,11 @@ test-settings-launcher: $(BUILD)/settings-launcher-test
 	$(BUILD)/settings-launcher-test
 
 # First install only. Updating a running input method needs a logout/relogin.
+# 引擎是獨立的背景程式，登出也不一定結束；舊引擎還在時，新的外殼會連到它。
 install: app
 	test ! -e "$(HOME)/Library/Input Methods/$(NAME).app"
+	@if pgrep -u "$$(id -u)" -f 'Caches/$(NAME)/engine[.]sock' >/dev/null; then \
+	  echo "$(NAME) 的引擎還在執行，現在安裝會繼續用舊引擎。請改用完整套件的 0c-update install，它會請舊引擎存檔退出再換上新版。" >&2; exit 1; fi
 	mkdir -p "$(HOME)/Library/Input Methods"
 	ditto "$(APP)" "$(HOME)/Library/Input Methods/$(NAME).app"
 	@echo "已安裝。登出再登入，在系統設定 → 鍵盤 → 文字輸入 → 編輯加入 $(NAME)。"
