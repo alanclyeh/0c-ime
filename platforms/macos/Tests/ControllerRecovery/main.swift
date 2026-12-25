@@ -614,11 +614,177 @@ let cangjieResult: [String: Any] = ["typed": cangjieTyped, "english": cangjieEng
                                     "after_caps": cangjieAfterCaps, "hints": cangjieHints,
                                     "wildcard": [wildcardMarked, wildcardKey, client.inserted.joined()], "wildcard_notices": wildcardNotices]
 
+// 倉頡聯想（issue #41）與自動加空格跨越中英切換（issue #44）：真正的控制器與引擎，App 替身保存文件與游標。
+let app = CaretClient()
+func appKey(_ characters: String, _ code: UInt16, flags: NSEvent.ModifierFlags = []) -> Bool {
+    let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                                 windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                                 isARepeat: false, keyCode: code)!
+    return controller.handle(event, client: app)
+}
+/// 聯想在下一輪主迴圈才確認。
+func pump() { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
+func tab() -> Bool { appKey("\t", 48) }
+func freshField() {
+    controller.inputControllerWillClose()
+    controller = LingxiInputController(client: app)
+    app.document = ""
+    CandidatePanel.suggestion = nil
+}
+/// 打一個單一字根的字（a 日、b 月、k 大、w 田、p 心），回傳提示。
+func radical(_ key: String, _ code: UInt16, pumping: Bool = true) -> String? {
+    _ = appKey(key, code)
+    _ = appKey(" ", 49)
+    if pumping { pump() }
+    return CandidatePanel.suggestion
+}
+// 送出後沒有提示，前文也已經確認：之後游標前的文字變了或按了快捷鍵，兩次送出不能接在一起。
+// 接在一起時會提示「大」（詞彙「日月大」），重複幾次後「日」之後還會提示學到的「月」。
+var interruptedOK = true
+for _ in 0..<8 {
+    for shortcut in [false, true] {
+        freshField()
+        let first = radical("a", 0)
+        if shortcut { _ = appKey("v", 9, flags: .command) } // 貼上在 keydown 之後才改文字
+        else { app.document = "x" } // 游標位置相同，前面的字不同
+        let second = radical("b", 11)
+        interruptedOK = interruptedOK && first == nil && second == nil
+    }
+}
+freshField()
+let unlearned = radical("a", 0)
+// 對照組：沒有中斷時同樣的次數學得起來，上面的檢查才有意義。
+for _ in 0..<8 {
+    freshField()
+    _ = radical("w", 13)
+    _ = radical("p", 35)
+}
+freshField()
+let learned = radical("w", 13)
+let interruptOK = interruptedOK && unlearned == nil && learned == "心"
+/// 新欄位打出「日」「月」，回傳提示。
+func sunMoon(pumping: Bool = true) -> String? {
+    freshField()
+    _ = radical("a", 0, pumping: pumping)
+    return radical("b", 11, pumping: pumping)
+}
+let hintShown = sunMoon()
+let accepted = tab()
+pump()
+let hintChained = CandidatePanel.suggestion
+_ = tab()
+pump()
+let hintDocument = app.document
+let acceptOK = hintShown == "大" && accepted && hintChained == "木" && hintDocument == "日月大木" &&
+    CandidatePanel.suggestion == nil && !tab()
+let escShown = sunMoon()
+let escOK = escShown == "大" && appKey("\u{1b}", 53) && CandidatePanel.suggestion == nil && !tab() && app.document == "日月"
+// 游標悄悄移走（沒通知）：Tab 交給 App，不插到別處。
+let movedShown = sunMoon()
+app.document += "\n"
+let movedOK = movedShown == "大" && !tab() && CandidatePanel.suggestion == nil && app.document == "日月\n"
+// 同一個游標位置換了文字（另一個欄位）：Tab 不能插進去。
+let replacedShown = sunMoon()
+app.document = "火水"
+let replacedOK = replacedShown == "大" && !tab() && CandidatePanel.suggestion == nil && app.document == "火水"
+// Esc 之後引擎仍記著前文：游標前的文字變了，下一個字不能接著它提示。
+let escMovedShown = sunMoon()
+_ = appKey("\u{1b}", 53)
+app.document = "xx"
+let escMovedOK = escMovedShown == "大" && radical("k", 40) == nil
+// 同一欄位點別處（全域滑鼠監看）：收起提示並移除監看。
+let mouseShown = sunMoon()
+let monitorsShown = TestMouseMonitor.live
+controller.hintClicked()
+let mouseOK = mouseShown == "大" && monitorsShown == 1 && TestMouseMonitor.live == 0 && CandidatePanel.suggestion == nil &&
+    !tab() && app.document == "日月"
+// App 插字後立刻呼叫 commitComposition：沒有變化時提示留著；游標或文字變了才收起。
+let sameShown = sunMoon()
+controller.commitComposition(app)
+let sameKept = sameShown == "大" && CandidatePanel.suggestion == "大" && tab() && app.document == "日月大"
+let clickShown = sunMoon()
+app.document += "\n"
+controller.commitComposition(app)
+let clickOK = sameKept && clickShown == "大" && CandidatePanel.suggestion == nil && TestMouseMonitor.live == 0 && !tab() &&
+    app.document == "日月\n"
+// 到不了引擎的情況：快捷鍵、系統收起面板。
+let shortcutShown = sunMoon()
+let shortcutOK = shortcutShown == "大" && !appKey("c", 8, flags: .command) && CandidatePanel.suggestion == nil && !tab() &&
+    app.document == "日月"
+let palettesShown = sunMoon()
+controller.hidePalettes()
+let palettesOK = palettesShown == "大" && !tab() && app.document == "日月"
+// 下一個按鍵前的確認不帶 show_hint：沒畫出提示時 Tab 不能接受它。
+let unseen = sunMoon(pumping: false)
+let lazyOK = unseen == nil && !tab() && app.document == "日月"
+pump()
+// 自動加空格：中文之後切到英文打字母，引擎吃掉並送出「空格＋字母」；切回中文接著打也補。
+func appShift() {
+    for flags: CGEventFlags in [.maskShift, []] {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: 60, keyDown: true)!
+        event.type = .flagsChanged
+        event.flags = flags
+        event.timestamp = CGEventTimestamp(ProcessInfo.processInfo.systemUptime * 1_000_000_000)
+        _ = controller.handle(NSEvent(cgEvent: event)!, client: app)
+    }
+    Thread.sleep(forTimeInterval: 0.6)
+}
+/// 引擎沒處理的字母由 App 自己插入。
+func appType(_ characters: String, _ code: UInt16) -> Bool {
+    let handled = appKey(characters, code)
+    if !handled { app.document += characters }
+    return handled
+}
+controller.inputControllerWillClose()
+controller = LingxiInputController(client: app)
+app.document = ""
+_ = appKey("a", 0)
+_ = appKey(" ", 49)
+pump()
+appShift()
+let spacedLetter = appType("h", 4)
+let plainLetter = !appType("i", 34)
+appShift()
+_ = appKey("a", 0)
+_ = appKey(" ", 49)
+pump()
+let spaced = app.document
+let spaceOK = spacedLetter && plainLetter && spaced == "日 hi 日"
+controller.inputControllerWillClose()
+// 引擎吃掉的數字（空格＋5）：游標前仍是數字。
+let digitSession = ControllerTestHost.session(inputAllowed: { true })
+_ = try digitSession.handle(Request(type: "toggle"))
+let eaten = try digitSession.handle(Request(type: "key", key: "5", leftClass: "han"))
+let eatenDigitOK = eaten.handled && eaten.commit == " 5" && digitSession.digitPassed
+digitSession.reset()
+// 英文模式下引擎原地重啟，第一個鍵是快捷鍵：之後打字母仍是英文（#119）。
+controller = LingxiInputController(client: app)
+app.document = ""
+appShift()
+let englishBefore = !appType("h", 4)
+let restartFlag = URL(fileURLWithPath: CommandLine.arguments[7]).deletingLastPathComponent().appendingPathComponent("restart")
+_ = FileManager.default.createFile(atPath: restartFlag.path, contents: nil)
+let restartDeadline = Date(timeIntervalSinceNow: 10)
+while FileManager.default.fileExists(atPath: restartFlag.path), Date() < restartDeadline { Thread.sleep(forTimeInterval: 0.02) }
+_ = appKey("c", 8, flags: .command)
+let restartEnglishOK = englishBefore && !appType("i", 34) && app.marked.isEmpty && app.document == "hi"
+controller.inputControllerWillClose()
+let monitorsLeft = TestMouseMonitor.live
+let followOK = acceptOK && escOK && movedOK && clickOK && shortcutOK && palettesOK && lazyOK && spaceOK && eatenDigitOK &&
+    interruptOK && replacedOK && escMovedOK && mouseOK && restartEnglishOK && monitorsLeft == 0
+let followResult: [String: Any] = ["shown": hintShown ?? "", "chained": hintChained ?? "", "document": hintDocument,
+                                   "accept": acceptOK, "esc": escOK, "caret_moved": movedOK, "commit_composition": clickOK,
+                                   "shortcut": shortcutOK, "hide_palettes": palettesOK, "lazy_has_no_hint": lazyOK,
+                                   "spaced": spaced, "eaten_digit": eatenDigitOK, "interrupted": interruptedOK,
+                                   "unlearned": unlearned ?? "", "learned_control": learned ?? "", "same_offset_replaced": replacedOK,
+                                   "esc_then_moved": escMovedOK, "mouse_down": mouseOK, "monitors_left": monitorsLeft, "restart_keeps_english": restartEnglishOK]
+
 let passed = capsOK && compositionOK && coldOK && englishHintOK && chineseHintOK && coldHintOK && nativeOK && floatingOK && officeOK &&
-    simplifiedSwitchOK && digitBeforeOK && cangjieOK
+    simplifiedSwitchOK && digitBeforeOK && cangjieOK && followOK
 let output: [String: Any] = ["passed": passed, "floating": floatingOK, "floating_cases": floatingResult,
                           "digit_before": digitBeforeOK, "digit_before_cases": digitCases,
                           "cangjie": cangjieOK, "cangjie_cases": cangjieResult,
+                          "follow": followOK, "follow_cases": followResult,
                           "simplified_switch_composing": simplifiedSwitchOK, "simplified_switch_cases": simplifiedSwitchResult,
                           "symbol_menu_office": officeOK, "symbol_menu_cases": officeResult,
                           "caps_recovery": capsOK, "composition_preserved_once": compositionOK,

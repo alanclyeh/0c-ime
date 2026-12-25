@@ -228,12 +228,21 @@ final class EngineSession {
     private static var capsLockRequestSetting = false
     /// 這個行程還沒問到過設定時（剛登入的第一個 Caps Lock），引擎已在服務就同步問一次；還沒起來不為此等它（當 false，照舊送 mode）。
     var capsLockRequests: Bool {
+        loadCapabilities()
+        return Self.capsLockRequestSetting || Self.styleCapsLowerSetting
+    }
+    private func loadCapabilities() {
         refreshCapabilities()
         if !Self.settingsKnown, inputAllowed(), connection.ready(), let info = try? connection.call(Envelope(op: "health")).info {
             Self.update(from: info)
         }
-        return Self.capsLockRequestSetting || Self.styleCapsLowerSetting
     }
+    // 「自動加空格」開著（info 的 cjk_latin_space）：按鍵要帶 left_class。第一個鍵就要知道，取得方式同 capsLockRequests。
+    private static var cjkLatinSpaceSetting = false
+    var cjkLatinSpace: Bool { loadCapabilities(); return Self.cjkLatinSpaceSetting }
+    // 引擎會在送出後提示聯想（倉頡且「顯示中文補全提示」開著）：外殼送出後立刻確認並要提示。
+    private static var followHintSetting = false
+    var followHint: Bool { Self.followHintSetting }
     // 引擎是否認得 Ctrl＋標點的鍵名而且設定開著（#168，info 的 ctrl_punctuation）；更新方式同 vocabKeys。
     // 舊引擎沒有這個欄位，視為 false，Ctrl＋標點照舊交給 App。
     private static var ctrlPunctSetting = false
@@ -277,6 +286,8 @@ final class EngineSession {
         simplifiedHotkeySetting = info["simplified_hotkey"] == "true"
         outputSimplified = simplifiedLive && info["output_simplified"] == "true"
         modeSwitchHintSetting = info["mode_switch_hint"] != "false"
+        cjkLatinSpaceSetting = info["cjk_latin_space"] == "true"
+        followHintSetting = info["keyboard_layout"] == "cangjie" && info["chinese_completion"] != "false"
         // 候選字大小（#396，info 的 candidate_font_size）：面板下一次顯示時照新的字級排版；舊引擎沒有這一項時是標準 18。
         CandidateSize.fontSize = CandidateSize.fontSize(from: info)
         settingsKnown = true
@@ -324,7 +335,9 @@ final class EngineSession {
             if request.type == "key", !snapshot.handled {
                 digitPassed = Self.digitKey(request.key)
             } else if snapshot.commit?.isEmpty == false || request.type == "cancel" || request.type == "commit" {
-                digitPassed = false // 核心送出或放棄組字時已經清掉
+                // 核心送出或放棄組字時已經清掉。例外：帶 left_class 的鍵可能由核心吃掉、自己送出「空格＋數字」
+                // （取代交還 App），游標前仍是數字。
+                digitPassed = request.leftClass != nil && snapshot.commit?.utf8.last.map { (0x30...0x39).contains($0) } == true
             }
             return snapshot
         } catch { reset(); throw error }

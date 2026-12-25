@@ -261,3 +261,14 @@ func TestCangjieFollow(t *testing.T) {
 		return s.Handle
 	})
 }
+
+func TestCangjieSpace(t *testing.T) {
+	sessiontest.RunCangjieSpace(t, func(t *testing.T, latin, digits, autocomplete bool) func(proto.Request) proto.Snapshot {
+		lex, sys := sessiontest.Pinyin()
+		s := New(personal.NewModel(lex, sys))
+		s.SetLayout(layout.Cangjie)
+		s.CJKLatinSpace, s.CJKDigitSpace = latin, digits
+		s.EnglishAutocomplete = autocomplete
+		return s.Handle
+	})
+}

@@ -30,7 +30,9 @@ final class CandidatePanel {
     static var hints: [String] = []
     var choose: ((Int) -> Void)?
     var level = NSWindow.Level.popUpMenu
-    func orderOut(_ sender: Any?) {}
+    /// 畫面上的 Tab 補全提示（倉頡聯想）；收起面板就沒有。
+    static var suggestion: String?
+    func orderOut(_ sender: Any?) { Self.suggestion = nil }
     static var compositions: [String] = []
     /// 每次畫出的候選頁與反白（#283）：看方向鍵有沒有真的進到候選窗。
     static var candidates: [(page: Int, highlight: Int)] = []
@@ -40,6 +42,7 @@ final class CandidatePanel {
     static var notices: [String] = []
     func show(_ snapshot: Snapshot, at: NSRect, composition: Bool = false) {
         Self.items = snapshot.candidates?.items ?? []
+        Self.suggestion = snapshot.suggestion.flatMap { $0.isEmpty ? nil : $0 }
         Self.notices = snapshot.visibleNotices
         if composition { Self.compositions.append(snapshot.text) }
         if let list = snapshot.candidates { Self.candidates.append((list.page, list.highlight)) }
@@ -87,6 +90,12 @@ enum IdleKeyboard {
     static func flagsState(_: CGEventSourceStateID) -> CGEventFlags { [] }
     static func keyState(_: CGEventSourceStateID, key: CGKeyCode) -> Bool { false }
     static func secondsSinceLastEventType(_: CGEventSourceStateID, eventType: CGEventType) -> CFTimeInterval { .infinity }
+}
+/// 無頭測試收不到全域滑鼠事件：只數還掛著的監看，點擊由測試直接呼叫控制器的 hintClicked。
+enum TestMouseMonitor {
+    static var live = 0
+    static func add(matching: NSEvent.EventTypeMask, handler: @escaping (NSEvent) -> Void) -> Any? { live += 1; return NSObject() }
+    static func remove(_ monitor: Any) { live -= 1 }
 }
 enum ControllerTestHost {
     static var socketPath = CommandLine.arguments[1]

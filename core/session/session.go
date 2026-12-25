@@ -234,6 +234,7 @@ type Session struct {
 	pendingRecent      string
 	pendingSent        string                 // 待確認的 lastSent
 	digitLeft          bool                   // 游標前一個字是阿拉伯數字（#337，digit_before.go）；只在記憶體
+	leftClass          string                 // 游標前一個字的類別（proto.Request.LeftClass）；空字串是不知道
 	rerankCache        map[string]rerankEntry // 分段神經決策快取；提交／取消時清空
 	rerankMemo         map[int]segMemo        // 段級輸入摘要：輸入全同的段整段跳過（含 N-best）；提交／取消時清空
 	rerankMemoHits     int                    // rerankMemo 命中次數，只給測試確認打字時真的命中
@@ -441,6 +442,9 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 	if r.DigitBefore != nil && !s.composing() {
 		s.digitLeft = *r.DigitBefore // 外殼讀到的游標前一個字（#337）；組字中游標前是組字，不看
 	}
+	if !s.composing() {
+		s.leftClass = r.LeftClass // 組字中游標前是組字，沿用開始組字時的
+	}
 	s.model.SyncTime()
 	if r.Type != proto.Key {
 		s.mark = nil // 加詞的標示只跟著按鍵；滑鼠移動游標、切換模式等都取消
@@ -613,10 +617,16 @@ func (s *Session) Handle(r proto.Request) proto.Snapshot {
 			s.pendingContextID, s.pendingQuiet = uint64(s.rev+1), quiet
 		}
 	}
-	if commit != "" && (s.CJKLatinSpace || s.CJKDigitSpace) && !private {
-		// #273：整個送出的字串一起補，含 Shift＋字母送出組字再打的字母（commit()+k）與符號表直接送出的組字，
-		// 同輸出簡體字；commit() 已用原文學過、記好前文。#365：「我的片語」選進來的內容照原樣，內部不補。
-		commit = spaceCommit(commit, s.CJKLatinSpace, s.CJKDigitSpace, s.verbatimTexts())
+	if !private && (s.CJKLatinSpace || s.CJKDigitSpace) {
+		if !handled && r.Type == proto.Key {
+			handled, commit = s.takeSpacedKey(r.Key, commit)
+		}
+		if commit != "" {
+			// #273：整個送出的字串一起補，含 Shift＋字母送出組字再打的字母（commit()+k）與符號表直接送出的組字，
+			// 同輸出簡體字；commit() 已用原文學過、記好前文。#365：「我的片語」選進來的內容照原樣，內部不補。
+			commit = spaceCommit(commit, s.CJKLatinSpace, s.CJKDigitSpace, s.verbatimTexts())
+			commit = s.spaceAfterLeft(commit)
+		}
 	}
 	if !s.composing() {
 		s.verbatim = nil // 送出或取消之後：下一段組字裡手打的同樣文字照一般規則補

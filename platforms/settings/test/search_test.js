@@ -20,7 +20,7 @@ const width = {
 };
 // #365：自動加空格是三選一（關閉／中英文之間／中英文與數字之間）。
 const space = {
-  key: 'cjk-latin-space', label: '自動加空格', description: '送出時在中文與英文、數字之間補半形空格，只看同一次送出的字。',
+  key: 'cjk-latin-space', label: '自動加空格', description: '送出時在中文與英文、數字之間補半形空格；切換中英接著打，只有 macOS 會補。',
   values: ['off', 'on', 'all'], value: 'off', value_labels: { off: '關閉', on: '中英文之間', all: '中英文與數字之間' },
   value_hints: { on: '「用Python寫」送出「用 Python 寫」，數字旁不補。', all: '「第2版」送出「第 2 版」；沒在組字時打的數字不補。' },
   keywords: ['空白', '間距', '排版', '盤古'],

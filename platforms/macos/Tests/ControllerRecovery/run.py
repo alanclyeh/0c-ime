@@ -65,11 +65,17 @@ with tempfile.TemporaryDirectory(prefix="caps-", dir="/private/tmp") as temporar
     cangjie = root / "cangjie"
     cangjie.mkdir()
     (cangjie / "settings.json").write_text(json.dumps({"schema": 1, "keyboard_layout": "cangjie",
-        "mode_memory": "native", "start_mode": "zhuyin", "toggle_key": "right"}))
+        "mode_memory": "native", "start_mode": "zhuyin", "toggle_key": "right",
+        "cjk_latin_space": True, "cjk_digit_space": True}))
+    # 聯想用我的詞彙補完：送出「日月」提示「大」，接受後「月大」再提示「木」。
+    (cangjie / "vocab.json").write_text(json.dumps({"format": 1, "version": 1, "words": [
+        {"word": "日月大", "readings": ["ㄖˋ ㄩㄝˋ ㄉㄚˋ"], "source": "manual"},
+        {"word": "月大木", "readings": ["ㄩㄝˋ ㄉㄚˋ ㄇㄨˋ"], "source": "manual"}]}, ensure_ascii=False), encoding="utf-8")
     cangjie_target = str(cangjie / "engine.sock")
     cangjie_server = subprocess.Popen([sys.argv[1], "-socket", cangjie_target, "-data", sys.argv[2], "-user", str(cangjie / "user.json")],
                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    engines = ((server, target), (native_server, native_target), (cangjie_server, cangjie_target))
+    engines = [(server, target), (native_server, native_target), (cangjie_server, cangjie_target)]
+    restart_cangjie = cangjie / "restart"
     test = None
     workers = []
     faults = []
@@ -125,6 +131,16 @@ with tempfile.TemporaryDirectory(prefix="caps-", dir="/private/tmp") as temporar
                     cold_listener.listen()
                     ready.register(cold_listener, selectors.EVENT_READ)
                     cold_started = True
+                if restart_cangjie.exists():  # 測試要求引擎原地重啟；旗標消失表示新引擎已在服務
+                    stop_process(cangjie_server, True)
+                    pathlib.Path(cangjie_target).unlink(missing_ok=True)
+                    cangjie_server = subprocess.Popen(cangjie_server.args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    engines[2] = (cangjie_server, cangjie_target)
+                    while not pathlib.Path(cangjie_target).exists():
+                        if cangjie_server.poll() is not None or time.monotonic() > deadline:
+                            raise RuntimeError("restarted engine failed to start")
+                        time.sleep(0.02)
+                    restart_cangjie.unlink()
                 for key, _ in ready.select(timeout=0.05):
                     client, _ = key.fileobj.accept()
                     worker = threading.Thread(target=serve, args=(client,), daemon=True)

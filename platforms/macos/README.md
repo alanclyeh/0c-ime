@@ -109,6 +109,8 @@ tar -xzf 0c-<版本>-macos-arm64-preview.tar.gz && cd 0c-<版本>-macos-arm64-pr
 - 每個 InputMethodKit controller 有獨立 session，失焦／切換輸入法提交組字並關閉連線。維持 InputMethodKit 的預設滑鼠行為，點到組字區外時提交。
 - 引擎第一次輸入時自動啟動，所有連線結束後閒置約 300 秒退出（神經模型重新載入約數秒，期間以統計引擎服務）。IPC 每次交易上限 1 秒，訊框上限 1 MiB。
 - 前文：提交後下一段組字前，以 `selectedRange`／`attributedSubstring` 核對游標（無選取）前正是剛提交的文字，才請引擎採用；讀到的文字只比對、不送出。`ZUIN_DOCUMENT_CONTEXT=0` 讓外殼完全不追蹤，使用者設定用 `0c-update set document-context off`。
+- 倉頡聯想：引擎 `info` 的 `keyboard_layout` 是 `cangjie` 且 `chinese_completion` 不是 `false` 時，送出後下一輪主迴圈就做上面的核對並帶 `show_hint`，有提示就顯示在游標旁；下一個按鍵前的核對不帶。游標晚一步才更新的 App 沒有提示。確認過的前文（不論有沒有提示）在下一個鍵之前再核對，游標或前面的文字變了、按了快捷鍵就送 `context` `on:false` 中斷；App 結束組字時只在有變化時中斷。提示看得到時掛全域滑鼠監看，按下就收起。
+- 自動加空格：`info` 的 `cjk_latin_space` 為 `true` 時，沒在組字的每個有字按鍵（含英文模式）讀游標前最多 2 個 UTF-16 單位，只把類別 `left_class` 交給引擎。
 - 引擎斷線時，保留已顯示的組字為一般文字並放行當前按鍵；下一鍵開新 session。第一版沒有 Fcitx5 的組字重播，避免對回應遺失的提交自動重試。
 
 | 內容 | 路徑 |

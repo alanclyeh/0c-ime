@@ -136,17 +136,17 @@ type Request struct {
 	ContextID      uint64 `json:"context_id,omitempty"`
 	// ShowHint（只用於 context 且 On）：外殼會把這次回應的 suggestion 顯示出來。倉頡聯想只在這時提示，
 	// 免得沒畫提示的外殼讓 Tab 送出使用者看不到的字。舊外殼不送。
-	ShowHint bool `json:"show_hint,omitempty"`
-	Type           string `json:"type"`
-	Key            string `json:"key,omitempty"`
-	Symbol         string `json:"symbol,omitempty"`
-	Index          int    `json:"index,omitempty"`
-	Length         int    `json:"length,omitempty"`
-	To             int    `json:"to,omitempty"`
-	Word           string `json:"word,omitempty"`
-	On             bool   `json:"on,omitempty"`
-	Private        bool   `json:"private,omitempty"` // 平台標示密碼／敏感欄位；本次組字不學習
-	Columns        int    `json:"columns,omitempty"`
+	ShowHint bool   `json:"show_hint,omitempty"`
+	Type     string `json:"type"`
+	Key      string `json:"key,omitempty"`
+	Symbol   string `json:"symbol,omitempty"`
+	Index    int    `json:"index,omitempty"`
+	Length   int    `json:"length,omitempty"`
+	To       int    `json:"to,omitempty"`
+	Word     string `json:"word,omitempty"`
+	On       bool   `json:"on,omitempty"`
+	Private  bool   `json:"private,omitempty"` // 平台標示密碼／敏感欄位；本次組字不學習
+	Columns  int    `json:"columns,omitempty"`
 	// Restore 只用於 Toggle：外殼確認上一次切換之後沒有任何按鍵或其他操作（防誤觸的立即切回），
 	// 核心才把上次切到英文時清掉的未打完注音放回。舊外殼不送，切回時不還原。
 	Restore bool `json:"restore,omitempty"`
@@ -167,7 +167,20 @@ type Request struct {
 	// 記成選字模型的一個位元（見 rerank.Request.DigitBefore），不記數字本身。外殼看不到英數模式的按鍵時才需要送
 	// （Windows TSF 在開始組字的第一個按鍵讀）；其他外殼的英數按鍵都經過核心，由核心自己記。
 	DigitBefore *bool `json:"digit_before,omitempty"`
+	// LeftClass（倉頡聯想 6/7）：游標（無選取）前一個字的類別，給「自動加空格」跨越中英切換用；只送類別，不送字。
+	// 值是 LeftHan、LeftLatin、LeftDigit、LeftOther。外殼沒讀或讀不到時不帶（不認得的值同不帶），這時不補。
+	// 核心只在沒有組字時看，沿用到這段組字送出。帶了它的按鍵，核心可能改成吃掉並送出「空格＋那個字」。
+	// 何時送見 core/cangjie/association.md「自動加空格」。
+	LeftClass string `json:"left_class,omitempty"`
 }
+
+// Request.LeftClass 的值。
+const (
+	LeftHan   = "han"   // 漢字
+	LeftLatin = "latin" // 半形英文字母
+	LeftDigit = "digit" // 半形數字，或緊跟在半形數字後的半形 %
+	LeftOther = "other" // 其他：空白、換行、標點、全形英數、文件開頭……
+)
 
 // NearKey 是一次點按的鄰鍵假設。
 type NearKey struct {

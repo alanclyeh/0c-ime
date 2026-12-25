@@ -131,7 +131,7 @@ func TestCJKSpaceItem(t *testing.T) {
 			it.ValueLabels["off"] != "關閉" || it.ValueLabels["on"] != "中英文之間" || it.ValueLabels["all"] != "中英文與數字之間" {
 			t.Fatalf("設定程式的項目：%+v", it)
 		}
-		if it.Description != "送出時在中文與英文、數字之間補半形空格，只看同一次送出的字。" {
+		if it.Description != "送出時在中文與英文、數字之間補半形空格；切換中英接著打，只有 macOS 會補。" {
 			t.Fatalf("說明：%q", it.Description)
 		}
 		if _, ok := it.ValueHints["off"]; ok || !strings.Contains(it.ValueHints["on"], "「用 Python 寫」") || !strings.Contains(it.ValueHints["on"], "數字旁不補") ||
