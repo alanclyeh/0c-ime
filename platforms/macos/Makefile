@@ -215,7 +215,7 @@ $(BUILD)/live-test: Tests/Live/main.swift
 	@mkdir -p $(BUILD)
 	$(SWIFTC) $(SWIFTFLAGS) -framework AppKit -framework Carbon $^ -o $@
 
-test-live: $(BUILD)/live-test
+test-live: test-controller-recovery $(BUILD)/live-test
 	$(BUILD)/live-test
 
 # First install only. Updating a running input method needs a logout/relogin.

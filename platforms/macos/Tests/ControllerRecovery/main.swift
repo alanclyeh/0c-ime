@@ -118,6 +118,31 @@ func shiftTap(virtualKey: CGKeyCode = 60) {
     }
     Thread.sleep(forTimeInterval: 0.6) // past the duplicate-press window after a toggle
 }
+/// 實體鍵盤的快速單按：按下時 Shift 還按著，放開後不等重複事件的時間窗過去。
+func fastShiftTap(virtualKey: CGKeyCode) {
+    for flags: CGEventFlags in [.maskShift, []] {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: virtualKey, keyDown: true)!
+        event.type = .flagsChanged
+        event.flags = flags
+        event.timestamp = CGEventTimestamp(ProcessInfo.processInfo.systemUptime * 1_000_000_000)
+        IdleKeyboard.shiftHeld = !flags.isEmpty
+        _ = controller.handle(NSEvent(cgEvent: event)!, client: client)
+    }
+}
+/// 切過去、（打一個字、）馬上切回：回傳兩次切換的提示與之後是否還在中文。
+func fastShiftScenario(_ virtualKey: CGKeyCode, typing: Bool) -> (hints: [String], zhuyin: Bool) {
+    client = TextClient()
+    controller = LingxiInputController(client: client)
+    capsHeld = false
+    CandidatePanel.hints = []
+    fastShiftTap(virtualKey: virtualKey)
+    if typing { _ = input(caps: false) }
+    fastShiftTap(virtualKey: virtualKey)
+    let zhuyin = input(caps: false)
+    controller.inputControllerWillClose()
+    Thread.sleep(forTimeInterval: 0.6)
+    return (CandidatePanel.hints, zhuyin)
+}
 func nativeScenario(_ steps: [String]) -> [String: Any] {
     client = TextClient()
     controller = LingxiInputController(client: client)
@@ -150,6 +175,13 @@ let nativeCases: [([String], String)] = [
 ]
 var nativeResults: [[String: Any]] = []
 var nativeOK = true
+for (name, virtualKey) in [("right", CGKeyCode(60)), ("left", CGKeyCode(56))] {
+    for typing in [false, true] {
+        let result = fastShiftScenario(virtualKey, typing: typing)
+        nativeResults.append(["steps": "fast-\(name)-shift typing=\(typing)", "hints": result.hints, "zhuyin_after": result.zhuyin])
+        nativeOK = nativeOK && result.hints == ["英", "中"] && result.zhuyin
+    }
+}
 for (steps, want) in nativeCases {
     let result = nativeScenario(steps)
     nativeResults.append(result)

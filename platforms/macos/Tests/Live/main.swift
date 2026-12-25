@@ -108,7 +108,7 @@ func apply(_ overrides: [String: Any]) {
     var merged = userSettings
     let base: [String: Any] = [
         "keyboard_layout": "cangjie", "selection": "neural", "document_context": true, "chinese_completion": true,
-        "toggle_key": "right", "shift_tap_ms": 300, "personal_learning": true, "english_autocomplete": true,
+        "toggle_key": "both", "shift_tap_ms": 300, "personal_learning": true, "english_autocomplete": true,
         "cangjie_hide_rare": true, "cangjie_typo_guess": true, "space_selects": true, "selection_keys": "1234567890",
         "punctuation": false, "shift_symbol_halfwidth": false, "all_symbols_halfwidth": false, "output_simplified": false,
         "cjk_latin_space": false, "cjk_digit_space": false, "start_mode": "zhuyin", "mode_memory": "shared",
@@ -184,7 +184,15 @@ func key(_ code: CGKeyCode, _ flags: CGEventFlags = []) {
     wait(0.12)
 }
 
-/// 空白分隔的記號：SP、TAB、ESC、RS（單按右 Shift）、S:x（左 Shift＋x）、W（等一秒），其他逐字送。
+/// 單按一側 Shift；bit 是裝置相關的左右旗標。
+func tapShift(_ code: CGKeyCode, _ bit: UInt64) {
+    post(code, true, [.maskShift, CGEventFlags(rawValue: bit)])
+    wait(0.08)
+    post(code, false, [])
+    wait(0.4)
+}
+
+/// 空白分隔的記號：SP、TAB、ESC、RS／LS（單按右／左 Shift）、S:x（左 Shift＋x）、W（等一秒），其他逐字送。
 func type(_ keys: String) {
     for token in keys.split(separator: " ").map(String.init) {
         switch token {
@@ -192,11 +200,8 @@ func type(_ keys: String) {
         case "TAB": key(48)
         case "ESC": key(53)
         case "W": wait(1)
-        case "RS":
-            post(60, true, [.maskShift, CGEventFlags(rawValue: 0x4)])
-            wait(0.08)
-            post(60, false, [])
-            wait(0.4)
+        case "RS": tapShift(60, 0x4)
+        case "LS": tapShift(56, 0x2)
         default:
             if token.hasPrefix("S:") {
                 key(codes[token.last!]!, [.maskShift, CGEventFlags(rawValue: 0x2)])
@@ -380,9 +385,10 @@ delays.sort()
 report("送出延遲 p95 低於 100 ms", missing == 0 && delays[18] < 100, String(format: "中位數 %.0f ms，p95 %.0f ms，最大 %.0f ms，沒出字 %d 次", delays[10], delays[18], delays[19], missing))
 
 // 右 Shift：自動送出的 Shift 事件，系統回報的按住狀態與時間不準，幾秒內的第二下會被當成重複事件丟掉。
-// 所以每次切換之間隔久一點；「快速切過去再切回來」要用實體鍵盤確認（README.md）。
+// 所以每次切換之間隔久一點；「快速切過去再切回來」由 make test-controller-recovery 測（test-live 會一起跑）。
 apply([:])
 check("右 Shift：切英文再切回", "W W RS W abc W W RS W hqi SP", "abc我")
+check("左 Shift：切英文再切回", "W W LS W abc W W LS W hqi SP", "abc我")
 
 apply(["cjk_latin_space": true])
 check("自動加空格", "hqi SP W W RS W abc W W RS W hqi SP", "我 abc 我")
