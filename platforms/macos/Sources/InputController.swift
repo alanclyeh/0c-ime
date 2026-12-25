@@ -639,7 +639,8 @@ final class LingxiInputController: IMKInputController {
         // 引擎還沒起來就照冷啟動暫存。舊 session 裡沒有畫面上的東西，這個鍵也沒被處理過，不會重複提交；
         // 英文模式在新 session 先還原。沒這樣做時這個鍵原樣交給 App：句首的「5」加空白變成「5 」，↓ 也開不了候選。
         // 組字中斷線照下面的通則：畫面上的組字保留成文字、按鍵交還 App。
-        var restoreMode: Request?
+        // session 也可能已在別處丟掉（dropContext 等用 try? 送的請求碰到重啟），那時照保留的快照先還原英文模式。
+        var restoreMode = session.isOpen || snapshot?.composing == true ? nil : englishRestore
         var reopened = false
         while true {
             do {
@@ -650,9 +651,7 @@ final class LingxiInputController: IMKInputController {
                 return try perform(request)
             } catch EngineError.disconnected where !reopened && snapshot?.composing != true {
                 reopened = true
-                // Caps Lock 帶來的英文（#219）用 caps_lock 還原，關掉 Caps Lock 才會回到開啟前的模式。
-                if snapshot?.capsEnglish == true { restoreMode = Request(type: "caps_lock", on: true) }
-                else if snapshot?.mode == "english" { restoreMode = Request(type: "mode", on: true) }
+                restoreMode = englishRestore
                 NSLog("0c: engine restarted; reconnecting")
             } catch EngineError.starting {
                 if let mode = restoreMode { enqueue(mode, characters: nil, client: client) }
@@ -665,6 +664,13 @@ final class LingxiInputController: IMKInputController {
                 return fail(error, client: client)
             }
         }
+    }
+
+    /// 新 session 要先送的還原請求；保留的快照不是英文模式時 nil。
+    /// Caps Lock 帶來的英文（#219）用 caps_lock 還原，關掉 Caps Lock 才會回到開啟前的模式。
+    private var englishRestore: Request? {
+        if snapshot?.capsEnglish == true { return Request(type: "caps_lock", on: true) }
+        return snapshot?.mode == "english" ? Request(type: "mode", on: true) : nil
     }
 
     /// App 裡的組字只是候選窗開著時的佔位（#283），不是引擎的文字：結束時拿掉，不能當成文字送出。

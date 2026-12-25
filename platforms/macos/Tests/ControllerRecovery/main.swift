@@ -757,15 +757,27 @@ _ = try digitSession.handle(Request(type: "toggle"))
 let eaten = try digitSession.handle(Request(type: "key", key: "5", leftClass: "han"))
 let eatenDigitOK = eaten.handled && eaten.commit == " 5" && digitSession.digitPassed
 digitSession.reset()
+// 英文模式下引擎原地重啟，第一個鍵是快捷鍵：之後打字母仍是英文（#119）。
+controller = LingxiInputController(client: app)
+app.document = ""
+appShift()
+let englishBefore = !appType("h", 4)
+let restartFlag = URL(fileURLWithPath: CommandLine.arguments[7]).deletingLastPathComponent().appendingPathComponent("restart")
+_ = FileManager.default.createFile(atPath: restartFlag.path, contents: nil)
+let restartDeadline = Date(timeIntervalSinceNow: 10)
+while FileManager.default.fileExists(atPath: restartFlag.path), Date() < restartDeadline { Thread.sleep(forTimeInterval: 0.02) }
+_ = appKey("c", 8, flags: .command)
+let restartEnglishOK = englishBefore && !appType("i", 34) && app.marked.isEmpty && app.document == "hi"
+controller.inputControllerWillClose()
 let monitorsLeft = TestMouseMonitor.live
 let followOK = acceptOK && escOK && movedOK && clickOK && shortcutOK && palettesOK && lazyOK && spaceOK && eatenDigitOK &&
-    interruptOK && replacedOK && escMovedOK && mouseOK && monitorsLeft == 0
+    interruptOK && replacedOK && escMovedOK && mouseOK && restartEnglishOK && monitorsLeft == 0
 let followResult: [String: Any] = ["shown": hintShown ?? "", "chained": hintChained ?? "", "document": hintDocument,
                                    "accept": acceptOK, "esc": escOK, "caret_moved": movedOK, "commit_composition": clickOK,
                                    "shortcut": shortcutOK, "hide_palettes": palettesOK, "lazy_has_no_hint": lazyOK,
                                    "spaced": spaced, "eaten_digit": eatenDigitOK, "interrupted": interruptedOK,
                                    "unlearned": unlearned ?? "", "learned_control": learned ?? "", "same_offset_replaced": replacedOK,
-                                   "esc_then_moved": escMovedOK, "mouse_down": mouseOK, "monitors_left": monitorsLeft]
+                                   "esc_then_moved": escMovedOK, "mouse_down": mouseOK, "monitors_left": monitorsLeft, "restart_keeps_english": restartEnglishOK]
 
 let passed = capsOK && compositionOK && coldOK && englishHintOK && chineseHintOK && coldHintOK && nativeOK && floatingOK && officeOK &&
     simplifiedSwitchOK && digitBeforeOK && cangjieOK && followOK
