@@ -295,7 +295,7 @@ class SearchTests:
         width = by["item:shift-symbol-halfwidth"]
         self.assertEqual(width["value"], "所有符號鍵打半形")
         self.assertEqual(width["lines"], [["description", "注音模式的符號鍵打全形標點還是半形符號。"], ["options", "選項：Shift＋符號打半形、所有符號鍵打半形"]])
-        self.assertEqual(by["item:cjk-latin-space"]["lines"], [["description", "送出時在中文與英文、數字之間補半形空格，只看同一次送出的字。"]])
+        self.assertEqual(by["item:cjk-latin-space"]["lines"], [["description", "送出時在中文與英文、數字之間補半形空格；切換中英接著打，只有 macOS 會補。"]])
         self.assertEqual(by["item:cjk-latin-space"]["value"], "關閉")
         self.assertEqual(by["item:cjk-latin-space"]["spoken"], "目前：關閉")   # 報讀軟體唸的；「目前：」畫面上看不到
         self.assertLessEqual(self.js("document.querySelector('.result-value .sr-only').getBoundingClientRect().width"), 1)

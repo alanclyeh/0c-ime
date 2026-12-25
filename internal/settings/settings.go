@@ -1201,7 +1201,7 @@ const (
 // 「自動加空格」（#273、#365）；兩個選項各補哪裡在 valueHints，細節與限制在設定參考文件。
 const (
 	cjkSpaceLabel       = "自動加空格"
-	cjkSpaceDescription = "送出時在中文與英文、數字之間補半形空格，只看同一次送出的字。"
+	cjkSpaceDescription = "送出時在中文與英文、數字之間補半形空格；切換中英接著打，只有 macOS 會補。"
 )
 
 // zhuyinErrorHintDescription 是「打錯注音時提示」（#300）的說明：Windows、macOS 發提示音，Linux 的 Fcitx5、IBus

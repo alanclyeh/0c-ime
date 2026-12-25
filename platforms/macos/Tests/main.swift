@@ -210,6 +210,28 @@ func run() throws {
     }
     check(try encoded(Request(type: "key", key: "5"))["digit_before"] == nil, "no bit when nothing was read")
     check(try encoded(Request(type: "key", key: "5", digitBefore: false))["digit_before"] as? Bool == false, "false is sent")
+    // 自動加空格跨越中英切換：游標前一個字只分類（proto.Request.LeftClass），不送字。
+    func leftClass(_ text: String) -> String? {
+        let document = text as NSString
+        return CaretText.leftClass(selection: NSRange(location: document.length, length: 0),
+                                   read: { document.substring(with: $0) })
+    }
+    for (text, want) in [("", "other"), ("中", "han"), ("中𠮷", "han"), ("𠮷", "han"), ("\u{F900}", "han"), ("a", "latin"),
+                         ("中Z", "latin"), ("3", "digit"), ("3%", "digit"), ("%", "other"), ("a%", "other"), ("３", "other"),
+                         ("ａ", "other"), (" ", "other"), ("中\n", "other"), ("，", "other"), ("ㄅ", "other"), ("か", "other"),
+                         ("😀", "other")] {
+        check(leftClass(text) == want, "left class of \(text.debugDescription) is \(want)")
+    }
+    check(CaretText.leftClass(selection: NSRange(location: 1, length: 1), read: read) == nil &&
+          CaretText.leftClass(selection: NSRange(location: NSNotFound, length: 0), read: read) == nil &&
+          CaretText.leftClass(selection: NSRange(location: 2, length: 0), read: { _ in nil }) == nil,
+          "a selection, an unknown caret or unreadable text sends no class")
+    check(CaretText.leftClass(selection: NSRange(location: 2, length: 0), read: { $0.length == 1 ? "中" : nil }) == "han",
+          "one unit is read when two cannot be")
+    check(try encoded(Request(type: "key", key: "a"))["left_class"] == nil &&
+          encoded(Request(type: "key", key: "a", leftClass: "han"))["left_class"] as? String == "han", "left_class encoding")
+    check(try encoded(Request(type: "context", on: true))["show_hint"] == nil &&
+          encoded(Request(type: "context", on: true, showHint: true))["show_hint"] as? Bool == true, "show_hint encoding")
     for digit in [true, false] {
         let first = try session.handle(Request(type: "key", key: "5", digitBefore: digit))
         check(first.handled && first.composing && session.digitPassed == digit, "the engine takes digit_before \(digit)")

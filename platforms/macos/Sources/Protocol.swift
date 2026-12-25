@@ -13,11 +13,17 @@ struct Request: Codable {
     /// key：游標前一個字是不是阿拉伯數字（#337，proto.Request.DigitBefore）。外殼在開始組字的第一鍵讀到時才帶，
     /// 只有是／不是，不送那個字；nil（沒讀或讀不到）時沒有這個欄位，引擎照它自己記的。
     var digitBefore: Bool? = nil
+    /// context：外殼會把回應的 suggestion 畫出來（proto.Request.ShowHint）。倉頡聯想只在這時提示。
+    var showHint: Bool? = nil
+    /// key：游標前一個字的類別（proto.Request.LeftClass），給「自動加空格」用；只送類別，不送字。
+    var leftClass: String? = nil
     enum CodingKeys: String, CodingKey {
         case type, key, index, on, restore
         case contextEnabled = "context_enabled"
         case contextID = "context_id"
         case digitBefore = "digit_before"
+        case showHint = "show_hint"
+        case leftClass = "left_class"
     }
 }
 

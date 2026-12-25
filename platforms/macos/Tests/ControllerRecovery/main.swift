@@ -614,11 +614,109 @@ let cangjieResult: [String: Any] = ["typed": cangjieTyped, "english": cangjieEng
                                     "after_caps": cangjieAfterCaps, "hints": cangjieHints,
                                     "wildcard": [wildcardMarked, wildcardKey, client.inserted.joined()], "wildcard_notices": wildcardNotices]
 
+// 倉頡聯想（issue #41）與自動加空格跨越中英切換（issue #44）：真正的控制器與引擎，App 替身保存文件與游標。
+let app = CaretClient()
+func appKey(_ characters: String, _ code: UInt16, flags: NSEvent.ModifierFlags = []) -> Bool {
+    let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                                 windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                                 isARepeat: false, keyCode: code)!
+    return controller.handle(event, client: app)
+}
+/// 聯想在下一輪主迴圈才確認。
+func pump() { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
+func tab() -> Bool { appKey("\t", 48) }
+/// 新欄位打出「日」「月」，回傳提示。
+func sunMoon(pumping: Bool = true) -> String? {
+    controller.inputControllerWillClose()
+    controller = LingxiInputController(client: app)
+    app.document = ""
+    CandidatePanel.suggestion = nil
+    for (key, code) in [("a", 0), (" ", 49), ("b", 11), (" ", 49)] as [(String, UInt16)] {
+        _ = appKey(key, code)
+        if pumping { pump() }
+    }
+    return CandidatePanel.suggestion
+}
+let hintShown = sunMoon()
+let accepted = tab()
+pump()
+let hintChained = CandidatePanel.suggestion
+_ = tab()
+pump()
+let hintDocument = app.document
+let acceptOK = hintShown == "大" && accepted && hintChained == "木" && hintDocument == "日月大木" &&
+    CandidatePanel.suggestion == nil && !tab()
+let escShown = sunMoon()
+let escOK = escShown == "大" && appKey("\u{1b}", 53) && CandidatePanel.suggestion == nil && !tab() && app.document == "日月"
+// 游標悄悄移走（沒通知）：Tab 交給 App，不插到別處。
+let movedShown = sunMoon()
+app.document += "\n"
+let movedOK = movedShown == "大" && !tab() && CandidatePanel.suggestion == nil && app.document == "日月\n"
+// 到不了引擎的情況：App 結束組字（點到別處）、快捷鍵、系統收起面板。
+let clickShown = sunMoon()
+controller.commitComposition(app)
+let clickOK = clickShown == "大" && CandidatePanel.suggestion == nil && !tab() && app.document == "日月"
+let shortcutShown = sunMoon()
+let shortcutOK = shortcutShown == "大" && !appKey("c", 8, flags: .command) && CandidatePanel.suggestion == nil && !tab() &&
+    app.document == "日月"
+let palettesShown = sunMoon()
+controller.hidePalettes()
+let palettesOK = palettesShown == "大" && !tab() && app.document == "日月"
+// 下一個按鍵前的確認不帶 show_hint：沒畫出提示時 Tab 不能接受它。
+let unseen = sunMoon(pumping: false)
+let lazyOK = unseen == nil && !tab() && app.document == "日月"
+pump()
+// 自動加空格：中文之後切到英文打字母，引擎吃掉並送出「空格＋字母」；切回中文接著打也補。
+func appShift() {
+    for flags: CGEventFlags in [.maskShift, []] {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: 60, keyDown: true)!
+        event.type = .flagsChanged
+        event.flags = flags
+        event.timestamp = CGEventTimestamp(ProcessInfo.processInfo.systemUptime * 1_000_000_000)
+        _ = controller.handle(NSEvent(cgEvent: event)!, client: app)
+    }
+    Thread.sleep(forTimeInterval: 0.6)
+}
+/// 引擎沒處理的字母由 App 自己插入。
+func appType(_ characters: String, _ code: UInt16) -> Bool {
+    let handled = appKey(characters, code)
+    if !handled { app.document += characters }
+    return handled
+}
+controller.inputControllerWillClose()
+controller = LingxiInputController(client: app)
+app.document = ""
+_ = appKey("a", 0)
+_ = appKey(" ", 49)
+pump()
+appShift()
+let spacedLetter = appType("h", 4)
+let plainLetter = !appType("i", 34)
+appShift()
+_ = appKey("a", 0)
+_ = appKey(" ", 49)
+pump()
+let spaced = app.document
+let spaceOK = spacedLetter && plainLetter && spaced == "日 hi 日"
+controller.inputControllerWillClose()
+// 引擎吃掉的數字（空格＋5）：游標前仍是數字。
+let digitSession = ControllerTestHost.session(inputAllowed: { true })
+_ = try digitSession.handle(Request(type: "toggle"))
+let eaten = try digitSession.handle(Request(type: "key", key: "5", leftClass: "han"))
+let eatenDigitOK = eaten.handled && eaten.commit == " 5" && digitSession.digitPassed
+digitSession.reset()
+let followOK = acceptOK && escOK && movedOK && clickOK && shortcutOK && palettesOK && lazyOK && spaceOK && eatenDigitOK
+let followResult: [String: Any] = ["shown": hintShown ?? "", "chained": hintChained ?? "", "document": hintDocument,
+                                   "accept": acceptOK, "esc": escOK, "caret_moved": movedOK, "commit_composition": clickOK,
+                                   "shortcut": shortcutOK, "hide_palettes": palettesOK, "lazy_has_no_hint": lazyOK,
+                                   "spaced": spaced, "eaten_digit": eatenDigitOK]
+
 let passed = capsOK && compositionOK && coldOK && englishHintOK && chineseHintOK && coldHintOK && nativeOK && floatingOK && officeOK &&
-    simplifiedSwitchOK && digitBeforeOK && cangjieOK
+    simplifiedSwitchOK && digitBeforeOK && cangjieOK && followOK
 let output: [String: Any] = ["passed": passed, "floating": floatingOK, "floating_cases": floatingResult,
                           "digit_before": digitBeforeOK, "digit_before_cases": digitCases,
                           "cangjie": cangjieOK, "cangjie_cases": cangjieResult,
+                          "follow": followOK, "follow_cases": followResult,
                           "simplified_switch_composing": simplifiedSwitchOK, "simplified_switch_cases": simplifiedSwitchResult,
                           "symbol_menu_office": officeOK, "symbol_menu_cases": officeResult,
                           "caps_recovery": capsOK, "composition_preserved_once": compositionOK,

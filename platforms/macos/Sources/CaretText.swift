@@ -22,6 +22,21 @@ enum CaretText {
         return isDigit(unit)
     }
 
+    /// 游標前一個字的類別（proto.Request.LeftClass：han／latin／digit／other），給「自動加空格」用。文件開頭是
+    /// other；App 回報不出游標、有選取範圍或讀不到時 nil。讀兩個 UTF-16 單位（擴充區漢字佔兩個，% 要看前一個字），
+    /// 讀不到兩個再讀一個。
+    static func leftClass(selection: NSRange, read: (NSRange) -> String?) -> String? {
+        guard selection.location != NSNotFound, selection.length == 0 else { return nil }
+        if selection.location == 0 { return "other" }
+        guard let text = before(selection: selection, length: 2, read: read) ?? before(selection: selection, length: 1, read: read),
+              let last = text.unicodeScalars.last, last != "\u{FFFD}" else { return nil } // 只讀到半個代理對
+        if String(last).range(of: "\\p{Script=Han}", options: .regularExpression) != nil { return "han" }
+        func digit(_ c: Unicode.Scalar?) -> Bool { c.map { ("0"..."9").contains($0) } ?? false }
+        if ("a"..."z").contains(last) || ("A"..."Z").contains(last) { return "latin" }
+        if digit(last) || last == "%" && digit(text.unicodeScalars.dropLast().last) { return "digit" }
+        return "other"
+    }
+
     /// 半形 0–9 或全形 ０–９。
     static func isDigit(_ unit: UInt16) -> Bool { (0x30...0x39).contains(unit) || (0xFF10...0xFF19).contains(unit) }
 }

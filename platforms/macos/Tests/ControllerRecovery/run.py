@@ -65,7 +65,12 @@ with tempfile.TemporaryDirectory(prefix="caps-", dir="/private/tmp") as temporar
     cangjie = root / "cangjie"
     cangjie.mkdir()
     (cangjie / "settings.json").write_text(json.dumps({"schema": 1, "keyboard_layout": "cangjie",
-        "mode_memory": "native", "start_mode": "zhuyin", "toggle_key": "right"}))
+        "mode_memory": "native", "start_mode": "zhuyin", "toggle_key": "right",
+        "cjk_latin_space": True, "cjk_digit_space": True}))
+    # 聯想用我的詞彙補完：送出「日月」提示「大」，接受後「月大」再提示「木」。
+    (cangjie / "vocab.json").write_text(json.dumps({"format": 1, "version": 1, "words": [
+        {"word": "日月大", "readings": ["ㄖˋ ㄩㄝˋ ㄉㄚˋ"], "source": "manual"},
+        {"word": "月大木", "readings": ["ㄩㄝˋ ㄉㄚˋ ㄇㄨˋ"], "source": "manual"}]}, ensure_ascii=False), encoding="utf-8")
     cangjie_target = str(cangjie / "engine.sock")
     cangjie_server = subprocess.Popen([sys.argv[1], "-socket", cangjie_target, "-data", sys.argv[2], "-user", str(cangjie / "user.json")],
                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
