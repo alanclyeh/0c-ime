@@ -123,6 +123,9 @@ func TestCangjie(t *testing.T) {
 	sessiontest.RunCangjie(t, func(t *testing.T, opt sessiontest.CangjieOptions) func(proto.Request) proto.Snapshot {
 		flags := btoi(opt.PageSize9)<<3 | btoi(opt.ShiftHalfwidth)<<21 | btoi(opt.AllHalfwidth)<<22 | btoi(opt.Simplified)<<30
 		open := "s"
+		if opt.PageSize8 {
+			open = "s-page8"
+		}
 		if opt.HideRare {
 			open = "s-rare"
 		}
