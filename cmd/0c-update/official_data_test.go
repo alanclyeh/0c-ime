@@ -362,5 +362,8 @@ func TestKeepToggleKeyAfterImport(t *testing.T) {
 		if err != nil || wrote != tc.writes {
 			t.Fatalf("%s: wrote=%v %v", tc.name, wrote, err)
 		}
+		if s, err := settings.Load(filepath.Join(d.dest, settings.FileName)); wrote && (err != nil || s.ToggleKey != settings.ToggleBoth) {
+			t.Fatalf("%s: toggle_key=%q %v", tc.name, s.ToggleKey, err)
+		}
 	}
 }
