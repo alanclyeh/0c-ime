@@ -18,7 +18,13 @@ func TestTextsUseProductName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, text := range map[string]string{"docs": w.Body.String(), "openapi": string(spec), "mcp": mcpInstructions} {
+	denied := httptest.NewRecorder()
+	(&Server{}).data(nil)(denied, httptest.NewRequest("GET", "/v1/status", nil))
+	info, err := json.Marshal((&Server{}).rpc(rpcRequest{Method: "initialize"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"docs": w.Body.String(), "openapi": string(spec), "401": denied.Body.String(), "initialize": string(info)} {
 		if !strings.Contains(text, product.Title) {
 			t.Errorf("%s 沒有 %q", name, product.Title)
 		}

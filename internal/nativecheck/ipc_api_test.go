@@ -21,6 +21,7 @@ import (
 	"github.com/0c-biggo/0c-ime/core/proto"
 	"github.com/0c-biggo/0c-ime/core/vocab"
 	"github.com/0c-biggo/0c-ime/internal/datapack"
+	"github.com/0c-biggo/0c-ime/internal/product"
 	"github.com/0c-biggo/0c-ime/internal/vocabapi"
 	"github.com/0c-biggo/0c-ime/internal/vocabtest"
 )
@@ -177,7 +178,9 @@ func TestIPCAPIReplay(t *testing.T) {
 	var store json.RawMessage
 	for i, q := range steps {
 		reply := h.call(q.path, q.body, q.code)
-		if !reflect.DeepEqual(comparableAPI(t, golden[i].Reply), comparableAPI(t, reply)) {
+		// 固定答案寫的是沿用官方名稱的平台；macOS 換成自家名稱再比。
+		want := strings.NewReplacer("靈犀注音（注音輸入法）", product.Title+"（"+product.Kind+"）", "靈犀注音", product.Title).Replace(string(golden[i].Reply))
+		if !reflect.DeepEqual(comparableAPI(t, []byte(want)), comparableAPI(t, reply)) {
 			t.Fatalf("第 %d 步 %s 預期 %.600s C %.600s", i, q.path, golden[i].Reply, reply)
 		}
 		if golden[i].Store != nil {
