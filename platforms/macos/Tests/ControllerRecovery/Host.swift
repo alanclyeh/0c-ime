@@ -91,6 +91,12 @@ enum IdleKeyboard {
     static func keyState(_: CGEventSourceStateID, key: CGKeyCode) -> Bool { false }
     static func secondsSinceLastEventType(_: CGEventSourceStateID, eventType: CGEventType) -> CFTimeInterval { .infinity }
 }
+/// 無頭測試收不到全域滑鼠事件：只數還掛著的監看，點擊由測試直接呼叫控制器的 hintClicked。
+enum TestMouseMonitor {
+    static var live = 0
+    static func add(matching: NSEvent.EventTypeMask, handler: @escaping (NSEvent) -> Void) -> Any? { live += 1; return NSObject() }
+    static func remove(_ monitor: Any) { live -= 1 }
+}
 enum ControllerTestHost {
     static var socketPath = CommandLine.arguments[1]
     static func session(inputAllowed: @escaping () -> Bool) -> EngineSession {

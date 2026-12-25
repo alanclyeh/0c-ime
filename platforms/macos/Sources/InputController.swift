@@ -17,8 +17,9 @@ final class LingxiInputController: IMKInputController {
     }()
     private var snapshot: Snapshot? {
         didSet {
-            hintCaret = nil // 換了快照，畫面上的聯想提示就不在了
+            endHint() // 換了快照，畫面上的聯想提示就不在了
             guard snapshot == nil else { return }
+            confirmed = nil // session 跟著重設，引擎那邊沒有前文了
             shownMarked = nil
             // 重設、失焦、改插入文字：下一段組字重新決定要不要浮動（#84）。
             floating.compositionEnded()
@@ -29,9 +30,14 @@ final class LingxiInputController: IMKInputController {
     private var rendering = false
     // 最近一次提交的代號與文字：下一段組字前確認游標仍緊接其後，才請引擎以它作為前文。
     private var pendingContext: (id: UInt64, text: String)?
-    // 倉頡聯想：等下一輪主迴圈確認的送出代號；畫面上有提示時，提示出現時的游標位置。
+    // 倉頡聯想：等下一輪主迴圈確認的送出代號。
     private var hintPending: UInt64?
-    private var hintCaret: NSRange?
+    // 立刻確認過的前文與當時的游標（不論有沒有提示）。引擎留著它直到下一次送出、開始組字或收到 context on:false，
+    // 所以沒在組字時的下一個鍵之前要核對，不符就讓引擎丟掉。
+    private var confirmed: (text: String, caret: NSRange)?
+    // 提示看得到時的全域滑鼠監看：nil 表示畫面上沒有提示。
+    private var hintMonitor: Any?
+    deinit { endHint() }
     private let replacement = NSRange(location: NSNotFound, length: 0)
     // 引擎冷啟動期間暫存的請求（含原始字元，引擎不處理時補送給 App），連上後依序重送。
     private let queued = RequestQueue()
@@ -157,8 +163,9 @@ final class LingxiInputController: IMKInputController {
         rightShift.otherKey()
         leftShift.otherKey()
         toggleArmed = false // 交還 App 的快捷鍵與未對應的按鍵也算切換之後的操作
-        // 游標在提示出現後悄悄移動（沒通知的點選）：送鍵之前先收起，Tab 才不會插到別處。
-        if let shown = hintCaret, client.selectedRange() != shown { dismissFollowHint(client) }
+        // 游標在送出後悄悄移動（沒通知的點選、同一位置的另一個欄位）：送鍵之前先讓引擎丟掉前文與提示，
+        // Tab 才不會插到別處，之後送出的字也不會接著舊的那段學習。
+        if snapshot?.composing != true, confirmedMoved(client) { dropContext(client) }
         // 用快捷鍵切換簡體字（#192）：設定開著（引擎回報 simplified_hotkey）時吃掉 ⌃⇧F11，跟選單的「輸出簡體字」同一條路：
         // 組字不動、游標旁提示「已切換為輸出簡體字／繁體字」，選單打勾跟著變。設定關閉或舊引擎時照一般快捷鍵交給 App。
         if KeyMapping.simplifiedHotkey(code: event.keyCode, modifiers: event.modifierFlags), session.simplifiedHotkey {
@@ -179,8 +186,9 @@ final class LingxiInputController: IMKInputController {
         guard let key = KeyMapping.key(code: event.keyCode, characters: event.characters,
                                        modifiers: event.modifierFlags, vocabKeys: session.vocabKeys,
                                        styleShiftSpace: session.styleShiftSpace, capsLower: session.styleCapsLower) else {
-            dismissFollowHint(client) // 快捷鍵與未對應的鍵到不了引擎
             if !flushQueuedEnglish(to: client) { commitNow(client) }
+            // 快捷鍵與未對應的鍵到不了引擎；貼上等在 keydown 之後才改文字，事後核對看不出來，一律中斷。
+            if session.followHint { dropContext(client) }
             forgetDigit(client) // ⌘V 等快捷鍵之後游標前不一定還是數字（#337）
             return false
         }
@@ -328,7 +336,8 @@ final class LingxiInputController: IMKInputController {
         defer { ShellStats.shared.noteStall("commit", since: started) }
         toggleArmed = false // 點到別處等由系統結束組字的時機；沒有組字時也不再放回注音
         guard let client = sender as? IMKTextInput else { return }
-        dismissFollowHint(client)
+        // 有些 App 插字後立刻呼叫這裡，游標和前面的文字沒變就不中斷。
+        if snapshot?.composing != true, confirmedMoved(client) { dropContext(client) }
         forgetDigit(client) // 點到別處：游標不一定還在剛打的數字後面（#337）；組字中由下面的送出清掉
         let composing = snapshot?.composing == true && queued.isEmpty && !queued.isProcessing
         let shown = shownMarked?.text.string
@@ -369,7 +378,7 @@ final class LingxiInputController: IMKInputController {
     }
 
     override func hidePalettes() {
-        if let client = client() { dismissFollowHint(client) } // 提示看不見了，Tab 不能再接受它
+        if hintMonitor != nil, let client = client() { dropContext(client) } // 提示看不見了，Tab 不能再接受它
         panel.orderOut(nil)
     }
     override func inputControllerWillClose() {
@@ -399,24 +408,56 @@ final class LingxiInputController: IMKInputController {
     // shortcut: 游標晚於下一輪主迴圈才更新的 App 沒有提示（pendingContext 留給下一鍵前的確認），要支援時改成延遲重試。
     private func showFollowHint(_ client: IMKTextInput) {
         guard !queued.isProcessing, queued.isEmpty, !rendering, snapshot?.composing != true,
-              !bypassSecureInput(client), let pending = pendingContext, pending.id == hintPending, session.isOpen,
-              CaretText.before(selection: client.selectedRange(), length: (pending.text as NSString).length,
-                               read: { client.attributedSubstring(from: $0)?.string }) == pending.text
+              !bypassSecureInput(client), let pending = pendingContext, pending.id == hintPending, session.isOpen
         else { return }
+        let caret = client.selectedRange()
+        guard textBefore(caret, matching: pending.text, client) else { return }
         pendingContext = nil
         let request = Request(type: "context", on: true, contextID: pending.id, showHint: true)
-        guard let next = try? queued.perform({ try session.handle(request) }), next.suggestion?.isEmpty == false else { return }
+        guard let next = try? queued.perform({ try session.handle(request) }) else { return }
+        confirmed = (pending.text, caret)
+        guard next.suggestion?.isEmpty == false else { return }
         snapshot = next
-        hintCaret = client.selectedRange()
         showPanel(next, client: client)
+        hintMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
+            [weak self] _ in self?.hintClicked()
+        }
     }
 
-    /// 收起聯想提示。引擎收到任何下一個請求就丟掉提示、render 換掉面板，這裡只給到不了引擎的情況。
-    private func dismissFollowHint(_ client: IMKTextInput) {
-        guard hintCaret != nil else { return }
-        hintCaret = nil
-        panel.orderOut(nil)
+    /// 提示看得到時在 App 裡按下滑鼠：同一個欄位裡點別處 IMKit 不會通知，游標此刻還沒移動，直接中斷。
+    func hintClicked() {
+        guard hintMonitor != nil, let client = client() else { return }
+        dropContext(client)
+    }
+
+    private func endHint() {
+        guard let monitor = hintMonitor else { return }
+        hintMonitor = nil
+        NSEvent.removeMonitor(monitor)
+    }
+
+    private func textBefore(_ selection: NSRange, matching text: String, _ client: IMKTextInput) -> Bool {
+        CaretText.before(selection: selection, length: (text as NSString).length,
+                         read: { client.attributedSubstring(from: $0)?.string }) == text
+    }
+
+    /// 確認過的前文是否已不在游標前（游標移動、文字改了、讀不到）。沒有確認過時是 false。
+    private func confirmedMoved(_ client: IMKTextInput) -> Bool {
+        guard let confirmed, !bypassSecureInput(client) else { return false }
+        let selection = client.selectedRange()
+        return selection != confirmed.caret || !textBefore(selection, matching: confirmed.text, client)
+    }
+
+    /// 讓引擎丟掉已確認的前文與聯想提示（context on:false）。其他請求與 render 自己會處理提示，
+    /// 這裡給到不了引擎、或引擎看不出來的情況。
+    private func dropContext(_ client: IMKTextInput) {
+        if hintMonitor != nil {
+            endHint()
+            panel.orderOut(nil)
+        }
         guard !queued.isProcessing, queued.isEmpty, !rendering, !bypassSecureInput(client) else { return }
+        confirmed = nil
+        guard session.isOpen else { return }
         _ = try? queued.perform { try session.handle(Request(type: "context", on: false)) }
     }
 
@@ -693,6 +734,7 @@ final class LingxiInputController: IMKInputController {
         let wasComposing = snapshot?.composing == true
         snapshot = next
         EngineSession.note(next) // 「輸出簡體字」在別處切換後跟上（#169）
+        if !next.text.isEmpty { confirmed = nil } // 開始組字（第一鍵之前已核對過）
         if next.bell == true {
             NSSound.beep() // 打錯注音時提示（#300）：系統的提示音（NSBeep），照使用者的音效設定
             NSLog("0c: bell")
@@ -709,6 +751,7 @@ final class LingxiInputController: IMKInputController {
         let now = ProcessInfo.processInfo.systemUptime
         if let commit = next.commit, !commit.isEmpty {
             shownMarked = nil // insertText 取代了 App 裡的組字
+            confirmed = nil // 新的送出另外確認
             var range = leftoverRange(client) ?? replacement
             // 浮動組字送出一個字（#84）：App 裡沒有組字時，Chromium 把只有一個 UTF-16 單位的文字當成這個按鍵打出的字元，
             // 跟在原本的按鍵後面送給網頁；網頁攔下那個鍵（搜尋框按 Enter 開啟結果時 preventDefault）字就不見了。

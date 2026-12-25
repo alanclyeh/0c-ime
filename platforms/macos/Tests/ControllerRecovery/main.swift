@@ -625,17 +625,48 @@ func appKey(_ characters: String, _ code: UInt16, flags: NSEvent.ModifierFlags =
 /// 聯想在下一輪主迴圈才確認。
 func pump() { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
 func tab() -> Bool { appKey("\t", 48) }
-/// 新欄位打出「日」「月」，回傳提示。
-func sunMoon(pumping: Bool = true) -> String? {
+func freshField() {
     controller.inputControllerWillClose()
     controller = LingxiInputController(client: app)
     app.document = ""
     CandidatePanel.suggestion = nil
-    for (key, code) in [("a", 0), (" ", 49), ("b", 11), (" ", 49)] as [(String, UInt16)] {
-        _ = appKey(key, code)
-        if pumping { pump() }
-    }
+}
+/// 打一個單一字根的字（a 日、b 月、k 大、w 田、p 心），回傳提示。
+func radical(_ key: String, _ code: UInt16, pumping: Bool = true) -> String? {
+    _ = appKey(key, code)
+    _ = appKey(" ", 49)
+    if pumping { pump() }
     return CandidatePanel.suggestion
+}
+// 送出後沒有提示，前文也已經確認：之後游標前的文字變了或按了快捷鍵，兩次送出不能接在一起。
+// 接在一起時會提示「大」（詞彙「日月大」），重複幾次後「日」之後還會提示學到的「月」。
+var interruptedOK = true
+for _ in 0..<8 {
+    for shortcut in [false, true] {
+        freshField()
+        let first = radical("a", 0)
+        if shortcut { _ = appKey("v", 9, flags: .command) } // 貼上在 keydown 之後才改文字
+        else { app.document = "x" } // 游標位置相同，前面的字不同
+        let second = radical("b", 11)
+        interruptedOK = interruptedOK && first == nil && second == nil
+    }
+}
+freshField()
+let unlearned = radical("a", 0)
+// 對照組：沒有中斷時同樣的次數學得起來，上面的檢查才有意義。
+for _ in 0..<8 {
+    freshField()
+    _ = radical("w", 13)
+    _ = radical("p", 35)
+}
+freshField()
+let learned = radical("w", 13)
+let interruptOK = interruptedOK && unlearned == nil && learned == "心"
+/// 新欄位打出「日」「月」，回傳提示。
+func sunMoon(pumping: Bool = true) -> String? {
+    freshField()
+    _ = radical("a", 0, pumping: pumping)
+    return radical("b", 11, pumping: pumping)
 }
 let hintShown = sunMoon()
 let accepted = tab()
@@ -652,10 +683,31 @@ let escOK = escShown == "大" && appKey("\u{1b}", 53) && CandidatePanel.suggesti
 let movedShown = sunMoon()
 app.document += "\n"
 let movedOK = movedShown == "大" && !tab() && CandidatePanel.suggestion == nil && app.document == "日月\n"
-// 到不了引擎的情況：App 結束組字（點到別處）、快捷鍵、系統收起面板。
-let clickShown = sunMoon()
+// 同一個游標位置換了文字（另一個欄位）：Tab 不能插進去。
+let replacedShown = sunMoon()
+app.document = "火水"
+let replacedOK = replacedShown == "大" && !tab() && CandidatePanel.suggestion == nil && app.document == "火水"
+// Esc 之後引擎仍記著前文：游標前的文字變了，下一個字不能接著它提示。
+let escMovedShown = sunMoon()
+_ = appKey("\u{1b}", 53)
+app.document = "xx"
+let escMovedOK = escMovedShown == "大" && radical("k", 40) == nil
+// 同一欄位點別處（全域滑鼠監看）：收起提示並移除監看。
+let mouseShown = sunMoon()
+let monitorsShown = TestMouseMonitor.live
+controller.hintClicked()
+let mouseOK = mouseShown == "大" && monitorsShown == 1 && TestMouseMonitor.live == 0 && CandidatePanel.suggestion == nil &&
+    !tab() && app.document == "日月"
+// App 插字後立刻呼叫 commitComposition：沒有變化時提示留著；游標或文字變了才收起。
+let sameShown = sunMoon()
 controller.commitComposition(app)
-let clickOK = clickShown == "大" && CandidatePanel.suggestion == nil && !tab() && app.document == "日月"
+let sameKept = sameShown == "大" && CandidatePanel.suggestion == "大" && tab() && app.document == "日月大"
+let clickShown = sunMoon()
+app.document += "\n"
+controller.commitComposition(app)
+let clickOK = sameKept && clickShown == "大" && CandidatePanel.suggestion == nil && TestMouseMonitor.live == 0 && !tab() &&
+    app.document == "日月\n"
+// 到不了引擎的情況：快捷鍵、系統收起面板。
 let shortcutShown = sunMoon()
 let shortcutOK = shortcutShown == "大" && !appKey("c", 8, flags: .command) && CandidatePanel.suggestion == nil && !tab() &&
     app.document == "日月"
@@ -705,11 +757,15 @@ _ = try digitSession.handle(Request(type: "toggle"))
 let eaten = try digitSession.handle(Request(type: "key", key: "5", leftClass: "han"))
 let eatenDigitOK = eaten.handled && eaten.commit == " 5" && digitSession.digitPassed
 digitSession.reset()
-let followOK = acceptOK && escOK && movedOK && clickOK && shortcutOK && palettesOK && lazyOK && spaceOK && eatenDigitOK
+let monitorsLeft = TestMouseMonitor.live
+let followOK = acceptOK && escOK && movedOK && clickOK && shortcutOK && palettesOK && lazyOK && spaceOK && eatenDigitOK &&
+    interruptOK && replacedOK && escMovedOK && mouseOK && monitorsLeft == 0
 let followResult: [String: Any] = ["shown": hintShown ?? "", "chained": hintChained ?? "", "document": hintDocument,
                                    "accept": acceptOK, "esc": escOK, "caret_moved": movedOK, "commit_composition": clickOK,
                                    "shortcut": shortcutOK, "hide_palettes": palettesOK, "lazy_has_no_hint": lazyOK,
-                                   "spaced": spaced, "eaten_digit": eatenDigitOK]
+                                   "spaced": spaced, "eaten_digit": eatenDigitOK, "interrupted": interruptedOK,
+                                   "unlearned": unlearned ?? "", "learned_control": learned ?? "", "same_offset_replaced": replacedOK,
+                                   "esc_then_moved": escMovedOK, "mouse_down": mouseOK, "monitors_left": monitorsLeft]
 
 let passed = capsOK && compositionOK && coldOK && englishHintOK && chineseHintOK && coldHintOK && nativeOK && floatingOK && officeOK &&
     simplifiedSwitchOK && digitBeforeOK && cangjieOK && followOK
