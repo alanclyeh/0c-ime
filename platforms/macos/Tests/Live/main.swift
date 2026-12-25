@@ -12,6 +12,8 @@ let settingsFile = support.appendingPathComponent("settings.json")
 let userFile = support.appendingPathComponent("user.json")
 let work = FileManager.default.temporaryDirectory.appendingPathComponent("0cj-live-\(getpid())")
 let document = work.appendingPathComponent("0cj-live.txt")
+// 原本的設定與詞庫先複製到這裡，全部放回後才刪掉；程式被強制結束時可以手動救回。
+let backup = support.appendingPathComponent("live-test-backup")
 
 func wait(_ s: Double) { RunLoop.current.run(until: Date(timeIntervalSinceNow: s)) }
 
@@ -22,30 +24,75 @@ func inputSource(_ id: String) -> TISInputSource? {
 }
 func currentSource() -> TISInputSource { TISCopyCurrentKeyboardInputSource().takeRetainedValue() }
 
-/// 停掉 0cj 自己的引擎；外殼會在下一個按鍵重新啟動它，啟動後是中文模式並重讀設定。
-func stopEngine() {
+@discardableResult
+func run(_ path: String, _ arguments: [String]) -> Int32 {
     let p = Process()
-    p.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
-    p.arguments = ["-f", "Input Methods/0cj.app/Contents/MacOS/0c-server"]
-    try? p.run()
+    p.executableURL = URL(fileURLWithPath: path)
+    p.arguments = arguments
+    p.standardOutput = FileHandle.nullDevice
+    do { try p.run() } catch { return -1 }
     p.waitUntilExit()
-    wait(1)
+    return p.terminationStatus
 }
 
-var originals: [URL: Data] = [:]
+let engine = "Input Methods/0cj.app/Contents/MacOS/0c-server"
+
+/// 停掉 0cj 自己的引擎並等它存完檔結束；外殼會在下一個按鍵重新啟動它。
+@discardableResult
+func stopEngine() -> Bool {
+    run("/usr/bin/pkill", ["-f", engine])
+    for _ in 0..<100 {
+        if run("/usr/bin/pgrep", ["-f", engine]) != 0 { return true }
+        wait(0.1)
+    }
+    return false
+}
+
+var originals: [URL: Data?] = [:]
 var previousSource: TISInputSource?
 var startedTextEdit = false
+var opened = false
+var restored: Bool?
 
-/// 不論通過、失敗或中斷都要跑：關掉自己開的文件，放回設定、個人資料與輸入法。
-func restore() {
-    let script = "tell application \"TextEdit\" to close (every document whose name is \"\(document.lastPathComponent)\") saving no"
-    NSAppleScript(source: script)?.executeAndReturnError(nil)
-    if startedTextEdit { NSRunningApplication.runningApplications(withBundleIdentifier: textEdit).first?.terminate() }
-    stopEngine()
-    for (url, data) in originals { try? data.write(to: url, options: .atomic) }
-    originals = [:]
+/// 我們的文件是否還開著。
+func documentOpen() -> Bool {
+    NSRunningApplication.runningApplications(withBundleIdentifier: textEdit).contains { running in
+        let windows = attribute(AXUIElementCreateApplication(running.processIdentifier), "AXWindows") as? [AXUIElement] ?? []
+        return windows.contains { (attribute($0, "AXDocument") as? String)?.hasSuffix(document.lastPathComponent) == true }
+    }
+}
+
+/// 不論通過、失敗或中斷都要跑：先放回資料與輸入法，再關自己開的文件。回傳是否全部做到。
+@discardableResult
+func restore() -> Bool {
+    if let done = restored { return done }
+    restored = false
+    var ok = true
+    if !originals.isEmpty {
+        if !stopEngine() { print("引擎沒有結束"); ok = false }
+        for (url, data) in originals {
+            do {
+                if let data { try data.write(to: url, options: .atomic) }
+                else if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            } catch { print("放不回 \(url.path)：\(error)"); ok = false }
+        }
+        // 寫檔期間若有按鍵叫起引擎，它讀到的可能是測試資料：強制結束，不讓它存檔。
+        run("/usr/bin/pkill", ["-KILL", "-f", engine])
+        if ok { try? FileManager.default.removeItem(at: backup) }
+        else { print("原本的檔案留在 \(backup.path)，請手動複製回去。") }
+    }
     if let s = previousSource { TISSelectInputSource(s) }
+    if opened {
+        let script = "tell application \"TextEdit\" to close (every document whose name is \"\(document.lastPathComponent)\") saving no"
+        var error: NSDictionary?
+        NSAppleScript(source: script)?.executeAndReturnError(&error)
+        wait(1)
+        if documentOpen() { print("測試文件沒有關掉（需要「自動化」權限控制文字編輯）：\(error?[NSAppleScript.errorMessage] ?? "")"); ok = false }
+        else if startedTextEdit { NSRunningApplication.runningApplications(withBundleIdentifier: textEdit).first?.terminate() }
+    }
     try? FileManager.default.removeItem(at: work)
+    restored = ok
+    return ok
 }
 
 func abort_(_ message: String) -> Never {
@@ -63,12 +110,13 @@ func apply(_ overrides: [String: Any]) {
         "keyboard_layout": "cangjie", "selection": "neural", "document_context": true, "chinese_completion": true,
         "toggle_key": "right", "shift_tap_ms": 300, "personal_learning": true, "english_autocomplete": true,
         "cangjie_hide_rare": true, "cangjie_typo_guess": true, "space_selects": true, "selection_keys": "1234567890",
+        "punctuation": false, "shift_symbol_halfwidth": false, "all_symbols_halfwidth": false, "output_simplified": false,
         "cjk_latin_space": false, "cjk_digit_space": false, "start_mode": "zhuyin", "mode_memory": "shared",
     ]
     for (k, v) in base.merging(overrides, uniquingKeysWith: { _, new in new }) { merged[k] = v }
     merged.removeValue(forKey: "input_profile")
     try! JSONSerialization.data(withJSONObject: merged, options: .prettyPrinted).write(to: settingsFile, options: .atomic)
-    stopEngine()
+    if !stopEngine() { abort_("引擎沒有結束") }
     // 第一個按鍵讓外殼啟動引擎；打一碼再取消，等字典和模型載好。
     key(0)
     wait(4)
@@ -113,10 +161,6 @@ func textArea() -> AXUIElement {
 
 func text() -> String { attribute(textArea(), "AXValue") as? String ?? "" }
 
-func windowCount() -> Int {
-    (attribute(AXUIElementCreateApplication(app.processIdentifier), "AXWindows") as? [AXUIElement])?.count ?? 0
-}
-
 // MARK: 按鍵
 
 let codes: [Character: CGKeyCode] = [
@@ -127,7 +171,7 @@ let codes: [Character: CGKeyCode] = [
 let source = CGEventSource(stateID: .hidSystemState)
 
 func post(_ code: CGKeyCode, _ down: Bool, _ flags: CGEventFlags) {
-    guard ourWindow() != nil else { abort_("前景不是測試視窗") }
+    if down { guard ourWindow() != nil else { abort_("前景不是測試視窗") } }
     let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)!
     event.flags = flags
     event.post(tap: .cghidEventTap)
@@ -210,13 +254,28 @@ func check(_ name: String, _ keys: String, _ want: String) {
 
 guard AXIsProcessTrusted() else { print("這個終端機沒有「輔助使用」權限"); exit(2) }
 guard let mode = inputSource(inputMode) else { print("0cj 沒有啟用"); exit(2) }
+if FileManager.default.fileExists(atPath: backup.path) {
+    print("上次沒有放回原本的檔案。請把 \(backup.path) 裡的檔案複製回 \(support.path)，刪掉這個資料夾後再跑。")
+    exit(2)
+}
+// 先讓引擎存檔結束，備份到的詞庫才是最新的。
+guard stopEngine() else { print("引擎沒有結束"); exit(2) }
 guard let settingsData = try? Data(contentsOf: settingsFile),
       let parsed = try? JSONSerialization.jsonObject(with: settingsData) as? [String: Any] else { print("讀不到 0cj 的設定"); exit(2) }
 userSettings = parsed
-originals[settingsFile] = settingsData
-originals[userFile] = try? Data(contentsOf: userFile)
+let userData = try? Data(contentsOf: userFile)
+do {
+    try FileManager.default.createDirectory(at: backup, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    try settingsData.write(to: backup.appendingPathComponent("settings.json"))
+    try userData?.write(to: backup.appendingPathComponent("user.json"))
+} catch { print("備份失敗：\(error)"); exit(2) }
+print("原本的設定與詞庫備份在 \(backup.path)")
+if let info = NSDictionary(contentsOf: home.appendingPathComponent("Library/Input Methods/0cj.app/Contents/Info.plist")) {
+    print("測試的版本：\(info["ZCBuildVersion"] ?? info["CFBundleShortVersionString"] ?? "?")")
+}
 
 var signals: [DispatchSourceSignal] = []
+signal(SIGPIPE, SIG_IGN)
 for s in [SIGINT, SIGTERM, SIGHUP] {
     signal(s, SIG_IGN)
     let handler = DispatchSource.makeSignalSource(signal: s, queue: .main)
@@ -225,6 +284,9 @@ for s in [SIGINT, SIGTERM, SIGHUP] {
     signals.append(handler)
 }
 
+originals[settingsFile] = .some(settingsData)
+originals[userFile] = .some(userData)
+if userData != nil { do { try FileManager.default.removeItem(at: userFile) } catch { abort_("清不掉詞庫：\(error)") } }
 try! FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
 try! Data().write(to: document)
 previousSource = currentSource()
@@ -232,6 +294,10 @@ previousSource = currentSource()
 TISSelectInputSource(mode)
 wait(1)
 startedTextEdit = NSRunningApplication.runningApplications(withBundleIdentifier: textEdit).isEmpty
+let windowsBefore = NSRunningApplication.runningApplications(withBundleIdentifier: textEdit).first.map {
+    (attribute(AXUIElementCreateApplication($0.processIdentifier), "AXWindows") as? [AXUIElement])?.count ?? 0
+} ?? 0
+opened = true
 let opener = Process()
 opener.executableURL = URL(fileURLWithPath: "/usr/bin/open")
 opener.arguments = ["-b", textEdit, document.path]
@@ -242,14 +308,20 @@ guard let running = NSRunningApplication.runningApplications(withBundleIdentifie
 app = running
 app.activate(options: [])
 wait(1)
-let windowsAtStart = windowCount()
 
 apply([:])
 func finish() -> Never {
-    report("視窗數沒有增加", windowCount() == windowsAtStart, "開始 \(windowsAtStart)，結束 \(windowCount())")
-    restore()
+    app = NSRunningApplication.runningApplications(withBundleIdentifier: textEdit).first
+    let ok = restore()
+    wait(1)
+    let now = NSRunningApplication.runningApplications(withBundleIdentifier: textEdit).first.map {
+        $0.isTerminated ? 0 : (attribute(AXUIElementCreateApplication($0.processIdentifier), "AXWindows") as? [AXUIElement])?.count ?? 0
+    } ?? 0
+    report("視窗數沒有增加", now <= windowsBefore, "開始 \(windowsBefore)，結束 \(now)")
+    report("原本的設定、詞庫、輸入法都放回", ok, ok ? "" : "見上面的訊息")
     print("\n通過 \(passed)，失敗 \(failed.count)")
     if !failed.isEmpty { print("失敗項目：\(failed.joined(separator: "、"))") }
+    if CommandLine.arguments.contains("--smoke") { print("--smoke 只跑一項，不能當發行驗證。") }
     exit(failed.isEmpty ? 0 : 1)
 }
 
@@ -282,6 +354,7 @@ report("聯想點別處收起", text() == "因\t", text().debugDescription)
 
 // 送出延遲：從放開空白鍵到文件裡出現字。
 var delays: [Double] = []
+var missing = 0
 for _ in 0..<20 {
     clear()
     type("h q i")
@@ -290,10 +363,11 @@ for _ in 0..<20 {
     post(49, false, [])
     while text() != "我", Date().timeIntervalSince(start) < 1 { usleep(2000) }
     delays.append(Date().timeIntervalSince(start) * 1000)
+    if text() != "我" { missing += 1 }
     wait(0.15)
 }
 delays.sort()
-report("送出延遲 p95 低於 100 ms", delays[18] < 100, String(format: "中位數 %.0f ms，p95 %.0f ms，最大 %.0f ms", delays[10], delays[18], delays[19]))
+report("送出延遲 p95 低於 100 ms", missing == 0 && delays[18] < 100, String(format: "中位數 %.0f ms，p95 %.0f ms，最大 %.0f ms，沒出字 %d 次", delays[10], delays[18], delays[19], missing))
 
 // 右 Shift：自動送出的 Shift 事件，系統回報的按住狀態與時間不準，幾秒內的第二下會被當成重複事件丟掉。
 // 所以每次切換之間隔久一點；「快速切過去再切回來」要用實體鍵盤確認（README.md）。
