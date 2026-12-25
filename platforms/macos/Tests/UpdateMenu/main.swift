@@ -5,7 +5,7 @@ app.setActivationPolicy(.accessory)
 func pump() { RunLoop.current.run(until: Date().addingTimeInterval(0.03)) }
 var calls: [[String]] = []
 var completion: ((Result<Data, Error>) -> Void)?
-let monitor = UpdateMenuMonitor { args, done in calls.append(args); completion = done }
+let monitor = UpdateMenuMonitor(runner: { args, done in calls.append(args); completion = done }, updaterBundled: { true })
 final class Target: NSObject {
     let monitor: UpdateMenuMonitor
     init(_ monitor: UpdateMenuMonitor) { self.monitor = monitor }
@@ -26,11 +26,22 @@ let loading = menu()
 precondition(loading.items.first?.title == "設定…" && loading.items[1].isSeparatorItem && statusLine(loading) == "更新狀態待確認" && calls == [["status", "-json"]], "menu must return while status query is unfinished")
 monitor.refresh()
 precondition(calls.count == 1, "status queries must not overlap")
+// 沒有附 0c-update 的建置：「設定…」寫明原因而且不能按，不能按了沒反應。
+// 測試程式旁邊沒有 0c-update，正式的判斷也要回沒有。
+precondition(!UpdateMenuMonitor.hasUpdater(), "no 0c-update next to the test binary")
+do {
+    let bare = NSMenu()
+    bare.autoenablesItems = false
+    UpdateMenuMonitor(runner: { _, _ in preconditionFailure("nothing may run without 0c-update") }, updaterBundled: { false })
+        .append(to: bare, target: target, action: #selector(Target.invoke(_:)))
+    precondition(bare.items.first?.title == "設定…（這個版本沒有附設定程式）" && bare.items.first?.isEnabled == false,
+                 "a build without 0c-update says why the settings cannot be opened")
+}
 // #148：系統每次組字更新後都會要選單（一個按鍵一次）；選單觸發的查詢要節流，不能每個按鍵都開一次 0c-update。
 do {
     var throttledCalls = 0
     var finish: ((Result<Data, Error>) -> Void)?
-    let throttled = UpdateMenuMonitor { _, done in throttledCalls += 1; finish = done }
+    let throttled = UpdateMenuMonitor(runner: { _, done in throttledCalls += 1; finish = done }, updaterBundled: { true })
     throttled.refreshForMenu(now: 100)
     finish?(.success(Data("{}".utf8))); pump()
     throttled.refreshForMenu(now: 100.5)
@@ -118,7 +129,7 @@ precondition(calls.count == beforeVocab + 1 && calls.last == ["open-settings", "
 do {
     var foundCalls: [[String]] = []
     var foundDone: ((Result<Data, Error>) -> Void)?
-    let foundMonitor = UpdateMenuMonitor { args, done in foundCalls.append(args); foundDone = done }
+    let foundMonitor = UpdateMenuMonitor(runner: { args, done in foundCalls.append(args); foundDone = done }, updaterBundled: { true })
     let foundTarget = Target(foundMonitor)
     foundMonitor.refresh()
     foundDone?(.success(Data(#"{"installed":"0.2.14","mode":"manual","stage":"found","target":{"version":"0.2.15","sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","kind":"core"},"blocked":{"reason":"needs_download","detail":"有新版本，按立即下載"},"action":"download"}"#.utf8))); pump()
@@ -143,7 +154,7 @@ if CommandLine.arguments.count == 2 || (CommandLine.arguments.count == 3 && Comm
     let data = try! Data(contentsOf: URL(fileURLWithPath: path))
     let status = try! JSONDecoder().decode(UpdateMenuStatus.self, from: data)
     var bridgeCalls: [[String]] = []
-    let bridge = UpdateMenuMonitor { args, done in bridgeCalls.append(args); if args == ["status", "-json"] { done(.success(data)) } }
+    let bridge = UpdateMenuMonitor(runner: { args, done in bridgeCalls.append(args); if args == ["status", "-json"] { done(.success(data)) } }, updaterBundled: { true })
     let bridgeTarget = Target(bridge)
     bridge.refresh(); pump()
     let native = NSMenu(); native.autoenablesItems = false
@@ -174,7 +185,7 @@ do {
     precondition(!UpdateMenuMonitor.allowed(["set", "output-simplified", "maybe", "-apply", "-notify"]) && !UpdateMenuMonitor.allowed(["set", "selection", "neural", "-apply"]))
     var simplifiedCalls: [[String]] = []
     var finish: ((Result<Data, Error>) -> Void)?
-    let fallback = UpdateMenuMonitor { args, done in simplifiedCalls.append(args); finish = done }
+    let fallback = UpdateMenuMonitor(runner: { args, done in simplifiedCalls.append(args); finish = done }, updaterBundled: { true })
     fallback.setSimplified(true)
     precondition(simplifiedCalls == [["set", "output-simplified", "on", "-apply", "-notify"]] && fallback.busy)
     finish?(.success(Data())); pump()
