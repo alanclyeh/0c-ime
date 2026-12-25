@@ -17,6 +17,7 @@ type CangjieOptions struct {
 	SelectionKeys  string
 	Columns        int
 	PageSize9      bool
+	PageSize8      bool // 不和 HideRare、Guess 併用
 	Simplified     bool
 	ShiftHalfwidth bool // Shift＋符號打半形
 	AllHalfwidth   bool // 所有符號鍵打半形
@@ -342,6 +343,9 @@ var cangjieCases = []cangjieCase{
 	}},
 	{name: "字母選字鍵不影響多排候選", opt: CangjieOptions{SelectionKeys: "1234qweras", Columns: 5}, steps: []cangjieStep{
 		{"z c Down", "重金 1ぁ 2あ 3ぃ 4い 5ぅ [6う] 7ぇ 8え 9ぉ 0お 1/9"},
+	}},
+	{name: "左手兩排選字鍵打碼時仍用數字、每排五個", opt: CangjieOptions{PageSize8: true, SelectionKeys: "qwerasdfzx", Columns: 5}, steps: []cangjieStep{
+		{"z c Down", "重金 1ぁ 2あ 3ぃ 4い 5ぅ [6う] 7ぇ 8え 1/11"},
 	}},
 	{name: "輸出簡體字", opt: CangjieOptions{Simplified: true}, steps: []cangjieStep{
 		{"w i r m", "田戈口一 [1國] 2㽣"}, {"Space", "国⏎"},

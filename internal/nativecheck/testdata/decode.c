@@ -791,7 +791,7 @@ int run_driver(int argc, char **argv) {
                 .shift_symbol_halfwidth=atoi(second)&2097152,.all_symbols_halfwidth=atoi(second)&4194304,
                 .ctrl_punct=atoi(second)&8388608,
                 .punct=atoi(second)&4096 ? &punct : NULL,
-                .candidate_page_size=atoi(second)&8 ? 9 : 10,
+                .candidate_page_size=!strcmp(line,"s-page8") ? 8 : atoi(second)&8 ? 9 : 10,
                 .selection_keys=keys,.candidate_columns=columns,.candidate_before_cursor=before,
                 .caps_lock_english=true,.dictionary=english,.english_autocomplete=atoi(second)&1,
                 .mixed_input=atoi(second)&2,.error_hint=true,.toneless=atoi(second)&4,

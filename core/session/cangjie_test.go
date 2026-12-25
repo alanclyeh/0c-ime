@@ -32,6 +32,9 @@ func openCangjie(t *testing.T, opt sessiontest.CangjieOptions) func(proto.Reques
 	s.HideRare = opt.HideRare
 	s.SelectionKeys = opt.SelectionKeys
 	s.CandidateColumns = opt.Columns
+	if opt.PageSize8 {
+		s.InputStyle.CandidatePageSize = 8
+	}
 	if opt.PageSize9 {
 		s.InputStyle.CandidatePageSize = 9
 	}
