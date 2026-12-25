@@ -14,6 +14,7 @@ import (
 
 	"github.com/0c-biggo/0c-ime/bridge/ipc"
 	"github.com/0c-biggo/0c-ime/internal/product"
+	"github.com/0c-biggo/0c-ime/internal/settings"
 	"github.com/0c-biggo/0c-ime/internal/update"
 )
 
@@ -135,7 +136,7 @@ func TestInstallCopiesOfficialDataBeforeWritingSettings(t *testing.T) {
 		home := shortHome(t)
 		official := `{"schema":2}`
 		writeTestFile(t, filepath.Join(officialSupportDir(), "settings.json"), official)
-		// 0.2.1 以前的收據：沒有官方版資料時，安裝會寫入右 Shift。
+		// 有官方版的設定時照抄，不補寫中英切換鍵。
 		writeTestFile(t, receiptPath(), `{"version":"0.2.0"}`)
 		if composing == "1" {
 			fakeDrainEngine(t, home, product.MacName, map[string]string{"composing": "1", "pid": "2147483647"}, nil)
@@ -147,6 +148,28 @@ func TestInstallCopiesOfficialDataBeforeWritingSettings(t *testing.T) {
 		}
 		if composing == "1" && !os.IsNotExist(err) {
 			t.Fatalf("wrote settings while the 0cj engine was composing: %q %v", b, err)
+		}
+	}
+}
+
+// 沒有官方版資料時，不論從哪一版安裝，沒有記下切換鍵就寫「左右 Shift」；有記下的不動（issue #65）。
+func TestInstallWritesBothShift(t *testing.T) {
+	for _, tc := range []struct{ receipt, saved, want string }{
+		{"", "", settings.ToggleBoth},
+		{`{"version":"0.9.5"}`, "", settings.ToggleBoth},
+		{`{"version":"0.9.5"}`, `{"toggle_key":"right"}`, settings.ToggleRight},
+	} {
+		shortHome(t)
+		if tc.receipt != "" {
+			writeTestFile(t, receiptPath(), tc.receipt)
+		}
+		path := filepath.Join(basePath(), settings.FileName)
+		if tc.saved != "" {
+			writeTestFile(t, path, tc.saved)
+		}
+		installUnverifiableBundle(t)
+		if s, err := settings.Load(path); err != nil || s.ToggleKey != tc.want {
+			t.Fatalf("%+v: toggle_key=%q %v", tc, s.ToggleKey, err)
 		}
 	}
 }

@@ -88,7 +88,9 @@ final class UpdateAgentMonitor {
 /// 第二次當成 Chromium 重複送的按下而不切換。這裡固定成沒有人碰鍵盤，單按的時間就照事件自己的時間算。
 enum IdleKeyboard {
     static func flagsState(_: CGEventSourceStateID) -> CGEventFlags { [] }
-    static func keyState(_: CGEventSourceStateID, key: CGKeyCode) -> Bool { false }
+    /// 實體鍵盤單按時，處理按下事件的當下 Shift 還按著。
+    static var shiftHeld = false
+    static func keyState(_: CGEventSourceStateID, key: CGKeyCode) -> Bool { shiftHeld && (key == 56 || key == 60) }
     static func secondsSinceLastEventType(_: CGEventSourceStateID, eventType: CGEventType) -> CFTimeInterval { .infinity }
 }
 /// 無頭測試收不到全域滑鼠事件：只數還掛著的監看，點擊由測試直接呼叫控制器的 hintClicked。

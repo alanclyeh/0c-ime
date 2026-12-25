@@ -51,7 +51,7 @@ func keepToggleKeyUnlessImported(base, path string) (bool, error) {
 	if err != nil || slices.Contains(strings.Split(string(imported), "\n"), settings.FileName) {
 		return false, err
 	}
-	return settings.KeepToggleKey(path, settings.ToggleRight)
+	return settings.KeepToggleKey(path, settings.ToggleBoth)
 }
 
 // copyOfficialData 把 source 的個人資料複製到 dest。dest 已有任何一個個人資料檔時不複製；

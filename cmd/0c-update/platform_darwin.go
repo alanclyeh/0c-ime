@@ -107,11 +107,8 @@ func install(bundle string, release *update.Release) error {
 		// 第一次安裝時從官方版複製個人資料。放在 0cj 自己的引擎退出之後、新引擎啟動之前；複製失敗不影響安裝。
 		copyOfficialData(os.Stdout, officialSupportDir(), basePath(), stopOfficialEngine)
 	}, func() {
-		// #167：0.2.1 以前 macOS 預設單按右 Shift 切換中英，升級的人保留；全新安裝採「不用 Shift」。
-		// 在新引擎啟動前寫好，一啟動就讀到。
-		if prev, err := readMacReceiptFile(receiptPath()); (err == nil || os.IsNotExist(err)) && macKeepsRightShift(prev, before != nil) {
-			keepRightShift(basePath())
-		}
+		// 0cj 左右 Shift 都切換中英（#65）：沒有記下切換鍵就寫入。在新引擎啟動前寫好，一啟動就讀到。
+		keepRightShift(basePath())
 	}); err != nil {
 		return err
 	}

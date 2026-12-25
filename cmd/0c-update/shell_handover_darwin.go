@@ -308,7 +308,7 @@ func macReloginRequired(base string) bool {
 
 func settingsFile(base string) string { return settings.Path(filepath.Join(base, "user.json")) }
 
-// keepRightShift（#167）：升級的人保留右 Shift。只在設定檔沒有記下切換鍵時寫入，回報是否寫入。
+// keepRightShift：沒有記下中英切換鍵時寫入「左右 Shift」（issue #65；名稱沿用上游 #167），回報是否寫入。
 func keepRightShift(base string) bool {
 	wrote := false
 	err := autoupdate.WithLock(base, "settings-write.lock", func() error {
@@ -320,7 +320,7 @@ func keepRightShift(base string) bool {
 		fmt.Fprintln(os.Stderr, "0c-update: 無法保留右 Shift 切換中英：", err)
 	}
 	if wrote {
-		fmt.Println("保留原本的中英切換鍵：單按右 Shift（可在設定程式「中英切換」頁改成「不用 Shift」）。")
+		fmt.Println("中英切換鍵設為左右 Shift 單按（可在設定程式「中英切換」頁修改）。")
 	}
 	return wrote
 }
