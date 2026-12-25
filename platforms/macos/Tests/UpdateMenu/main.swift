@@ -27,6 +27,8 @@ precondition(loading.items.first?.title == "設定…" && loading.items[1].isSep
 monitor.refresh()
 precondition(calls.count == 1, "status queries must not overlap")
 // 沒有附 0c-update 的建置：「設定…」寫明原因而且不能按，不能按了沒反應。
+// 測試程式旁邊沒有 0c-update，正式的判斷也要回沒有。
+precondition(!UpdateMenuMonitor.hasUpdater(), "no 0c-update next to the test binary")
 do {
     let bare = NSMenu()
     bare.autoenablesItems = false

@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 // makeInstall 在暫時的 HOME 執行 platforms/macos 的 make install。-o app 不建置，ditto 換成假的，不做真的安裝。
@@ -43,7 +42,6 @@ func TestInstallStopsWhileOldEngineRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { engine.Process.Kill(); engine.Wait() })
-	time.Sleep(100 * time.Millisecond) // 等命令列換成新的
 	out, copied, err := makeInstall(t, map[string]string{})
 	if err == nil || copied || !strings.Contains(out, "引擎還在執行") {
 		t.Errorf("引擎執行中應停止：err=%v copied=%v\n%s", err, copied, out)
