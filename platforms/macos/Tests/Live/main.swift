@@ -252,6 +252,7 @@ func check(_ name: String, _ keys: String, _ want: String) {
 
 // MARK: 執行
 
+setvbuf(stdout, nil, _IOLBF, 0) // 導到檔案時也逐行輸出
 guard AXIsProcessTrusted() else { print("這個終端機沒有「輔助使用」權限"); exit(2) }
 guard let mode = inputSource(inputMode) else { print("0cj 沒有啟用"); exit(2) }
 if FileManager.default.fileExists(atPath: backup.path) {
@@ -263,12 +264,20 @@ guard stopEngine() else { print("引擎沒有結束"); exit(2) }
 guard let settingsData = try? Data(contentsOf: settingsFile),
       let parsed = try? JSONSerialization.jsonObject(with: settingsData) as? [String: Any] else { print("讀不到 0cj 的設定"); exit(2) }
 userSettings = parsed
-let userData = try? Data(contentsOf: userFile)
+var userData: Data?
+if FileManager.default.fileExists(atPath: userFile.path) {
+    do { userData = try Data(contentsOf: userFile) } catch { print("讀不到個人詞庫：\(error)"); exit(2) }
+}
 do {
     try FileManager.default.createDirectory(at: backup, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     try settingsData.write(to: backup.appendingPathComponent("settings.json"))
     try userData?.write(to: backup.appendingPathComponent("user.json"))
-} catch { print("備份失敗：\(error)"); exit(2) }
+} catch {
+    // 原檔還沒被動過，不留下不完整的備份。
+    try? FileManager.default.removeItem(at: backup)
+    print("備份失敗：\(error)")
+    exit(2)
+}
 print("原本的設定與詞庫備份在 \(backup.path)")
 if let info = NSDictionary(contentsOf: home.appendingPathComponent("Library/Input Methods/0cj.app/Contents/Info.plist")) {
     print("測試的版本：\(info["ZCBuildVersion"] ?? info["CFBundleShortVersionString"] ?? "?")")
@@ -279,7 +288,8 @@ signal(SIGPIPE, SIG_IGN)
 for s in [SIGINT, SIGTERM, SIGHUP] {
     signal(s, SIG_IGN)
     let handler = DispatchSource.makeSignalSource(signal: s, queue: .main)
-    handler.setEventHandler { abort_("收到中斷") }
+    // 已經在還原就忽略，不然會在寫回檔案前結束。
+    handler.setEventHandler { if restored == nil { abort_("收到中斷") } }
     handler.resume()
     signals.append(handler)
 }
