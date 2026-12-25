@@ -22,7 +22,7 @@ NATIVE_BUILD := $(abspath $(BUILD))/native-$(ARCH)
 SWIFTFLAGS := -swift-version 5 -O -target $(ARCH)-apple-macosx13.0
 SHARED := Sources/Product.swift Sources/Protocol.swift Sources/MarkedText.swift Sources/EngineClient.swift Sources/CandidateSize.swift Sources/KeyMapping.swift Sources/ModelStatus.swift Sources/CaretGeometry.swift Sources/RequestQueue.swift Sources/SecureInputPolicy.swift Sources/RightShift.swift Sources/FloatingComposition.swift Sources/CaretText.swift
 
-.PHONY: all app server test test-controller-recovery test-floating test-request-queue test-input-source test-retire test-secure-input test-ui test-update-ui test-update-notification test-notification-permission test-update-agent test-shell-probe test-settings-launcher data-basic install clean icon
+.PHONY: all app server test test-controller-recovery test-floating test-request-queue test-input-source test-retire test-secure-input test-ui test-update-ui test-update-notification test-notification-permission test-update-agent test-shell-probe test-settings-launcher test-live data-basic install clean icon
 all: app
 
 $(BUILD)/$(NAME): $(wildcard Sources/*.swift)
@@ -209,6 +209,14 @@ $(BUILD)/settings-launcher-test: Sources/Product.swift SettingsLauncher/Launcher
 
 test-settings-launcher: $(BUILD)/settings-launcher-test
 	$(BUILD)/settings-launcher-test
+
+# 發行前在 Mac 上跑：對已安裝的 0cj 實機試打（README.md「實機試打」）。CI 跑不了。
+$(BUILD)/live-test: Tests/Live/main.swift
+	@mkdir -p $(BUILD)
+	$(SWIFTC) $(SWIFTFLAGS) -framework AppKit -framework Carbon $^ -o $@
+
+test-live: $(BUILD)/live-test
+	$(BUILD)/live-test
 
 # First install only. Updating a running input method needs a logout/relogin.
 # 引擎是獨立的背景程式，登出也不一定結束；舊引擎還在時，新的外殼會連到它。

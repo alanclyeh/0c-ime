@@ -74,6 +74,10 @@ python3 scripts/source_release.py verify build/source-release/<版本>/0c-ime-<�
 
 上一版的原始碼 tarball 可用 `source_release.py extract-data` 取出字典重用。repo variable `DICTIONARY_SOURCE_URL` 設定後，tag 的 CI 會從該網址取回字典、依當前 tag 的 lock 校驗並組裝兩個 tarball，解壓後離線建置與載入字典成功，才一起上傳到 Release 草稿；沒有設定時這個工作會略過。
 
+### 發行前驗證
+
+打 tag 前，`main` 的 CI 要通過；macOS 版另外要在 Mac 上裝好同一份原始碼建出的套件，跑 `make -C platforms/macos test-live` 全部通過，並做完[人工確認項目](platforms/macos/README.md#實機試打每次發行前必做)。沒跑過就不要發行 macOS 版。
+
 ## 更新字典
 
 詞庫、編譯參數或 `0c-compile` 的排序改變時，內附字典要重建，兩個 lock 一起更新：
